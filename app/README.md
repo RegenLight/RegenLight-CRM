@@ -30,7 +30,8 @@ Then open http://localhost:8000.
 | `styles/fonts.css` | Self-hosted Anton, Barlow Condensed, Clash Display |
 | `styles/app.css` | Components and layout |
 | `scripts/app.js` | Hash router (`#today`, `#jobs-1002`, …) and Today view rendering |
-| `scripts/data/sample-today.js` | Sample data matching the design; swap for the API later |
+| `scripts/data/store.js` | The one data source: reads the CRM (Supabase) or the sample, and works out every count and total the screens show |
+| `scripts/data/sample-today.js` | Sample jobs and materials dated from today, in the same shape as the real rows (used while `crmUrl` is empty) |
 | `assets/` | Logo, hero photo, icons and fonts exported from Figma |
 
 ## What works
@@ -94,3 +95,25 @@ Then open http://localhost:8000.
   (183 KB, for large screens) with a JPEG fallback, instead of the original 5.3 MB PNG.
 - Font licenses: Anton and Barlow Condensed are under the SIL Open Font License; Clash Display
   is under the Fontshare (ITF) Free Font License.
+
+## Where the numbers come from
+
+Every screen reads the same list of jobs from `scripts/data/store.js`, so the Today tab, the
+Jobs tab and the To-Do counts always agree. "This week" means today plus the next 6 days.
+Cancelled jobs and no-shows count for nothing.
+
+| On screen | Worked out as |
+|---|---|
+| N jobs this week | Jobs from today through 6 days ahead |
+| Booked Today | Total price of today's jobs |
+| New Requests | Website bookings not confirmed yet (status `scheduled`) that haven't happened |
+| This Week | Total price of this week's jobs |
+| To-Do: To Close | Jobs whose time is over but are still open |
+| To-Do: Unpaid | Done jobs with no payment recorded (`paid_at` empty) |
+| Materials Low | Materials at or below their reorder point |
+
+With `crmUrl` empty the app shows sample jobs, and says so. With it set, it reads the
+`appointments` and `materials` tables (see `supabase/migrations`), which only a signed-in staff
+member can read; until sign-in exists it shows "Sign in to see your jobs". Data is read again
+every minute and whenever the app comes back on screen.
+

@@ -1,6 +1,6 @@
-import { sampleToday } from './data/sample-today.js';
 import { config } from '../config.js';
 import { NAV, routeFromHash } from './nav.js';
+import { load, data as currentData, schedule } from './data/store.js';
 
 /* ---------- helpers ---------- */
 
@@ -11,41 +11,27 @@ const NUMBER_WORDS = ['Zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Sev
 const numberWord = (n) => NUMBER_WORDS[n] ?? String(n);
 
 /** Whole dollars when there are no cents; thousands separators only from $10,000 up (matches the design's "$1490"). */
-function formatMoney(cents, { signed = false } = {}) {
-  const abs = Math.abs(cents);
-  const dollars = abs / 100;
+function formatMoney(cents) {
+  const dollars = Math.abs(cents) / 100;
   const text = dollars.toLocaleString('en-US', {
-    minimumFractionDigits: abs % 100 === 0 ? 0 : 2,
+    minimumFractionDigits: cents % 100 === 0 ? 0 : 2,
     maximumFractionDigits: 2,
     useGrouping: dollars >= 10000,
   });
-  const sign = cents < 0 ? '-' : signed && cents > 0 ? '+' : '';
-  return `${sign}$${text}`;
+  return `${cents < 0 ? '-' : ''}$${text}`;
 }
 
-/** "14:00" -> { time: "2:00", meridiem: "PM" } */
-function splitTime(hhmm) {
-  const [h, m] = hhmm.split(':').map(Number);
-  return { time: `${h % 12 || 12}:${String(m).padStart(2, '0')}`, meridiem: h < 12 ? 'AM' : 'PM' };
+/** 2:00 PM -> { time: "2:00", meridiem: "PM" } */
+function clockParts(date) {
+  const h = date.getHours();
+  return { time: `${h % 12 || 12}:${String(date.getMinutes()).padStart(2, '0')}`, meridiem: h < 12 ? 'AM' : 'PM' };
 }
 
-/** "14:00" -> "2 PM", "09:30" -> "9:30 AM" */
-function shortTime(minutes) {
-  const h = Math.floor(minutes / 60) % 24;
-  const m = minutes % 60;
+/** 2:00 PM -> "2 PM", 9:30 AM -> "9:30 AM" */
+function shortTime(date) {
+  const h = date.getHours();
+  const m = date.getMinutes();
   return `${h % 12 || 12}${m ? `:${String(m).padStart(2, '0')}` : ''} ${h < 12 ? 'AM' : 'PM'}`;
-}
-
-const toMinutes = (hhmm) => {
-  const [h, m] = hhmm.split(':').map(Number);
-  return h * 60 + m;
-};
-
-/** Today's jobs with start/end in minutes, in order. */
-function todayTimeline(jobs) {
-  return jobs
-    .map((job) => ({ job, start: toMinutes(job.start), end: toMinutes(job.start) + job.durationHours * 60 }))
-    .sort((a, b) => a.start - b.start);
 }
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
@@ -54,63 +40,70 @@ function listJoin(items) {
   return items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
 }
 
+const localDate = (d) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+/** Jobs in order, bunched by day: [{ date: Date, jobs }] */
+function byDay(jobs) {
+  const days = [];
+  jobs.forEach((job) => {
+    const key = localDate(job.start);
+    const day = days[days.length - 1];
+    if (day?.key === key) day.jobs.push(job);
+    else days.push({ key, date: job.start, jobs: [job] });
+  });
+  return days;
+}
+
+/** "today", "tomorrow", "on Monday" (this week), "on Dec 18" (later) */
+function dayName(date, now) {
+  const days = Math.round((new Date(date.getFullYear(), date.getMonth(), date.getDate()) -
+    new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000);
+  if (days === 0) return 'today';
+  if (days === 1) return 'tomorrow';
+  if (days === -1) return 'yesterday';
+  if (days > 1 && days < 7) return `on ${date.toLocaleDateString('en-US', { weekday: 'long' })}`;
+  return `on ${date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`;
+}
+
 /**
  * The hero, from the next 7 days of bookings (today + 6): how many jobs, and one or two
  * sentences on how they fall: where today stands, then the days after.
  */
-function weekSummary(data, now) {
-  const nowMin = now.getHours() * 60 + now.getMinutes();
-  const today = todayTimeline(data.jobs);
-  const todayKey = localDate(now);
-  const lastKey = localDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 6));
-  const later = (data.upcoming ?? [])
-    .filter((j) => j.date > todayKey && j.date <= lastKey)
-    .sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
-  const days = [];
-  later.forEach((job) => {
-    const day = days.find((d) => d.date === job.date);
-    if (day) day.jobs.push(job);
-    else days.push({ date: job.date, jobs: [job] });
-  });
-  const total = today.length + later.length;
+function weekSummary(s, now) {
+  const today = s.todayJobs;
+  const days = byDay(s.weekJobs.filter((j) => !today.includes(j)));
+  const total = s.weekJobs.length;
 
   if (!total) {
     return { total, text: 'The next 7 days are wide open. New bookings land here as soon as they come in.' };
   }
-
-  const dayName = (date) => {
-    const d = new Date(`${date}T12:00:00`);
-    const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-    return localDate(d) === localDate(tomorrow) ? 'tomorrow' : `on ${d.toLocaleDateString('en-US', { weekday: 'long' })}`;
-  };
+  const counts = (list) => listJoin(list.map((d) => `${d.jobs.length} ${dayName(d.date, now)}`));
   const sentences = [];
 
   if (today.length) {
     const wrap = `wrapping up around ${shortTime(today[today.length - 1].end)}`;
-    const current = today.find((d) => d.start <= nowMin && nowMin < d.end);
-    const next = today.find((d) => d.start > nowMin);
+    const current = today.find((j) => j.start <= now && now < j.end);
+    const next = today.find((j) => j.start > now);
     if (current) {
-      sentences.push(`On the clock with ${current.job.clientName.split(' ')[0]} in ${current.job.address.city} until ${shortTime(current.end)}, ${wrap}.`);
+      sentences.push(`On the clock with ${current.clientName.split(' ')[0]} in ${current.address.city} until ${shortTime(current.end)}, ${wrap}.`);
     } else if (next === today[0]) {
-      sentences.push(`${plural(today.length, 'job', 'jobs')} today from ${shortTime(next.start)} in ${next.job.address.city}, ${wrap}.`);
+      sentences.push(`${plural(today.length, 'job', 'jobs')} today from ${shortTime(next.start)} in ${next.address.city}, ${wrap}.`);
     } else if (next) {
-      sentences.push(`Next stop ${shortTime(next.start)} in ${next.job.address.city}, ${wrap}.`);
+      sentences.push(`Next stop ${shortTime(next.start)} in ${next.address.city}, ${wrap}.`);
     } else {
       sentences.push(`Today’s ${today.length === 1 ? 'job is' : 'jobs are'} done.`);
     }
-    sentences.push(days.length ? `Then ${listJoin(days.map((d) => `${d.jobs.length} ${dayName(d.date)}`))}.` : 'The rest of the week is open.');
+    sentences.push(days.length ? `Then ${counts(days)}.` : 'The rest of the week is open.');
   } else {
     const [first, ...rest] = days;
     const firstJob = first.jobs[0];
     const more = first.jobs.length > 1 ? ` (${plural(first.jobs.length, 'job', 'jobs')} that day)` : '';
-    sentences.push(`Nothing on today. Next up ${dayName(first.date).replace(/^on /, '')} at ${shortTime(toMinutes(firstJob.start))} in ${firstJob.address.city}${more}.`);
-    if (rest.length) sentences.push(`Then ${listJoin(rest.map((d) => `${d.jobs.length} ${dayName(d.date)}`))}.`);
+    sentences.push(`Nothing on today. Next up ${dayName(first.date, now).replace(/^on /, '')} at ${shortTime(firstJob.start)} in ${firstJob.address.city}${more}.`);
+    if (rest.length) sentences.push(`Then ${counts(rest)}.`);
   }
   return { total, text: sentences.join(' ') };
 }
-
-const localDate = (d) =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 function greeting(date) {
   const h = date.getHours();
@@ -130,6 +123,23 @@ const mapsUrl = (a) =>
 
 const icon = (name, alt = '') =>
   `<img class="icon" src="assets/icons/${name}.svg" width="24" height="24" alt="${esc(alt)}">`;
+
+/* ---------- jobs: how one reads ---------- */
+
+const hours = (job) => job.durationMinutes / 60;
+const serviceLabel = (job) => (job.tier === 'premium' ? 'Trucks & Lux' : 'Cars & SUVs');
+/** Where a job opens: its place in Upcoming (today on), or in Past jobs (before today). */
+const jobHref = (job, now) =>
+  `#jobs/${job.start >= new Date(now.getFullYear(), now.getMonth(), now.getDate()) ? 'upcoming' : 'past'}/${encodeURIComponent(job.id)}`;
+
+/** What needs saying about a job beyond its time and price, if anything. */
+function jobFlag(job, now) {
+  if (job.status === 'scheduled' && job.end > now) return { text: 'Request', tone: 'accent' };
+  if (job.status === 'in_progress' && job.end > now) return { text: 'On now', tone: 'accent' };
+  if (job.status !== 'completed' && job.end <= now) return { text: 'Not closed', tone: 'warning' };
+  if (job.status === 'completed') return job.paid ? { text: 'Done', tone: 'muted' } : { text: 'Unpaid', tone: 'warning' };
+  return null;
+}
 
 /* ---------- shared pieces ---------- */
 
@@ -151,12 +161,27 @@ function topBar(data) {
     </header>`;
 }
 
+/** Says where the numbers come from whenever they aren't the live CRM. */
+function dataNote(data) {
+  const notes = {
+    sample: 'Sample jobs. Your real bookings show here once the CRM database is connected.',
+    'signed-out': 'Connected to the CRM. Sign in to see your jobs.',
+    error: 'Couldn’t reach the CRM. Trying again every minute.',
+    unsupported: 'The CRM address in config.js isn’t a Supabase project, so jobs can’t be read yet.',
+  };
+  const note = notes[data.mode];
+  return note ? `<p class="data-note data-note--${data.mode}" role="status">${esc(note)}</p>` : '';
+}
+
 /* ---------- Today tab ---------- */
 
 function renderToday(data, now) {
-  const [next, ...later] = data.jobs;
-  const week = weekSummary(data, now);
+  const s = schedule(data, now);
+  const week = weekSummary(s, now);
   const dateLabel = now.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
+  // The job on now, else the next one today, else the next one at all.
+  const next = s.todayJobs.find((j) => j.end > now) ?? s.upcoming[0];
+  const laterToday = s.todayJobs.filter((j) => j.end > now && j !== next);
 
   return `
     <section class="today-hero" data-part="today-hero">
@@ -178,28 +203,30 @@ function renderToday(data, now) {
       <div class="stat-bar" data-part="stat-bar">
         <img class="stat-bar__edge" src="assets/images/hero-footer.svg" width="390" height="32" alt="">
         <ul class="stat-bar__grid">
-          <li class="stat"><strong class="stat__value">${formatMoney(data.stats.bookedTodayCents)}</strong><span class="stat__label">Booked Today</span></li>
-          <li class="stat"><strong class="stat__value">${numberWord(data.stats.newRequestsToday)}</strong><span class="stat__label">New ${data.stats.newRequestsToday === 1 ? 'Request' : 'Requests'}</span></li>
-          <li class="stat"><strong class="stat__value stat__value--soft">${formatMoney(data.stats.weekDeltaCents, { signed: true })}</strong><span class="stat__label">This Week</span></li>
+          <li class="stat"><strong class="stat__value">${formatMoney(s.bookedTodayCents)}</strong><span class="stat__label">Booked Today</span></li>
+          <li class="stat"><strong class="stat__value">${numberWord(s.requests.length)}</strong><span class="stat__label">New ${s.requests.length === 1 ? 'Request' : 'Requests'}</span></li>
+          <li class="stat"><strong class="stat__value stat__value--soft">${formatMoney(s.bookedWeekCents)}</strong><span class="stat__label">This Week</span></li>
         </ul>
       </div>
     </section>
 
-    ${next ? nextUp(next) : ''}
+    ${dataNote(data) ? `<div class="section section--note">${dataNote(data)}</div>` : ''}
 
-    ${later.length ? `
+    ${next ? nextUp(next, now) : ''}
+
+    ${laterToday.length ? `
     <section class="section" aria-labelledby="later-title">
       <h2 class="section__title" id="later-title">Later Today</h2>
-      <ol class="job-list">${later.map(jobRow).join('')}</ol>
+      <ol class="job-list">${laterToday.map((job) => jobRow(job, now)).join('')}</ol>
     </section>` : ''}
 
-    ${data.lowMaterials.length ? `
+    ${s.lowMaterials.length ? `
     <div class="section section--tight">
-      <a class="alert-card" href="#app-settings-inventory" data-part="materials-alert">
+      <a class="alert-card" href="#app-settings/inventory" data-part="materials-alert">
         <span class="icon-box">${icon('alert-triangle-amber', 'Warning')}</span>
         <span class="alert-card__body">
-          <span class="alert-card__title truncate">[${data.lowMaterials.length}] Materials Low</span>
-          <span class="alert-card__text">${esc(data.lowMaterials.join(', '))}.</span>
+          <span class="alert-card__title truncate">[${s.lowMaterials.length}] Materials Low</span>
+          <span class="alert-card__text">${esc(s.lowMaterials.map((m) => m.name).join(', '))}.</span>
         </span>
         <span class="icon-box">${icon('chevron-right')}</span>
       </a>
@@ -208,9 +235,9 @@ function renderToday(data, now) {
     <section class="section section--last" aria-labelledby="todo-title">
       <h2 class="section__title" id="todo-title">To-Do List</h2>
       <ul class="todo-grid">
-        ${todoCard(data.todo.requests, data.todo.requests === 1 ? 'Request' : 'Requests', 'Book or offer times', '#jobs-requests')}
-        ${todoCard(data.todo.waiting, 'Waiting', 'On client’s time selection', '#jobs-waiting')}
-        ${todoCard(data.todo.unpaid, 'Unpaid', 'Payment Link sent', '#money-unpaid')}
+        ${todoCard(s.requests.length, s.requests.length === 1 ? 'Request' : 'Requests', 'Confirm the booking', '#jobs/needs-attention')}
+        ${todoCard(s.toClose.length, 'To Close', 'Over, not marked done', '#jobs/needs-attention')}
+        ${todoCard(s.unpaid.length, 'Unpaid', 'Done, not paid yet', '#jobs/needs-attention')}
       </ul>
     </section>
 
@@ -222,16 +249,20 @@ function renderToday(data, now) {
     </div>`;
 }
 
-function nextUp(job) {
-  const { time, meridiem } = splitTime(job.start);
+function nextUp(job, now) {
+  const { time, meridiem } = clockParts(job.start);
   const a = job.address;
   const addOns = job.addOns.length ? ` + [${job.addOns.join(', ')}]` : '';
+  const day = dayName(job.start, now);
+  const label = job.start <= now
+    ? `On now · until ${shortTime(job.end)}`
+    : `Next up · ${day === 'today' ? '' : `${day.replace(/^on /, '')} `}${time} ${meridiem}`;
   return `
     <section class="next-up" aria-labelledby="next-up-client">
       <article class="next-up__card" data-part="next-up">
         <div class="next-up__head">
           <div class="next-up__who">
-            <p class="eyebrow">Next up · ${time} ${meridiem}</p>
+            <p class="eyebrow">${esc(label)}</p>
             <h2 class="next-up__client" id="next-up-client">${esc(job.clientName)}</h2>
             <p class="next-up__vehicle">${esc(job.vehicle + addOns)}</p>
           </div>
@@ -246,7 +277,7 @@ function nextUp(job) {
           </span>
           <span class="icon-box">${icon('arrow-up-right-light')}</span>
         </a>
-        <a class="cta cta--primary" href="#jobs-${esc(job.id)}">
+        <a class="cta cta--primary" href="${jobHref(job, now)}">
           <span class="cta__label">Open Job</span>
           <span class="cta__icon">${icon('arrow-up-right-dark')}</span>
         </a>
@@ -254,23 +285,25 @@ function nextUp(job) {
     </section>`;
 }
 
-function jobRow(job) {
-  const { time, meridiem } = splitTime(job.start);
-  const bars = intensityRamp(job.intensity)
+function jobRow(job, now, { focusId = null, flags = false } = {}) {
+  const { time, meridiem } = clockParts(job.start);
+  const bars = intensityRamp(Math.min(5, Math.ceil(hours(job)) + 1))
     .map((o) => `<i style="opacity:${o}"></i>`)
     .join('');
+  const h = hours(job);
+  const flag = flags ? jobFlag(job, now) : null;
   return `
     <li>
-      <a class="job-row" href="#jobs-${esc(job.id)}">
+      <a class="job-row${job.id === focusId ? ' is-focused' : ''}" href="${jobHref(job, now)}" id="job-${esc(job.id)}">
         <span class="time-box" aria-label="${time} ${meridiem}">
           <span class="time-box__time">${time}</span>
           <span class="time-box__meridiem">${meridiem}</span>
         </span>
         <span class="job-row__info">
-          <span class="job-row__client">${esc(job.clientName)}</span>
+          <span class="job-row__client">${esc(job.clientName)}${flag ? ` <span class="job-flag job-flag--${flag.tone}">${esc(flag.text)}</span>` : ''}</span>
           <span class="job-row__meta truncate">${esc(`${job.vehicle} · ${job.address.city}`)}</span>
           <span class="job-row__tag">
-            <span class="truncate">${esc(`${job.serviceLabel} · ${job.durationHours} ${job.durationHours === 1 ? 'Hr' : 'Hrs'}`)}</span>
+            <span class="truncate">${esc(`${serviceLabel(job)} · ${Number(h.toFixed(1))} ${h === 1 ? 'Hr' : 'Hrs'}`)}</span>
             <span class="job-row__bars" aria-hidden="true">${bars}</span>
           </span>
         </span>
@@ -288,6 +321,97 @@ function todoCard(count, title, hint, href) {
         <span class="todo-card__hint">${esc(hint)}</span>
       </a>
     </li>`;
+}
+
+/* ---------- Jobs tab: the same jobs the Today tab counts ---------- */
+
+/** A page with the top bar, a heading and a line under it. */
+function pageHead(data, { eyebrow, title, summary }) {
+  return `
+    <section class="plain-header">${topBar(data)}</section>
+    <header class="section page-head">
+      <p class="eyebrow">${esc(eyebrow)}</p>
+      <h1 class="section__title page-head__title">${esc(title)}</h1>
+      ${summary ? `<p class="page-head__summary">${esc(summary)}</p>` : ''}
+      ${dataNote(data)}
+    </header>`;
+}
+
+function dayList(jobs, now, opts) {
+  return byDay(jobs)
+    .map((day) => {
+      const name = dayName(day.date, now).replace(/^on /, '');
+      const date = day.date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+      const label = /^(today|tomorrow|yesterday)$/.test(name) ? `${name} · ${date}` : date;
+      return `
+        <section class="section day-group" aria-label="${esc(label)}">
+          <h2 class="day-group__title">${esc(label)}
+            <span class="day-group__total">${plural(day.jobs.length, 'job', 'jobs')} · ${formatMoney(day.jobs.reduce((t, j) => t + j.priceCents, 0))}</span>
+          </h2>
+          <ol class="job-list">${day.jobs.map((job) => jobRow(job, now, opts)).join('')}</ol>
+        </section>`;
+    })
+    .join('');
+}
+
+const emptyState = (text) => `<div class="section"><p class="empty-state">${esc(text)}</p></div>`;
+
+function renderUpcoming(data, now, route) {
+  const s = schedule(data, now);
+  const later = s.fromToday.filter((j) => !s.weekJobs.includes(j));
+  const summary = `${plural(s.weekJobs.length, 'job', 'jobs')} this week · ${formatMoney(s.bookedWeekCents)} booked${later.length ? ` · ${later.length} more after that` : ''}`;
+  return `
+    ${pageHead(data, { eyebrow: 'Jobs', title: 'Upcoming', summary })}
+    ${s.fromToday.length ? dayList(s.fromToday, now, { focusId: route.itemId, flags: true }) : emptyState('No jobs booked. New bookings land here as soon as they come in.')}`;
+}
+
+function renderNeedsAttention(data, now, route) {
+  const s = schedule(data, now);
+  const groups = [
+    ['Confirm these bookings', 'Booked on the website, not confirmed yet.', s.requests],
+    ['Mark these done', 'Their time is over, but they’re still open.', s.toClose],
+    ['Collect payment', 'Done, but no payment recorded.', s.unpaid],
+  ].filter(([, , jobs]) => jobs.length);
+  const count = s.requests.length + s.toClose.length + s.unpaid.length;
+  return `
+    ${pageHead(data, { eyebrow: 'Jobs', title: 'Needs attention', summary: count ? plural(count, 'thing', 'things') + ' to sort out' : '' })}
+    ${groups.length
+      ? groups.map(([title, hint, jobs]) => `
+        <section class="section day-group">
+          <h2 class="day-group__title">${esc(title)} <span class="day-group__total">${esc(hint)}</span></h2>
+          <ol class="job-list">${jobs.map((job) => jobRow(job, now, { focusId: route.itemId, flags: true })).join('')}</ol>
+        </section>`).join('')
+      : emptyState('Nothing needs you right now.')}`;
+}
+
+function renderPast(data, now, route) {
+  const s = schedule(data, now);
+  const done = s.past.filter((j) => j.status === 'completed');
+  const summary = `${plural(done.length, 'job', 'jobs')} done in the 30 days before today · ${formatMoney(done.reduce((t, j) => t + j.priceCents, 0))}`;
+  return `
+    ${pageHead(data, { eyebrow: 'Jobs', title: 'Past jobs', summary })}
+    ${s.past.length ? dayList(s.past, now, { focusId: route.itemId, flags: true }) : emptyState('No jobs in the last 30 days.')}`;
+}
+
+function renderInventory(data, now) {
+  const s = schedule(data, now);
+  const rows = [...data.materials].sort((a, b) => (a.onHand <= a.reorderAt ? 0 : 1) - (b.onHand <= b.reorderAt ? 0 : 1));
+  return `
+    ${pageHead(data, {
+      eyebrow: 'Settings',
+      title: 'Inventory',
+      summary: s.lowMaterials.length ? `${plural(s.lowMaterials.length, 'material', 'materials')} at or below the reorder point` : 'Everything’s stocked',
+    })}
+    ${rows.length ? `
+    <div class="section">
+      <ul class="stock-list">
+        ${rows.map((m) => `
+          <li class="stock-row${m.onHand <= m.reorderAt ? ' is-low' : ''}">
+            <span class="stock-row__name">${esc(m.name)}</span>
+            <span class="stock-row__count">${m.onHand}<span class="stock-row__unit"> on hand · reorder at ${m.reorderAt}</span></span>
+          </li>`).join('')}
+      </ul>
+    </div>` : emptyState('No materials added yet.')}`;
 }
 
 /* ---------- other tabs (not designed yet) ---------- */
@@ -311,26 +435,46 @@ function renderPlaceholder(data, title, parent = '') {
 /*
  * Screens that exist, by "tab" or "tab/section" (see scripts/nav.js). Anything in the nav
  * without an entry here shows the "not designed yet" page, so new sections work right away.
+ * Each gets (data, now, route); route.itemId is a third part, e.g. "#jobs/upcoming/1042".
  */
 const VIEWS = {
-  today: (data) => renderToday(data, new Date()),
+  today: renderToday,
+  jobs: renderUpcoming,
+  'jobs/upcoming': renderUpcoming,
+  'jobs/needs-attention': renderNeedsAttention,
+  'jobs/past': renderPast,
+  'app-settings/inventory': renderInventory,
 };
 
 const view = document.getElementById('view');
+let shownHtml = '';
 
+/** Draws the current screen from the data already loaded. Returns true if anything changed. */
 function render() {
+  const data = currentData();
+  if (!data) return false;
   const { tab, section } = routeFromHash(location.hash);
-  const data = sampleToday;
+  const itemId = decodeURIComponent(location.hash.replace(/^#/, '').split('/')[2] ?? '') || null;
   const key = section ? `${tab.id}/${section.id}` : tab.id;
   const screen = VIEWS[key];
-  view.innerHTML = screen
-    ? screen(data)
+  const html = screen
+    ? screen(data, new Date(), { tab, section, itemId })
     : section
       ? renderPlaceholder(data, section.label, tab.label)
       : renderPlaceholder(data, tab.label);
   document.title = `${section ? `${section.label} · ` : ''}${tab.label} · Regen Light`;
   markCurrentNav(tab, section);
   renderSidebarUser(data);
+  if (html === shownHtml) return false;
+  shownHtml = html;
+  view.innerHTML = html;
+  return true;
+}
+
+/** Reads the data again and redraws if anything (or the time of day) changed it. */
+async function refresh() {
+  await load();
+  render();
 }
 
 /* ---------- nav: built from scripts/nav.js ---------- */
@@ -595,6 +739,18 @@ bookingSheet.addEventListener('close', () => {
 window.addEventListener('hashchange', () => {
   render();
   revealActiveTab();
-  window.scrollTo(0, 0);
+  // A link to one job ("#jobs/upcoming/1042") shows that job; anything else starts at the top.
+  const focused = view.querySelector('.job-row.is-focused');
+  if (focused) focused.scrollIntoView({ block: 'center' });
+  else window.scrollTo(0, 0);
 });
-render();
+
+// Read the data, then keep it current: every minute, and whenever the app comes back on screen.
+refresh().then(() => {
+  revealActiveTab();
+  view.querySelector('.job-row.is-focused')?.scrollIntoView({ block: 'center' });
+});
+setInterval(refresh, 60 * 1000);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') refresh();
+});
