@@ -37,6 +37,9 @@
   --pl-color-danger-bg-hover: rgba(210, 50, 53, 0.2);
   --pl-color-danger-border: rgba(210, 50, 53, 0.52);
   --pl-color-danger-text: var(--pl-palette-cream);
+  /* Error messages: crimson text and 1px border on a 12% crimson tint (use .error-box) */
+  --pl-color-error: var(--pl-palette-crimson);
+  --pl-color-error-bg: rgba(210, 50, 53, 0.12);
   --pl-color-warning-bg: rgba(226, 137, 35, 0.12);
   --pl-color-warning-border: rgba(226, 137, 35, 0.52);
   --pl-color-nav-bg: var(--pl-palette-forest);

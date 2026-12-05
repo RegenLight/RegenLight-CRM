@@ -822,7 +822,7 @@ function loadBookingForm() {
     .catch(() => {
       bookingLoad = null;
       bookingRoot.innerHTML =
-        '<p class="sheet__status">Couldn’t load the booking form. Check your connection and try again.</p>';
+        '<p class="sheet__status error-box" role="alert">Couldn’t load the booking form. Check your connection and try again.</p>';
     });
   return bookingLoad;
 }

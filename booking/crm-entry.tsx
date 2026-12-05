@@ -82,7 +82,7 @@ const THEME = {
         backText: SAGE,
         placeholder: "#859788",
         disabledText: SAGE,
-        error: "#ff8a7a",
+        error: "#d23235", // crimson, the CRM's error red
     },
     borderColors: {
         cardBorder: "rgba(208, 254, 56, 0.5)",

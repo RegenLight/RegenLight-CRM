@@ -134,3 +134,9 @@ minute, whenever the app comes back on screen, and right after a booking is save
 - Profile (avatar) → Sign out. Bookings made from the "+" while signed in are saved as staff
   bookings (marked "crm", short notice allowed).
 
+## Error messages
+
+Every error message, in the portal and in the booking form, is a box with crimson text
+(`--pl-color-error`, #d23235), a 1px crimson border and a 12% crimson background
+(`--pl-color-error-bg`). In the portal, give a new error message the `error-box` class.
+

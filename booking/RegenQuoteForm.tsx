@@ -496,6 +496,19 @@ async function fetchAvailability(
     if (!res.ok || !res.body) throw new Error(`availability ${res.status}`)
     return normalizeDays(res.body, from, count)
 }
+/**
+ * Every error message: text and a 1px border in the error color, on a 12% tint of it, so it
+ * stands out (same as the CRM's error boxes).
+ */
+function errorBox(color: string): React.CSSProperties {
+    return {
+        color,
+        border: `1px solid ${color}`,
+        background: `color-mix(in srgb, ${color} 12%, transparent)`,
+        padding: "10px 12px",
+    }
+}
+
 type BookingResult = {
     ok: boolean
     id?: string
@@ -2438,11 +2451,9 @@ export default function RegenQuoteForm(props: any) {
                                     ...fNote,
                                     margin: 0,
                                     textTransform: tt("notes"),
-                                    color: c.error,
-                                    visibility:
-                                        s.tried1 && !step1ok
-                                            ? "inherit"
-                                            : "hidden",
+                                    ...errorBox(c.error),
+                                    display:
+                                        s.tried1 && !step1ok ? "block" : "none",
                                 }}
                             >
                                 {t.step1Error}
@@ -2839,7 +2850,7 @@ export default function RegenQuoteForm(props: any) {
                                     ...fNote,
                                     margin: 0,
                                     textTransform: tt("notes"),
-                                    color: c.error,
+                                    ...errorBox(c.error),
                                     display: schedNote ? "flex" : "none",
                                     flexWrap: "wrap",
                                     alignItems: "center",
@@ -3348,11 +3359,11 @@ export default function RegenQuoteForm(props: any) {
                                     ...fNote,
                                     margin: 0,
                                     textTransform: tt("notes"),
-                                    color: c.error,
-                                    visibility:
+                                    ...errorBox(c.error),
+                                    display:
                                         (s.tried5 && !step5ok) || sendError
-                                            ? "inherit"
-                                            : "hidden",
+                                            ? "block"
+                                            : "none",
                                 }}
                             >
                                 {sendError || t.step4Error}
@@ -3809,7 +3820,7 @@ const DEFAULT_COLORS = {
     backText: "#C9CFC2",
     placeholder: "#6E7668",
     disabledText: "#8A9384",
-    error: "#FF8A7A",
+    error: "#D23235",
     // borders
     cardBorder: "#252D23",
     divider: "#1E251C",
