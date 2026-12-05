@@ -36,10 +36,6 @@ function shortTime(date) {
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
-function listJoin(items) {
-  return items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
-}
-
 const localDate = (d) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
@@ -66,45 +62,6 @@ function dayName(date, now) {
   return `on ${date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`;
 }
 
-/**
- * The hero, from the next 7 days of bookings (today + 6): how many jobs, and one or two
- * sentences on how they fall: where today stands, then the days after.
- */
-function weekSummary(s, now) {
-  const today = s.todayJobs;
-  const days = byDay(s.weekJobs.filter((j) => !today.includes(j)));
-  const total = s.weekJobs.length;
-
-  if (!total) {
-    return { total, text: 'The next 7 days are wide open. New bookings land here as soon as they come in.' };
-  }
-  const counts = (list) => listJoin(list.map((d) => `${d.jobs.length} ${dayName(d.date, now)}`));
-  const sentences = [];
-
-  if (today.length) {
-    const wrap = `wrapping up around ${shortTime(today[today.length - 1].end)}`;
-    const current = today.find((j) => j.start <= now && now < j.end);
-    const next = today.find((j) => j.start > now);
-    if (current) {
-      sentences.push(`On the clock with ${current.clientName.split(' ')[0]} in ${current.address.city} until ${shortTime(current.end)}, ${wrap}.`);
-    } else if (next === today[0]) {
-      sentences.push(`${plural(today.length, 'job', 'jobs')} today from ${shortTime(next.start)} in ${next.address.city}, ${wrap}.`);
-    } else if (next) {
-      sentences.push(`Next stop ${shortTime(next.start)} in ${next.address.city}, ${wrap}.`);
-    } else {
-      sentences.push(`Today’s ${today.length === 1 ? 'job is' : 'jobs are'} done.`);
-    }
-    sentences.push(days.length ? `Then ${counts(days)}.` : 'The rest of the week is open.');
-  } else {
-    const [first, ...rest] = days;
-    const firstJob = first.jobs[0];
-    const more = first.jobs.length > 1 ? ` (${plural(first.jobs.length, 'job', 'jobs')} that day)` : '';
-    sentences.push(`Nothing on today. Next up ${dayName(first.date, now).replace(/^on /, '')} at ${shortTime(firstJob.start)} in ${firstJob.address.city}${more}.`);
-    if (rest.length) sentences.push(`Then ${counts(rest)}.`);
-  }
-  return { total, text: sentences.join(' ') };
-}
-
 function greeting(date) {
   const h = date.getHours();
   if (h < 12) return 'Good morning';
@@ -120,6 +77,9 @@ function intensityRamp(count) {
 
 const mapsUrl = (a) =>
   `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${a.line1}, ${a.city}, ${a.region} ${a.postalCode}`)}`;
+
+const plusIcon = `<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false">
+  <path d="M12 4v16M4 12h16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square"/></svg>`;
 
 const icon = (name, alt = '') =>
   `<img class="icon" src="assets/icons/${name}.svg" width="24" height="24" alt="${esc(alt)}">`;
@@ -177,7 +137,7 @@ function dataNote(data) {
 
 function renderToday(data, now) {
   const s = schedule(data, now);
-  const week = weekSummary(s, now);
+  const weekTotal = s.weekJobs.length;
   const dateLabel = now.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
   // The job on now, else the next one today, else the next one at all.
   const next = s.todayJobs.find((j) => j.end > now) ?? s.upcoming[0];
@@ -194,11 +154,15 @@ function renderToday(data, now) {
         <p class="eyebrow today-hero__eyebrow">${esc(dateLabel)}</p>
         <h1 class="today-hero__title">
           ${esc(greeting(now))} ${esc(data.user.firstName)}.<br>
-          ${week.total
-            ? `<span class="accent">${week.total} ${week.total === 1 ? 'Job' : 'Jobs'}</span> this week.`
+          ${weekTotal
+            ? `<span class="accent">${weekTotal} ${weekTotal === 1 ? 'Job' : 'Jobs'}</span> this week.`
             : `<span class="accent">No jobs</span> this week.`}
         </h1>
-        <p class="today-hero__sub">${esc(week.text)}</p>
+        <button class="cta cta--primary hero-cta" type="button" data-action="add-appointment"
+          aria-haspopup="dialog" aria-controls="booking-sheet">
+          <span class="cta__label">New appointment</span>
+          <span class="cta__icon">${plusIcon}</span>
+        </button>
       </div>
       <div class="stat-bar" data-part="stat-bar">
         <img class="stat-bar__edge" src="assets/images/hero-footer.svg" width="390" height="32" alt="">
@@ -548,6 +512,32 @@ function renderSidebarUser(data) {
   badge.textContent = unread > 9 ? '9+' : String(unread);
   badge.closest('button').setAttribute('aria-label', `Notifications${unread ? `, ${unread} unread` : ''}`);
 }
+
+/* ---------- hero height: fixed on phones and tablets ---------- */
+
+/*
+ * On phones and tablets the hero is 85% of the screen above the tab bar, measured once in
+ * pixels. It's measured again only when the width changes (the screen turned), never when
+ * just the height does: that happens on every scroll as the browser's bars slide in and out,
+ * and following it made the photo grow and shrink under your finger.
+ */
+const heroQuery = window.matchMedia('(min-width: 1024px)');
+let heroWidth = 0;
+function sizeHero(force = false) {
+  const root = document.documentElement;
+  if (heroQuery.matches) {
+    root.style.removeProperty('--pl-hero-h');
+    heroWidth = 0;
+    return;
+  }
+  if (!force && window.innerWidth === heroWidth) return;
+  heroWidth = window.innerWidth;
+  const nav = document.querySelector('.tabbar').getBoundingClientRect().height;
+  root.style.setProperty('--pl-hero-h', `${Math.round(0.85 * (window.innerHeight - nav))}px`);
+}
+sizeHero(true);
+window.addEventListener('resize', () => sizeHero());
+window.addEventListener('orientationchange', () => setTimeout(() => sizeHero(true), 300));
 
 /* ---------- tab bar: drag to scroll + edge fades ---------- */
 

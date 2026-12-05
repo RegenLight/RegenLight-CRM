@@ -68,13 +68,13 @@ Then open http://localhost:8000.
 - Nav border: 1px lime hairline on the top of the bottom tab bar (phones, tablets) and on the
   right of the side bar (desktop).
 - The hero (photo + lime stat bar) fills 85% of the visible screen height on every device
-  (above the bottom tab bar on phones and tablets), so the next section always peeks in.
-- Hero text follows the website's hero (same fonts, sizes and gaps): lime date eyebrow, the
-  Anton greeting (40px phones → 72px desktop), and a sage paragraph 12px below it.
-- The greeting counts the next 7 days ("6 Jobs this week", or "No jobs this week"); the
-  paragraph breaks it down: where today stands ("3 jobs today from 9 AM in San Ramon, wrapping
-  up around 6 PM", "On the clock with Maya…", "Today's jobs are done", "Nothing on today. Next
-  up Monday at 10 AM in Danville") then the days after ("Then 1 on Monday and 2 on Wednesday").
+  (above the bottom tab bar on phones and tablets), so the next section always peeks in. On
+  phones and tablets that height is measured once, in pixels, and only re-measured when the
+  screen turns, so the photo doesn't resize while scrolling.
+- Hero text follows the website's hero (same fonts and sizes): lime date eyebrow, then the
+  Anton greeting (40px phones → 72px desktop) counting the next 7 days ("6 Jobs this week",
+  or "No jobs this week"), then a "New appointment" button: the same height as Open Job, only
+  as wide as its words, opening the same booking form as "+".
 - The address opens Google Maps directions; job rows, Open Job, the materials alert and the
   to-do cards link to their tabs.
 - The bottom tab bar switches tabs. Jobs, Clients, Money and Settings are placeholders
