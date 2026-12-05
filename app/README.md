@@ -67,10 +67,11 @@ Then open http://localhost:8000.
   its screen is built, add it to `VIEWS` in `scripts/app.js` under `"tab/section"`.
 - Nav border: 1px lime hairline on the top of the bottom tab bar (phones, tablets) and on the
   right of the side bar (desktop).
-- The hero (photo + lime stat bar) fills 85% of the visible screen height on every device
-  (above the bottom tab bar on phones and tablets), so the next section always peeks in. On
-  phones and tablets that height is measured once, in pixels, and only re-measured when the
-  screen turns, so the photo doesn't resize while scrolling.
+- The hero (photo + lime stat bar) is 85% of the window height on desktop. Phones and
+  tablets use no screen-height units at all: the hero is a set height that scales with the
+  screen's width (480px on a phone, 640px on a tablet), so nothing moves as the browser's
+  bars slide in and out.
+- A refresh always opens at the top of the page (the top bar, or the centered sign-in box).
 - Hero text follows the website's hero (same fonts and sizes): lime date eyebrow, then the
   Anton greeting (40px phones → 72px desktop) counting the next 7 days ("6 Jobs this week",
   or "No jobs this week"), then a "New appointment" button: the same height as Open Job, only

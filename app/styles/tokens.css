@@ -111,8 +111,6 @@
   --pl-nav-pad-inline: 12px;
   --pl-nav-item-min: 72px;
   --pl-tabbar-height: calc(2 * var(--pl-nav-pad-block) + var(--pl-nav-icon-box) + var(--pl-nav-gap) + 1.1 * var(--pl-nav-label));
-  /* screen height the bottom tab bar covers (set to 0 on desktop, where it's a side bar) */
-  --pl-nav-bottom-space: calc(var(--pl-tabbar-height) + env(safe-area-inset-bottom, 0px));
 
   /* "+" add-appointment button: fixed just above the nav, on the content column's right edge */
   --pl-size-fab: 56px;

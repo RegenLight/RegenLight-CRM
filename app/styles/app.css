@@ -10,7 +10,13 @@
   box-sizing: border-box;
 }
 
+/*
+ * Page height: html is the screen's height, and body, .app and .view stretch to at least that
+ * with flex. No vh/dvh/svh units on phones and tablets: their value changes as the browser's
+ * bars slide in and out, and in some phone browsers it's taller than what you can see.
+ */
 html {
+  height: 100%;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
   scroll-padding-bottom: var(--pl-bottom-clearance);
@@ -22,6 +28,9 @@ html:has(dialog[open]) {
 }
 
 body {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
   margin: 0;
   background: var(--pl-color-bg-page);
   color: var(--pl-color-text-primary);
@@ -109,12 +118,14 @@ img {
 
 .app {
   position: relative;
-  min-height: 100vh;
-  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
   background: var(--pl-color-bg-page);
 }
 
 .view {
+  flex: 1 0 auto;
   display: flex;
   flex-direction: column;
   padding-bottom: calc(var(--pl-bottom-clearance) + env(safe-area-inset-bottom, 0px));
@@ -215,26 +226,25 @@ img {
 /* ---------- Today: hero ---------- */
 
 /*
- * Photo + lime stat bar fill 85% of the visible screen on every device, so the next section
- * always peeks in underneath. "Visible" leaves out the bottom tab bar on phones and tablets
- * (--pl-nav-bottom-space; 0 on desktop, where the nav is a side bar). On very short screens
- * it grows to fit its content instead.
- *
- * Phones and tablets: a fixed height in pixels (--pl-hero-h), measured once by app.js when
- * the page opens and again only if the screen turns. So the photo never grows or shrinks
- * while you scroll and the browser's bars slide in and out. Desktop uses the window height.
+ * Photo + lime stat bar. Phones and tablets: a set height that scales with the screen's
+ * width (480px on a phone, up to 640px on a tablet), never with its height, so nothing moves
+ * as the browser's bars slide in and out. Desktop: 85% of the window height (see the desktop
+ * section at the end). Grows to fit its content if it needs more room.
  */
 .today-hero {
   position: relative;
   display: flex;
   flex-direction: column;
-  min-height: calc(0.85 * (100vh - var(--pl-nav-bottom-space)));
-  min-height: var(--pl-hero-h, calc(0.85 * (100svh - var(--pl-nav-bottom-space))));
+  min-height: clamp(30rem, 18.5rem + 47.5vw, 40rem); /* 480 on a 390px phone -> 640 from ~725px wide */
   overflow: hidden;
 }
 
-/* Landscape phones: too short for the full layout, so drop the photo's minimum height. */
+/* Landscape phones: too short for the full layout, so the hero just fits its content. */
 @media (max-height: 500px) {
+  .today-hero {
+    min-height: 0;
+  }
+
   .today-hero .today-hero__content {
     min-height: 0;
     padding-top: var(--pl-space-24);
@@ -1075,11 +1085,11 @@ img {
   padding-bottom: 0;
 }
 
+/* Fills the screen (via the html/body/.app/.view chain at the top) and centers the box. */
 .signin {
+  flex: 1 0 auto;
   display: grid;
   place-items: center;
-  min-height: 100vh;
-  min-height: 100svh;
   padding: var(--pl-space-24) var(--pl-gutter);
   padding-top: max(var(--pl-space-24), env(safe-area-inset-top, 0px));
   padding-bottom: max(var(--pl-space-24), env(safe-area-inset-bottom, 0px));
@@ -2103,13 +2113,17 @@ fieldset.field {
 @media (min-width: 1024px) {
   :root {
     --pl-sidebar-w: 248px;
-    --pl-nav-bottom-space: 0px;
     /* no bottom bar and no floating "+" (it moves into the side bar): just breathing room */
     --pl-bottom-clearance: var(--pl-space-40);
   }
 
   .app {
     padding-left: var(--pl-sidebar-w);
+  }
+
+  /* Desktop only: the hero is 85% of the window height (no browser bars sliding here). */
+  .today-hero {
+    min-height: 85vh;
   }
 
   .is-locked .app {
