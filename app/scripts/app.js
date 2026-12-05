@@ -29,6 +29,37 @@ function splitTime(hhmm) {
   return { time: `${h % 12 || 12}:${String(m).padStart(2, '0')}`, meridiem: h < 12 ? 'AM' : 'PM' };
 }
 
+/** "14:00" -> "2 PM", "09:30" -> "9:30 AM" */
+function shortTime(minutes) {
+  const h = Math.floor(minutes / 60) % 24;
+  const m = minutes % 60;
+  return `${h % 12 || 12}${m ? `:${String(m).padStart(2, '0')}` : ''} ${h < 12 ? 'AM' : 'PM'}`;
+}
+
+const toMinutes = (hhmm) => {
+  const [h, m] = hhmm.split(':').map(Number);
+  return h * 60 + m;
+};
+
+/** One line under the greeting: where the day stands right now. */
+function daySummary(jobs, now) {
+  if (!jobs.length) return 'Nothing on the schedule yet. New bookings land here as they come in.';
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  const day = jobs
+    .map((job) => ({ job, start: toMinutes(job.start), end: toMinutes(job.start) + job.durationHours * 60 }))
+    .sort((a, b) => a.start - b.start);
+  const wrap = `Wrapping up around ${shortTime(day[day.length - 1].end)}.`;
+  const current = day.find((d) => d.start <= nowMin && nowMin < d.end);
+  if (current) {
+    return `On the clock with ${current.job.clientName.split(' ')[0]} in ${current.job.address.city} until ${shortTime(current.end)}. ${wrap}`;
+  }
+  const next = day.find((d) => d.start > nowMin);
+  if (next) {
+    return `${next === day[0] ? 'First' : 'Next'} stop ${shortTime(next.start)} in ${next.job.address.city}. ${wrap}`;
+  }
+  return `That’s a wrap. ${day.length === 1 ? 'Today’s job is' : `All ${day.length} jobs are`} done.`;
+}
+
 function greeting(date) {
   const h = date.getHours();
   if (h < 12) return 'Good morning';
@@ -88,6 +119,7 @@ function renderToday(data, now) {
           ${esc(greeting(now))} ${esc(data.user.firstName)}.<br>
           <span class="accent">${jobCount} ${jobCount === 1 ? 'Job' : 'Jobs'}</span> today.
         </h1>
+        <p class="today-hero__sub">${esc(daySummary(data.jobs, now))}</p>
       </div>
       <div class="stat-bar" data-part="stat-bar">
         <img class="stat-bar__edge" src="assets/images/hero-footer.svg" width="390" height="32" alt="">

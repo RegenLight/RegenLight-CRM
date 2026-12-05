@@ -68,7 +68,11 @@ Then open http://localhost:8000.
   right of the side bar (desktop).
 - The hero (photo + lime stat bar) fills 85% of the visible screen height on every device
   (above the bottom tab bar on phones and tablets), so the next section always peeks in.
-- Greeting (morning/afternoon/evening), date and job count are computed live.
+- Greeting (morning/afternoon/evening), date and job count are computed live. The greeting
+  is larger than other page titles (40px on phones up to 80px on desktop).
+- Under it, one line says where the day stands, from the job times and lengths: "First stop
+  9 AM in San Ramon. Wrapping up around 6 PM.", "On the clock with Maya in Alamo until 4 PM…",
+  or "That's a wrap…" once every job has ended.
 - The address opens Google Maps directions; job rows, Open Job, the materials alert and the
   to-do cards link to their tabs.
 - The bottom tab bar switches tabs. Jobs, Clients, Money and Settings are placeholders

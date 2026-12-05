@@ -13,7 +13,7 @@ export const sampleToday = {
   jobs: [
     {
       id: '1001',
-      start: '10:00',
+      start: '09:00',
       clientName: 'Luis Ortega',
       vehicle: '2013 Ford F-150',
       addOns: ['Fog Lights'],
@@ -25,7 +25,7 @@ export const sampleToday = {
     },
     {
       id: '1002',
-      start: '14:00',
+      start: '12:00',
       clientName: 'Maya Chen',
       vehicle: '2008 Porsche Boxster',
       addOns: [],
@@ -37,7 +37,7 @@ export const sampleToday = {
     },
     {
       id: '1003',
-      start: '18:00',
+      start: '16:00',
       clientName: 'Priya Nair',
       vehicle: '2017 Toyota Prius',
       addOns: [],
