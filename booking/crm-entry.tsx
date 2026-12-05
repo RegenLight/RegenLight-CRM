@@ -34,13 +34,16 @@ export type MountOptions = {
 // Website palette (identical to the CRM tokens in app/styles/tokens.css). Every value below was
 // measured from the live website form so the two look the same: Anton titles, Barlow Condensed
 // Bold step labels, Clash Display everywhere else.
-const INK = "#010902"
-const FOREST = "#0e241a"
-const FIELD = "#07160d"
+// Colors are the CRM's tokens (app/styles/tokens.css), so the form matches the sign-in box:
+const INK = "#010902" // --pl-palette-ink, the page
+const CARD = "#08170e" // --pl-color-bg-card
+const FIELD = "#0b1e14" // --pl-color-bg-field
+const LINE = "#34473b" // --pl-color-border-field
+const CARD_BORDER = "rgba(208, 254, 56, 0.24)" // --pl-color-border-card
 const LIME = "#d0fe38"
 const CREAM = "#f8f7ef"
 const SAGE = "#b5cab7"
-const LINE = "#2a3a2f"
+const CRIMSON = "#d23235" // --pl-color-error
 
 const display = (fontSize: number, extra: any = {}) => ({
     fontFamily: "'Anton', Impact, 'Arial Narrow', sans-serif",
@@ -69,9 +72,9 @@ const THEME = {
         onAccent: INK,
         glow: "rgba(208, 254, 56, 0.2)",
         asterisk: LIME,
-        background: FOREST,
+        background: CARD,
         inputBg: FIELD,
-        optionBg: FOREST,
+        optionBg: FIELD,
         selectedBg: FIELD,
         heading: CREAM,
         text: CREAM,
@@ -82,10 +85,10 @@ const THEME = {
         backText: SAGE,
         placeholder: "#859788",
         disabledText: SAGE,
-        error: "#d23235", // crimson, the CRM's error red
+        error: CRIMSON,
     },
     borderColors: {
-        cardBorder: "rgba(208, 254, 56, 0.5)",
+        cardBorder: CARD_BORDER,
         divider: LIME,
         stepLine: "#2f453a",
         stepLineActive: LIME,
@@ -124,13 +127,13 @@ const THEME = {
         paddingY: 14,
         nameColor: SAGE,
         badgeFill: LIME,
-        badgeText: FOREST,
+        badgeText: INK,
         badgePaddingX: 17,
         badgePaddingY: 8,
     },
     doneSummary: { labelColor: SAGE, priceColor: LIME },
     addressDropdown: {
-        background: FOREST,
+        background: CARD,
         border: LIME,
         divider: LINE,
         hoverBg: FIELD,

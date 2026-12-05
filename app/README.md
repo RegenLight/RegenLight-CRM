@@ -134,6 +134,13 @@ minute, whenever the app comes back on screen, and right after a booking is save
 - Profile (avatar) → Sign out. Bookings made from the "+" while signed in are saved as staff
   bookings (marked "crm", short notice allowed).
 
+## Card and field colors
+
+Cards (the sign-in box, the booking form) are `--pl-color-bg-card` (#08170e) with a 24% lime
+border; text boxes and options on them are `--pl-color-bg-field` (#0b1e14) with a
+`--pl-color-border-field` (#34473b) border, lime when focused. The booking form uses the same
+values (`booking/crm-entry.tsx`), so an error box looks identical in both.
+
 ## Error messages
 
 Every error message, in the portal and in the booking form, is a box with crimson text

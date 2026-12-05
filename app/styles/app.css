@@ -1093,8 +1093,8 @@ img {
   width: 100%;
   max-width: 26rem;
   padding: var(--pl-space-32) var(--pl-space-24);
-  background: var(--pl-color-bg-surface-muted);
-  border: 1px solid var(--pl-color-border-accent-subtle);
+  background: var(--pl-color-bg-card);
+  border: 1px solid var(--pl-color-border-card);
 }
 
 .signin__logo {
@@ -1140,8 +1140,8 @@ img {
   font: inherit;
   font-size: max(16px, 1.0625rem); /* 16px+ so iPhone doesn't zoom in */
   color: var(--pl-color-text-primary);
-  background: var(--pl-color-bg-surface-muted);
-  border: 1px solid var(--pl-color-border-neutral);
+  background: var(--pl-color-bg-field);
+  border: 1px solid var(--pl-color-border-field);
   border-radius: 0;
   outline: none;
   transition: border-color 0.15s ease;
