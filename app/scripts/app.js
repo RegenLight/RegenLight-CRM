@@ -443,10 +443,21 @@ function updateTabbarFades() {
   tabbar.classList.toggle('has-more-right', scroller.scrollLeft < max - 2);
 }
 
+/**
+ * Slides the tab row sideways so the current tab is visible (only matters when the row
+ * swipes). Sets the row's own scrollLeft: never scrollIntoView, which on iPhone Safari also
+ * scrolls the page whenever the toolbar shows or hides, hiding the top of the screen.
+ */
 function revealActiveTab() {
-  const active = scroller.querySelector('[aria-current="page"]');
-  if (active && scroller.scrollWidth > scroller.clientWidth) {
-    active.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  const active = scroller.querySelector('.tabbar__item[aria-current="page"]');
+  const max = scroller.scrollWidth - scroller.clientWidth;
+  if (!active || max <= 1) return;
+  const left = active.offsetLeft; // the row is the offset parent (position: relative)
+  const right = left + active.offsetWidth;
+  const pad = parseFloat(getComputedStyle(scroller).paddingLeft) || 0;
+  if (left - pad < scroller.scrollLeft) scroller.scrollLeft = left - pad;
+  else if (right + pad > scroller.scrollLeft + scroller.clientWidth) {
+    scroller.scrollLeft = right + pad - scroller.clientWidth;
   }
 }
 
