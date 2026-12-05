@@ -5162,16 +5162,17 @@ addPropertyControls(RegenQuoteForm, {
         description:
             "Where open times come from and bookings go. Supabase: paste the project URL and its publishable (anon) key. Your own server: paste its base URL (see booking/README.md). Never paste a secret or service-role key.",
         controls: {
+            // Regen Light's CRM (Supabase project RegenCRM); the key is the public one.
             url: {
                 type: ControlType.String,
                 title: "URL",
-                defaultValue: "",
+                defaultValue: "https://wlnpjbceqkczpovbhmhz.supabase.co",
                 placeholder: "https://xxxx.supabase.co",
             },
             key: {
                 type: ControlType.String,
                 title: "Public Key",
-                defaultValue: "",
+                defaultValue: "sb_publishable_VQmuQwMC18q0PijamBpvhg_xejOktOD",
                 placeholder: "sb_publishable_… or eyJ…",
             },
             mode: {

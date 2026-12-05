@@ -89,6 +89,10 @@ columns to the sheet's header row if your script maps fields by name.
    - Framer: the form's **CRM Connection → URL** and **Public Key**;
    - the CRM: `app/config.js` (`crmUrl`, `crmKey`).
 
+   Done for Regen Light: the RegenCRM project's URL and publishable key are the defaults in
+   `RegenQuoteForm.tsx` and are set in `app/config.js`. In Framer, a form whose CRM Connection
+   fields were never typed in picks them up; one with old values typed in needs them replaced.
+
 The public key can only call `get_availability`, `create_booking` and
 `attach_booking_photo`. It can't read or change any table, so customer details stay private.
 Staff access goes through Supabase Auth: add a staff member by creating their user (Authentication → Users) and

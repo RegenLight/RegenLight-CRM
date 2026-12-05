@@ -128,6 +128,9 @@ minute, whenever the app comes back on screen, and right after a booking is save
   Otherwise it gets "Not on the team yet".
 - Turn off public sign-ups (Authentication → Sign In / Providers → "Allow new users to sign
   up"), so only accounts you add exist.
+- "Remember me for 30 days" (lime box, black tick): ticked, you stay signed in on that device
+  for 30 days from signing in; not ticked, until the browser or home-screen app is closed.
+  The number of days is `REMEMBER_DAYS` in `scripts/data/auth.js`.
 - Profile (avatar) → Sign out. Bookings made from the "+" while signed in are saved as staff
   bookings (marked "crm", short notice allowed).
 

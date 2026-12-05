@@ -1,7 +1,7 @@
 import { config } from '../config.js';
 import { NAV, routeFromHash } from './nav.js';
 import { load, data as currentData, schedule } from './data/store.js';
-import { signIn, signOut } from './data/auth.js';
+import { signIn, signOut, REMEMBER_DAYS } from './data/auth.js';
 
 /* ---------- helpers ---------- */
 
@@ -383,10 +383,6 @@ function renderInventory(data, now) {
 function signInShell(inner) {
   return `
     <section class="signin" data-part="sign-in">
-      <picture class="signin__photo" aria-hidden="true">
-        <source srcset="assets/images/top-fold.webp 1440w, assets/images/top-fold-2560.webp 2560w" sizes="100vw" type="image/webp">
-        <img src="assets/images/top-fold.jpg" alt="">
-      </picture>
       <div class="signin__panel">
         <img class="signin__logo" src="assets/images/logo.svg" width="202" height="44" alt="Regen Light">
         ${inner}
@@ -419,6 +415,15 @@ function renderSignIn(data) {
         <span class="field__label">Password</span>
         <input class="field__input" type="password" name="password" autocomplete="current-password" required>
       </label>
+      <label class="check">
+        <input class="check__input" type="checkbox" name="remember">
+        <span class="check__box" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" focusable="false">
+            <path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="square"/>
+          </svg>
+        </span>
+        <span class="check__label">Remember me for ${REMEMBER_DAYS} days</span>
+      </label>
       <p class="signin__error" role="alert" hidden></p>
       <button class="cta cta--primary" type="submit">
         <span class="cta__label">Sign in</span>
@@ -443,7 +448,7 @@ document.getElementById('view').addEventListener('submit', async (event) => {
   }
   button.disabled = true;
   button.querySelector('.cta__label').textContent = 'Signing in…';
-  const problem = await signIn(email, password);
+  const problem = await signIn(email, password, form.remember.checked);
   if (problem) {
     error.textContent = problem;
     error.hidden = false;
