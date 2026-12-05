@@ -1,0 +1,417 @@
+import { sampleToday } from './data/sample-today.js';
+import { config } from '../config.js';
+
+/* ---------- helpers ---------- */
+
+const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+const esc = (value) => String(value).replace(/[&<>"']/g, (c) => ESCAPES[c]);
+
+const NUMBER_WORDS = ['Zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
+const numberWord = (n) => NUMBER_WORDS[n] ?? String(n);
+
+/** Whole dollars when there are no cents; thousands separators only from $10,000 up (matches the design's "$1490"). */
+function formatMoney(cents, { signed = false } = {}) {
+  const abs = Math.abs(cents);
+  const dollars = abs / 100;
+  const text = dollars.toLocaleString('en-US', {
+    minimumFractionDigits: abs % 100 === 0 ? 0 : 2,
+    maximumFractionDigits: 2,
+    useGrouping: dollars >= 10000,
+  });
+  const sign = cents < 0 ? '-' : signed && cents > 0 ? '+' : '';
+  return `${sign}$${text}`;
+}
+
+/** "14:00" -> { time: "2:00", meridiem: "PM" } */
+function splitTime(hhmm) {
+  const [h, m] = hhmm.split(':').map(Number);
+  return { time: `${h % 12 || 12}:${String(m).padStart(2, '0')}`, meridiem: h < 12 ? 'AM' : 'PM' };
+}
+
+function greeting(date) {
+  const h = date.getHours();
+  if (h < 12) return 'Good morning';
+  if (h < 17) return 'Good afternoon';
+  return 'Good evening';
+}
+
+/** Bar opacities, e.g. 3 -> [.2, .6, 1], 5 -> [.2, .6, .8, 1, 1]. */
+function intensityRamp(count) {
+  const ramp = [0.2, 0.6, 0.8];
+  return Array.from({ length: count }, (_, i) => (i === count - 1 ? 1 : ramp[i] ?? 1));
+}
+
+const mapsUrl = (a) =>
+  `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${a.line1}, ${a.city}, ${a.region} ${a.postalCode}`)}`;
+
+const icon = (name, alt = '') =>
+  `<img class="icon" src="assets/icons/${name}.svg" width="24" height="24" alt="${esc(alt)}">`;
+
+/* ---------- shared pieces ---------- */
+
+function topBar(data) {
+  const unread = data.unreadNotifications;
+  return `
+    <header class="topbar" data-part="topbar">
+      <a class="topbar__logo" href="#today" aria-label="Regen Light, home">
+        <img src="assets/images/logo.svg" width="202" height="44" alt="">
+      </a>
+      <div class="topbar__actions">
+        <button class="topbar__bell" type="button" data-action="notifications"
+          aria-label="Notifications${unread ? `, ${unread} unread` : ''}">
+          ${icon('bell-02')}
+          ${unread ? `<span class="topbar__badge" aria-hidden="true">${unread > 9 ? '9+' : unread}</span>` : ''}
+        </button>
+        <button class="avatar" type="button" data-action="profile" aria-label="Your profile">${esc(data.user.initials)}</button>
+      </div>
+    </header>`;
+}
+
+/* ---------- Today tab ---------- */
+
+function renderToday(data, now) {
+  const [next, ...later] = data.jobs;
+  const jobCount = data.jobs.length;
+  const dateLabel = now.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
+
+  return `
+    <section class="today-hero" data-part="today-hero">
+      <picture class="today-hero__photo" aria-hidden="true">
+        <source srcset="assets/images/top-fold.webp 1440w, assets/images/top-fold-2560.webp 2560w" sizes="100vw" type="image/webp">
+        <img src="assets/images/top-fold.jpg" alt="" fetchpriority="high">
+      </picture>
+      ${topBar(data)}
+      <div class="today-hero__content">
+        <p class="eyebrow">${esc(dateLabel)}</p>
+        <h1 class="today-hero__title">
+          ${esc(greeting(now))} ${esc(data.user.firstName)}.<br>
+          <span class="accent">${jobCount} ${jobCount === 1 ? 'Job' : 'Jobs'}</span> today.
+        </h1>
+      </div>
+      <div class="stat-bar" data-part="stat-bar">
+        <img class="stat-bar__edge" src="assets/images/hero-footer.svg" width="390" height="32" alt="">
+        <ul class="stat-bar__grid">
+          <li class="stat"><strong class="stat__value">${formatMoney(data.stats.bookedTodayCents)}</strong><span class="stat__label">Booked Today</span></li>
+          <li class="stat"><strong class="stat__value">${numberWord(data.stats.newRequestsToday)}</strong><span class="stat__label">New ${data.stats.newRequestsToday === 1 ? 'Request' : 'Requests'}</span></li>
+          <li class="stat"><strong class="stat__value stat__value--soft">${formatMoney(data.stats.weekDeltaCents, { signed: true })}</strong><span class="stat__label">This Week</span></li>
+        </ul>
+      </div>
+    </section>
+
+    ${next ? nextUp(next) : ''}
+
+    ${later.length ? `
+    <section class="section" aria-labelledby="later-title">
+      <h2 class="section__title" id="later-title">Later Today</h2>
+      <ol class="job-list">${later.map(jobRow).join('')}</ol>
+    </section>` : ''}
+
+    ${data.lowMaterials.length ? `
+    <div class="section section--tight">
+      <a class="alert-card" href="#app-settings-inventory" data-part="materials-alert">
+        <span class="icon-box">${icon('alert-triangle-amber', 'Warning')}</span>
+        <span class="alert-card__body">
+          <span class="alert-card__title truncate">[${data.lowMaterials.length}] Materials Low</span>
+          <span class="alert-card__text">${esc(data.lowMaterials.join(', '))}.</span>
+        </span>
+        <span class="icon-box">${icon('chevron-right')}</span>
+      </a>
+    </div>` : ''}
+
+    <section class="section section--last" aria-labelledby="todo-title">
+      <h2 class="section__title" id="todo-title">To-Do List</h2>
+      <ul class="todo-grid">
+        ${todoCard(data.todo.requests, data.todo.requests === 1 ? 'Request' : 'Requests', 'Book or offer times', '#jobs-requests')}
+        ${todoCard(data.todo.waiting, 'Waiting', 'On client’s time selection', '#jobs-waiting')}
+        ${todoCard(data.todo.unpaid, 'Unpaid', 'Payment Link sent', '#money-unpaid')}
+      </ul>
+    </section>
+
+    <div class="section section--end">
+      <button class="cta cta--danger" type="button" data-action="call-out-sick">
+        <span class="cta__label">Call Out Sick</span>
+        <span class="cta__icon">${icon('alert-triangle-dark')}</span>
+      </button>
+    </div>`;
+}
+
+function nextUp(job) {
+  const { time, meridiem } = splitTime(job.start);
+  const a = job.address;
+  const addOns = job.addOns.length ? ` + [${job.addOns.join(', ')}]` : '';
+  return `
+    <section class="next-up" aria-labelledby="next-up-client">
+      <article class="next-up__card" data-part="next-up">
+        <div class="next-up__head">
+          <div class="next-up__who">
+            <p class="eyebrow">Next up · ${time} ${meridiem}</p>
+            <h2 class="next-up__client" id="next-up-client">${esc(job.clientName)}</h2>
+            <p class="next-up__vehicle">${esc(job.vehicle + addOns)}</p>
+          </div>
+          <p class="next-up__price">${formatMoney(job.priceCents)}</p>
+        </div>
+        <a class="address-link" href="${mapsUrl(a)}" rel="noopener"
+          aria-label="Directions to ${esc(`${a.line1}, ${a.city}`)} (opens maps)">
+          <span class="address-link__map">${icon('map-01')}</span>
+          <span class="address-link__text">
+            <span class="address-link__street">${esc(a.line1)}</span>
+            <span class="address-link__city">${esc(`${a.city} ${a.region}, ${a.postalCode}`)}</span>
+          </span>
+          <span class="icon-box">${icon('arrow-up-right-light')}</span>
+        </a>
+        <a class="cta cta--primary" href="#jobs-${esc(job.id)}">
+          <span class="cta__label">Open Job</span>
+          <span class="cta__icon">${icon('arrow-up-right-dark')}</span>
+        </a>
+      </article>
+    </section>`;
+}
+
+function jobRow(job) {
+  const { time, meridiem } = splitTime(job.start);
+  const bars = intensityRamp(job.intensity)
+    .map((o) => `<i style="opacity:${o}"></i>`)
+    .join('');
+  return `
+    <li>
+      <a class="job-row" href="#jobs-${esc(job.id)}">
+        <span class="time-box" aria-label="${time} ${meridiem}">
+          <span class="time-box__time">${time}</span>
+          <span class="time-box__meridiem">${meridiem}</span>
+        </span>
+        <span class="job-row__info">
+          <span class="job-row__client">${esc(job.clientName)}</span>
+          <span class="job-row__meta truncate">${esc(`${job.vehicle} · ${job.address.city}`)}</span>
+          <span class="job-row__tag">
+            <span class="truncate">${esc(`${job.serviceLabel} · ${job.durationHours} ${job.durationHours === 1 ? 'Hr' : 'Hrs'}`)}</span>
+            <span class="job-row__bars" aria-hidden="true">${bars}</span>
+          </span>
+        </span>
+        <span class="job-row__price">${formatMoney(job.priceCents)}</span>
+      </a>
+    </li>`;
+}
+
+function todoCard(count, title, hint, href) {
+  return `
+    <li>
+      <a class="todo-card" href="${href}">
+        <span class="todo-card__count">${count}</span>
+        <span class="todo-card__title">${esc(title)}</span>
+        <span class="todo-card__hint">${esc(hint)}</span>
+      </a>
+    </li>`;
+}
+
+/* ---------- other tabs (not designed yet) ---------- */
+
+function renderPlaceholder(data, title) {
+  return `
+    <section class="plain-header">${topBar(data)}</section>
+    <section class="section placeholder">
+      <h1 class="section__title placeholder__title">${esc(title)}</h1>
+      <p class="placeholder__text">This tab hasn’t been designed yet.</p>
+      <a class="cta cta--primary" href="#today">
+        <span class="cta__label">Back to Today</span>
+        <span class="cta__icon">${icon('arrow-up-right-dark')}</span>
+      </a>
+    </section>`;
+}
+
+/* ---------- router ---------- */
+
+const TABS = {
+  today: 'Today',
+  jobs: 'Jobs',
+  clients: 'Clients',
+  money: 'Money',
+  'app-settings': 'Settings',
+};
+
+const view = document.getElementById('view');
+const tabLinks = document.querySelectorAll('[data-tab]');
+
+/** Hashes are plain names: "#jobs", or "#jobs-1002" for something inside a tab. */
+function currentTab() {
+  const hash = location.hash.slice(1);
+  return Object.keys(TABS).find((key) => hash === key || hash.startsWith(`${key}-`)) ?? 'today';
+}
+
+function render() {
+  const tab = currentTab();
+  const data = sampleToday;
+  view.innerHTML = tab === 'today' ? renderToday(data, new Date()) : renderPlaceholder(data, TABS[tab]);
+  document.title = `${TABS[tab]} · Regen Light`;
+  tabLinks.forEach((link) => {
+    if (link.dataset.tab === tab) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  });
+}
+
+/* ---------- tab bar: drag to scroll + edge fades ---------- */
+
+const tabbar = document.querySelector('.tabbar');
+const scroller = tabbar.querySelector('.tabbar__scroller');
+
+/**
+ * If the tabs can't all fit at their minimum width, switch to swipe mode and size the tabs so
+ * the last visible one is cut in half: a cue that the row scrolls.
+ */
+function layoutTabbar() {
+  const items = scroller.querySelectorAll('.tabbar__item');
+  const style = getComputedStyle(scroller);
+  const available = scroller.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+  const min = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--pl-nav-item-min')) || 72;
+  const overflowing = items.length * min > available + 0.5;
+  scroller.classList.toggle('is-overflowing', overflowing);
+  if (overflowing) {
+    const whole = Math.max(1, Math.floor(available / min - 0.5));
+    scroller.style.setProperty('--pl-nav-item-w', `${available / (whole + 0.5)}px`);
+  } else {
+    scroller.style.removeProperty('--pl-nav-item-w');
+  }
+}
+
+function updateTabbarFades() {
+  const max = scroller.scrollWidth - scroller.clientWidth;
+  tabbar.classList.toggle('has-more-left', scroller.scrollLeft > 2);
+  tabbar.classList.toggle('has-more-right', scroller.scrollLeft < max - 2);
+}
+
+function revealActiveTab() {
+  const active = scroller.querySelector('[aria-current="page"]');
+  if (active && scroller.scrollWidth > scroller.clientWidth) {
+    active.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+}
+
+// Touch and trackpads scroll natively; this adds click-and-drag for a mouse.
+let drag = null;
+let suppressClick = false;
+scroller.addEventListener('pointerdown', (event) => {
+  suppressClick = false;
+  if (event.pointerType !== 'mouse' || event.button !== 0) return;
+  if (scroller.scrollWidth <= scroller.clientWidth) return;
+  drag = { x: event.clientX, left: scroller.scrollLeft, moved: false };
+});
+window.addEventListener('pointermove', (event) => {
+  if (!drag) return;
+  const dx = event.clientX - drag.x;
+  if (!drag.moved && Math.abs(dx) < 5) return;
+  drag.moved = true;
+  scroller.classList.add('is-dragging');
+  scroller.scrollLeft = drag.left - dx;
+});
+window.addEventListener('pointerup', () => {
+  if (!drag) return;
+  suppressClick = drag.moved; // the click that ends a drag shouldn't switch tabs
+  drag = null;
+  scroller.classList.remove('is-dragging');
+});
+scroller.addEventListener('click', (event) => {
+  if (!suppressClick) return;
+  suppressClick = false;
+  event.preventDefault();
+  event.stopPropagation();
+}, true);
+scroller.addEventListener('dragstart', (event) => event.preventDefault());
+scroller.addEventListener('scroll', updateTabbarFades, { passive: true });
+const tabbarObserver = new ResizeObserver(() => {
+  layoutTabbar();
+  updateTabbarFades();
+  revealActiveTab();
+});
+tabbarObserver.observe(scroller);
+
+/* ---------- actions ---------- */
+
+const toast = document.getElementById('toast');
+let toastTimer;
+function showToast(message) {
+  toast.textContent = message;
+  toast.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => (toast.hidden = true), 3500);
+}
+
+view.addEventListener('click', (event) => {
+  const action = event.target.closest('[data-action]')?.dataset.action;
+  if (!action) return;
+  if (action === 'call-out-sick') {
+    sickDialog.showModal();
+  } else if (action === 'notifications') {
+    showToast('Notifications are coming soon.');
+  } else if (action === 'profile') {
+    showToast('Profile is coming soon.');
+  }
+});
+
+const sickDialog = document.getElementById('sick-dialog');
+sickDialog.addEventListener('close', () => {
+  if (sickDialog.returnValue === 'confirm') {
+    // TODO: wire to the timesheets/availability API (docs/brain/09) once the backend exists.
+    showToast('Demo only: call-out isn’t connected to scheduling yet.');
+  }
+});
+
+/* ---------- "+" add appointment: the website's booking form, inside the CRM ---------- */
+
+const bookingSheet = document.getElementById('booking-sheet');
+const bookingRoot = document.getElementById('booking-root');
+let bookingForm = null;
+let bookingLoad = null;
+let lastBooking = null;
+
+function loadBookingForm() {
+  // Loaded on first use only (React + the form are ~95 KB gzipped).
+  bookingLoad ??= import('../vendor/booking-form.js')
+    .then(({ mountBookingForm }) => {
+      bookingRoot.textContent = '';
+      bookingForm = mountBookingForm(bookingRoot, {
+        crmUrl: config.crmUrl,
+        crmKey: config.crmKey,
+        crmMode: config.crmMode,
+        timezone: config.timezone,
+        googleApiKey: config.googleApiKey,
+        submitUrl: config.submitUrl,
+        onBooked: (result) => {
+          lastBooking = result;
+        },
+      });
+    })
+    .catch(() => {
+      bookingLoad = null;
+      bookingRoot.innerHTML =
+        '<p class="sheet__status">Couldn’t load the booking form. Check your connection and try again.</p>';
+    });
+  return bookingLoad;
+}
+
+document.getElementById('add-appointment').addEventListener('click', () => {
+  bookingSheet.showModal();
+  loadBookingForm();
+});
+
+bookingSheet.addEventListener('click', (event) => {
+  if (event.target.closest('[data-sheet-close]')) bookingSheet.close();
+});
+
+bookingSheet.addEventListener('close', () => {
+  // After a booking, the next "+" starts a fresh form; otherwise a half-filled one is kept.
+  if (!lastBooking) return;
+  const { demo, status, when } = lastBooking;
+  lastBooking = null;
+  bookingForm?.reset();
+  if (demo) {
+    showToast('Demo only: add the CRM URL and key in app/config.js to save bookings.');
+  } else {
+    showToast(`${status === 'scheduled' ? 'Booked' : 'Saved'}${when ? `: ${when}` : ''}.`);
+  }
+});
+
+window.addEventListener('hashchange', () => {
+  render();
+  revealActiveTab();
+  window.scrollTo(0, 0);
+});
+render();
