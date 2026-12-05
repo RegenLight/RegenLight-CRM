@@ -230,6 +230,12 @@ img {
 
 /* ---------- Today: hero ---------- */
 
+/* Phones and tablets: the greeting and the week run on as one sentence and wrap naturally.
+   Desktop puts the week on its own line (see the desktop section). */
+.today-hero__break {
+  display: none;
+}
+
 /*
  * Photo + lime stat bar. Phones and tablets: a set height that scales with the screen's
  * width (480px on a phone, up to 640px on a tablet), never with its height, so nothing moves
@@ -2130,6 +2136,10 @@ fieldset.field {
 
   .app {
     padding-left: var(--pl-sidebar-w);
+  }
+
+  .today-hero__break {
+    display: inline;
   }
 
   /* Desktop only: the hero is 85% of the window height (no browser bars sliding here). */

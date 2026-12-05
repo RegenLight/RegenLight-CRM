@@ -168,8 +168,7 @@ function renderToday(data, now) {
       <div class="today-hero__content">
         <p class="eyebrow today-hero__eyebrow">${esc(dateLabel)}</p>
         <h1 class="today-hero__title">
-          ${esc(greeting(now))}${data.user.firstName ? ` ${esc(data.user.firstName)}` : ''}.<br>
-          ${weekTotal
+          ${esc(greeting(now))}${data.user.firstName ? ` ${esc(data.user.firstName)}` : ''}.<br class="today-hero__break"> ${weekTotal
             ? `<span class="accent">${weekTotal} ${weekTotal === 1 ? 'Job' : 'Jobs'}</span> this week.`
             : `<span class="accent">No jobs</span> this week.`}
         </h1>
