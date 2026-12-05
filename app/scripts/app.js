@@ -109,18 +109,6 @@ function weekSummary(data, now) {
   return { total, text: sentences.join(' ') };
 }
 
-/** Google Maps directions through today's stops that haven't finished yet, in order. */
-function routeUrl(jobs, now) {
-  const nowMin = now.getHours() * 60 + now.getMinutes();
-  const stops = todayTimeline(jobs)
-    .filter((d) => d.end > nowMin)
-    .map(({ job: { address: a } }) => `${a.line1}, ${a.city}, ${a.region} ${a.postalCode}`);
-  if (!stops.length) return null;
-  const params = new URLSearchParams({ api: '1', destination: stops[stops.length - 1], travelmode: 'driving' });
-  if (stops.length > 1) params.set('waypoints', stops.slice(0, -1).join('|'));
-  return `https://www.google.com/maps/dir/?${params}`;
-}
-
 const localDate = (d) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
@@ -168,7 +156,6 @@ function topBar(data) {
 function renderToday(data, now) {
   const [next, ...later] = data.jobs;
   const week = weekSummary(data, now);
-  const route = routeUrl(data.jobs, now);
   const dateLabel = now.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
 
   return `
@@ -184,24 +171,9 @@ function renderToday(data, now) {
           ${esc(greeting(now))} ${esc(data.user.firstName)}.<br>
           ${week.total
             ? `<span class="accent">${week.total} ${week.total === 1 ? 'Job' : 'Jobs'}</span> this week.`
-            : `<span class="accent">No jobs</span> this week yet.`}
+            : `<span class="accent">No jobs</span> this week.`}
         </h1>
         <p class="today-hero__sub">${esc(week.text)}</p>
-        <div class="today-hero__actions">
-          <a class="hero-btn hero-btn--primary" href="#jobs/upcoming">
-            <span class="hero-btn__label" data-short="Schedule"><span>Open schedule</span></span>
-            <span class="hero-btn__icon hero-btn__icon--arrow" aria-hidden="true"></span>
-          </a>
-          ${route ? `
-          <a class="hero-btn hero-btn--ghost" href="${esc(route)}" target="_blank" rel="noopener">
-            <span class="hero-btn__label" data-short="Route"><span>Start route</span></span>
-            <span class="hero-btn__icon hero-btn__icon--map" aria-hidden="true"></span>
-          </a>` : `
-          <button class="hero-btn hero-btn--ghost" type="button" data-action="add-appointment">
-            <span class="hero-btn__label" data-short="Book"><span>New appointment</span></span>
-            <span class="hero-btn__icon hero-btn__icon--plus" aria-hidden="true"></span>
-          </button>`}
-        </div>
       </div>
       <div class="stat-bar" data-part="stat-bar">
         <img class="stat-bar__edge" src="assets/images/hero-footer.svg" width="390" height="32" alt="">
