@@ -1,5 +1,6 @@
 import { sampleToday } from './data/sample-today.js';
 import { config } from '../config.js';
+import { NAV, routeFromHash } from './nav.js';
 
 /* ---------- helpers ---------- */
 
@@ -205,12 +206,13 @@ function todoCard(count, title, hint, href) {
 
 /* ---------- other tabs (not designed yet) ---------- */
 
-function renderPlaceholder(data, title) {
+function renderPlaceholder(data, title, parent = '') {
   return `
     <section class="plain-header">${topBar(data)}</section>
     <section class="section placeholder">
+      ${parent ? `<p class="eyebrow">${esc(parent)}</p>` : ''}
       <h1 class="section__title placeholder__title">${esc(title)}</h1>
-      <p class="placeholder__text">This tab hasn’t been designed yet.</p>
+      <p class="placeholder__text">This ${parent ? 'section' : 'tab'} hasn’t been designed yet.</p>
       <a class="cta cta--primary" href="#today">
         <span class="cta__label">Back to Today</span>
         <span class="cta__icon">${icon('arrow-up-right-dark')}</span>
@@ -220,33 +222,90 @@ function renderPlaceholder(data, title) {
 
 /* ---------- router ---------- */
 
-const TABS = {
-  today: 'Today',
-  jobs: 'Jobs',
-  clients: 'Clients',
-  money: 'Money',
-  'app-settings': 'Settings',
+/*
+ * Screens that exist, by "tab" or "tab/section" (see scripts/nav.js). Anything in the nav
+ * without an entry here shows the "not designed yet" page, so new sections work right away.
+ */
+const VIEWS = {
+  today: (data) => renderToday(data, new Date()),
 };
 
 const view = document.getElementById('view');
-const tabLinks = document.querySelectorAll('[data-tab]');
-
-/** Hashes are plain names: "#jobs", or "#jobs-1002" for something inside a tab. */
-function currentTab() {
-  const hash = location.hash.slice(1);
-  return Object.keys(TABS).find((key) => hash === key || hash.startsWith(`${key}-`)) ?? 'today';
-}
 
 function render() {
-  const tab = currentTab();
+  const { tab, section } = routeFromHash(location.hash);
   const data = sampleToday;
-  view.innerHTML = tab === 'today' ? renderToday(data, new Date()) : renderPlaceholder(data, TABS[tab]);
-  document.title = `${TABS[tab]} · Regen Light`;
+  const key = section ? `${tab.id}/${section.id}` : tab.id;
+  const screen = VIEWS[key];
+  view.innerHTML = screen
+    ? screen(data)
+    : section
+      ? renderPlaceholder(data, section.label, tab.label)
+      : renderPlaceholder(data, tab.label);
+  document.title = `${section ? `${section.label} · ` : ''}${tab.label} · Regen Light`;
+  markCurrentNav(tab, section);
   renderSidebarUser(data);
+}
+
+/* ---------- nav: built from scripts/nav.js ---------- */
+
+const chevron = `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
+  <path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square"/></svg>`;
+
+function navItem(tab) {
+  const link = `
+    <a class="tabbar__item" href="#${tab.id}" data-tab="${tab.id}">
+      <span class="tabbar__icon tabbar__icon--${tab.icon}" aria-hidden="true"></span>
+      <span class="tabbar__label">${esc(tab.label)}</span>
+    </a>`;
+  if (!tab.sections?.length) return `<div class="tabbar__group">${link}</div>`;
+  return `
+    <div class="tabbar__group has-sections" data-group="${tab.id}">
+      ${link}
+      <button class="tabbar__toggle" type="button" aria-expanded="false" aria-controls="nav-${tab.id}"
+        aria-label="${esc(tab.label)} sections">${chevron}</button>
+      <ul class="tabbar__sections" id="nav-${tab.id}" hidden>
+        ${tab.sections
+          .map((s) => `<li><a class="tabbar__section" href="#${tab.id}/${s.id}" data-section="${tab.id}/${s.id}">${esc(s.label)}</a></li>`)
+          .join('')}
+      </ul>
+    </div>`;
+}
+
+const scrollerEl = document.querySelector('.tabbar__scroller');
+scrollerEl.innerHTML = NAV.map(navItem).join('');
+const tabLinks = scrollerEl.querySelectorAll('[data-tab]');
+const sectionLinks = scrollerEl.querySelectorAll('[data-section]');
+
+/** Opens one tab's drop-down (or none) and closes the rest, so the side bar stays short. */
+function openOnlyGroup(target) {
+  scrollerEl.querySelectorAll('.tabbar__group.has-sections').forEach((group) => {
+    const open = group === target;
+    group.classList.toggle('is-open', open);
+    group.querySelector('.tabbar__toggle').setAttribute('aria-expanded', String(open));
+    group.querySelector('.tabbar__sections').hidden = !open;
+  });
+}
+
+// Desktop: the arrow opens or closes a tab's sections; the tab you're on opens by itself.
+scrollerEl.addEventListener('click', (event) => {
+  const toggle = event.target.closest('.tabbar__toggle');
+  if (!toggle) return;
+  const group = toggle.closest('.tabbar__group');
+  openOnlyGroup(group.classList.contains('is-open') ? null : group);
+});
+
+function markCurrentNav(tab, section) {
   tabLinks.forEach((link) => {
-    if (link.dataset.tab === tab) link.setAttribute('aria-current', 'page');
+    if (link.dataset.tab === tab.id) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   });
+  const key = section ? `${tab.id}/${section.id}` : null;
+  sectionLinks.forEach((link) => {
+    if (link.dataset.section === key) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  });
+  openOnlyGroup(scrollerEl.querySelector(`[data-group="${tab.id}"]`));
 }
 
 /* Desktop side bar footer: who's signed in and unread notifications. */

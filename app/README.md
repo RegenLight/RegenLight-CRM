@@ -23,6 +23,7 @@ Then open http://localhost:8000.
 | Path | What |
 |---|---|
 | `index.html` | App shell, tab bar (bottom on phones and tablets, left side bar on desktop), "+" button and booking sheet |
+| `scripts/nav.js` | The tabs and their sections: the one list the nav and the router read |
 | `config.js` | Backend URL and public key (empty = sample mode) |
 | `vendor/booking-form.js` | The website's booking form, built from `../booking/` (don't edit) |
 | `styles/tokens.css` | Design tokens (`--pl-*` custom properties, per spec 11) |
@@ -56,6 +57,13 @@ Then open http://localhost:8000.
   appointment" button (opens the booking form), then your profile and the notification bell.
   The page header and the floating "+" are hidden on desktop since the side bar has them all,
   and the content column centers in the space to the right of the side bar.
+- Sections: on desktop, Jobs, Clients, Money and Settings have a drop-down (arrow on the right
+  of the tab) listing their sections. One opens at a time; the tab you're on opens by itself
+  and the section you're on is marked with a lime line. Links are `#tab/section`
+  (e.g. `#jobs/quotes`), so they also work on phones when linked to.
+- **Adding tabs or sections:** everything comes from the one list in `scripts/nav.js`. Add a
+  section there and it shows up in the side bar with a working "not designed yet" page. When
+  its screen is built, add it to `VIEWS` in `scripts/app.js` under `"tab/section"`.
 - Nav border: 1px lime hairline on the top of the bottom tab bar (phones, tablets) and on the
   right of the side bar (desktop).
 - The hero (photo + lime stat bar) fills 85% of the visible screen height on every device

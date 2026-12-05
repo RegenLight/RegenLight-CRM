@@ -868,10 +868,17 @@ img {
   }
 }
 
-/* The logo and the footer only show when the nav becomes a side bar (desktop, below). */
+/* The logo, footer and section drop-downs only show in the desktop side bar (below). */
 .tabbar__brand,
-.sidebar-footer {
+.sidebar-footer,
+.tabbar__toggle,
+.tabbar__sections {
   display: none;
+}
+
+/* On phones and tablets a tab's wrapper is invisible to layout: the tabs sit in one row. */
+.tabbar__group {
+  display: contents;
 }
 
 /* ---------- placeholder tabs ---------- */
@@ -1177,6 +1184,59 @@ img {
     font-size: 1.125rem;
   }
 
+  /* A tab and its section drop-down. */
+  .tabbar__group {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .tabbar__group.has-sections .tabbar__item {
+    padding-right: 48px; /* room for the arrow */
+  }
+
+  .tabbar__toggle {
+    position: absolute;
+    top: 8px;
+    right: 6px;
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    color: var(--pl-color-text-secondary);
+  }
+
+  .tabbar__toggle svg {
+    transition: transform 160ms ease;
+  }
+
+  .tabbar__group.is-open .tabbar__toggle svg {
+    transform: rotate(180deg);
+  }
+
+  /* Sections hang off a thin line from the tab's icon, labels lined up with the tab label. */
+  .tabbar__sections:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+    margin: 4px 0 10px 26px;
+    border-left: 1px solid var(--pl-color-border-neutral);
+  }
+
+  .tabbar__section {
+    display: block;
+    margin-left: -1px;
+    padding: 7px 8px 7px 32px;
+    border-left: 2px solid transparent;
+    font-size: 0.9375rem;
+    line-height: 1.25;
+    color: var(--pl-color-text-secondary);
+  }
+
+  .tabbar__section[aria-current='page'] {
+    border-left-color: var(--pl-color-accent);
+    color: var(--pl-color-text-primary);
+  }
+
   .tabbar__item[aria-current='page'] {
     background: var(--pl-color-bg-page);
   }
@@ -1336,6 +1396,15 @@ img {
 
 @media (min-width: 1024px) and (hover: hover) {
   .tabbar__item:not([aria-current='page']):hover {
+    background: rgba(1, 9, 2, 0.45);
+  }
+
+  .tabbar__toggle:hover,
+  .tabbar__section:not([aria-current='page']):hover {
+    color: var(--pl-color-text-primary);
+  }
+
+  .tabbar__toggle:hover {
     background: rgba(1, 9, 2, 0.45);
   }
 
