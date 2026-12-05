@@ -214,11 +214,28 @@ img {
 
 /* ---------- Today: hero ---------- */
 
+/*
+ * Photo + lime stat bar fill 85% of the visible screen on every device, so the next section
+ * always peeks in underneath. "Visible" leaves out the bottom tab bar on phones and tablets
+ * (--pl-nav-bottom-space; 0 on desktop, where the nav is a side bar). svh = the height with
+ * the phone's browser bars showing, so it doesn't jump while scrolling. On very short
+ * screens it grows to fit its content instead.
+ */
 .today-hero {
   position: relative;
   display: flex;
   flex-direction: column;
+  min-height: calc(0.85 * (100vh - var(--pl-nav-bottom-space)));
+  min-height: calc(0.85 * (100svh - var(--pl-nav-bottom-space)));
   overflow: hidden;
+}
+
+/* Landscape phones: too short for the full layout, so drop the photo's minimum height. */
+@media (max-height: 500px) {
+  .today-hero .today-hero__content {
+    min-height: 0;
+    padding-top: var(--pl-space-24);
+  }
 }
 
 .today-hero__photo,
@@ -237,6 +254,7 @@ img {
   display: flex;
   flex-direction: column;
   justify-content: center;
+  flex: 1 0 auto; /* takes whatever height the photo has left over */
   gap: var(--pl-space-12);
   min-height: var(--pl-size-hero-min);
   padding: 0 var(--pl-inline) var(--pl-space-40);
@@ -1099,6 +1117,7 @@ img {
 @media (min-width: 1024px) {
   :root {
     --pl-sidebar-w: 248px;
+    --pl-nav-bottom-space: 0px;
     /* no bottom bar any more: the page only keeps room for the "+" button */
     --pl-bottom-clearance: calc(var(--pl-size-fab) + 2 * var(--pl-fab-gap));
   }

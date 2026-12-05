@@ -54,6 +54,8 @@ Then open http://localhost:8000.
 - Desktop (1024px and wider): the nav becomes a 248px side bar on the left with the logo at
   the top and the tabs stacked (icon beside label). The page header drops its own logo, and
   the content column and "+" button center in the space to the right of the side bar.
+- The hero (photo + lime stat bar) fills 85% of the visible screen height on every device
+  (above the bottom tab bar on phones and tablets), so the next section always peeks in.
 - Greeting (morning/afternoon/evening), date and job count are computed live.
 - The address opens Google Maps directions; job rows, Open Job, the materials alert and the
   to-do cards link to their tabs.
