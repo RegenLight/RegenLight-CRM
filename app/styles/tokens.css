@@ -1,0 +1,124 @@
+/*
+ * Regen Light: design tokens (CRM workspace, dark "Sovereign" theme).
+ * Source: Figma "Sovereign Detail", frame "iPhone 13 & 14 - 2" (node 3113:103).
+ *
+ * Naming follows docs/brain/11-branding-theming-responsive.md: public custom
+ * properties use the `--pl-*` prefix so the tenant theme engine can override
+ * them later without touching component CSS.
+ */
+:root {
+  /* Brand ramp (layer 1) */
+  --pl-palette-ink: #010902;
+  --pl-palette-forest: #0e241a;
+  --pl-palette-lime: #d0fe38;
+  --pl-palette-cream: #f8f7ef;
+  --pl-palette-sage: #b5cab7;
+  --pl-palette-red: #ce3639;
+  --pl-palette-crimson: #d23235;
+  --pl-palette-amber: #e28923;
+
+  /* Semantic tokens (layer 3) */
+  --pl-color-bg-page: var(--pl-palette-ink);
+  --pl-color-bg-surface: var(--pl-palette-forest);
+  --pl-color-bg-surface-muted: rgba(14, 36, 26, 0.52);
+  --pl-color-text-primary: var(--pl-palette-cream);
+  --pl-color-text-secondary: var(--pl-palette-sage);
+  --pl-color-text-tertiary: rgba(181, 202, 183, 0.52);
+  --pl-color-text-on-accent: var(--pl-palette-ink);
+  --pl-color-accent: var(--pl-palette-lime);
+  --pl-color-border-accent: rgba(208, 254, 56, 0.52);
+  --pl-color-border-accent-subtle: rgba(208, 254, 56, 0.24);
+  --pl-color-border-neutral: rgba(181, 202, 183, 0.24);
+  --pl-color-action-secondary-bg: var(--pl-palette-sage);
+  --pl-color-badge-bg: var(--pl-palette-red);
+  --pl-color-badge-text: var(--pl-palette-cream);
+  --pl-color-danger: var(--pl-palette-crimson);
+  --pl-color-danger-bg: rgba(210, 50, 53, 0.12);
+  --pl-color-danger-bg-hover: rgba(210, 50, 53, 0.2);
+  --pl-color-danger-border: rgba(210, 50, 53, 0.52);
+  --pl-color-danger-text: var(--pl-palette-cream);
+  --pl-color-warning-bg: rgba(226, 137, 35, 0.12);
+  --pl-color-warning-border: rgba(226, 137, 35, 0.52);
+  --pl-color-nav-bg: var(--pl-palette-forest);
+  --pl-color-focus-ring: var(--pl-palette-lime);
+
+  /* Typefaces */
+  --pl-font-display: 'Anton', 'Impact', 'Arial Narrow', sans-serif;
+  --pl-font-body: 'Clash Display', 'Helvetica Neue', Arial, sans-serif;
+  --pl-font-label: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+
+  /*
+   * Fluid scale. Each size equals the Figma value on a 390px-wide screen (iPhone 13/14),
+   * grows in a straight line to its large-screen value at 1200px and stops there. Below
+   * 390px it keeps shrinking down to a 280px-wide pane, never under a legible minimum.
+   * Components also cap some sizes to their own width (container query units) so text
+   * shrinks before it collides when a pane is squeezed.
+   */
+  /* type */
+  --pl-font-display-xl: clamp(2.2963rem, 1.7778rem + 2.9630vw, 4rem);       /* 40 -> 64 */
+  --pl-font-display-l: clamp(1.3981rem, 1.1389rem + 1.4815vw, 2.25rem);     /* 24 -> 36 */
+  --pl-font-display-m: clamp(1.1651rem, 0.9491rem + 1.2346vw, 1.875rem);    /* 20 -> 30 */
+  --pl-font-display-s: clamp(1.091rem, 1.0046rem + 0.4938vw, 1.375rem);     /* 18 -> 22 */
+  --pl-font-display-2xs: clamp(0.591rem, 0.5046rem + 0.4938vw, 0.875rem);   /* 10 -> 14 */
+  --pl-font-stat: clamp(1.6142rem, 1.2685rem + 1.9753vw, 2.75rem);          /* 28 -> 44 */
+  --pl-font-stat-label: clamp(0.8326rem, 0.7245rem + 0.6173vw, 1.1875rem);  /* 14 -> 19 */
+  --pl-font-eyebrow: clamp(1.0741rem, 0.9444rem + 0.7407vw, 1.5rem);        /* 18 -> 24 */
+  --pl-font-body-l: clamp(0.9576rem, 0.8495rem + 0.6173vw, 1.3125rem);      /* 16 -> 21 */
+  --pl-font-body-s: clamp(0.7076rem, 0.5995rem + 0.6173vw, 1.0625rem);      /* 12 -> 17 */
+  --pl-font-badge: clamp(0.7415rem, 0.7199rem + 0.1235vw, 0.8125rem);       /* 12 -> 13 */
+  /* objects */
+  --pl-size-topbar: clamp(4.9012rem, 4.4907rem + 2.3457vw, 6.25rem);        /* 81 -> 100 */
+  --pl-size-logo-w: clamp(12.1327rem, 10.8796rem + 7.1605vw, 16.25rem);     /* 202 -> 260 */
+  --pl-size-icon: clamp(1.4491rem, 1.3194rem + 0.7407vw, 1.875rem);         /* 24 -> 30 */
+  --pl-size-icon-box: clamp(1.9321rem, 1.7593rem + 0.9877vw, 2.5rem);       /* 32 -> 40 */
+  --pl-size-avatar: clamp(2.3981rem, 2.1389rem + 1.4815vw, 3.25rem);        /* 40 -> 52 */
+  --pl-size-badge: clamp(1.216rem, 1.1296rem + 0.4938vw, 1.5rem);           /* 20 -> 24 */
+  --pl-size-hero-min: clamp(13.4846rem, 10.7407rem + 15.6790vw, 22.5rem);   /* 233 -> 360 */
+  --pl-size-hero-edge: clamp(1.6605rem, 0.7963rem + 4.9383vw, 4.5rem);      /* 32 -> 72 */
+  --pl-size-button: clamp(2.8642rem, 2.5185rem + 1.9753vw, 4rem);           /* 48 -> 64 */
+  --pl-size-bar-w: clamp(0.466rem, 0.3796rem + 0.4938vw, 0.75rem);          /* 8 -> 12 */
+  --pl-size-bar-h: clamp(0.6991rem, 0.5694rem + 0.7407vw, 1.125rem);        /* 12 -> 18 */
+  /* spacing */
+  --pl-space-2: clamp(0.1165rem, 0.0949rem + 0.1235vw, 0.1875rem);          /* 2 -> 3 */
+  --pl-space-4: clamp(0.233rem, 0.1898rem + 0.2469vw, 0.375rem);            /* 4 -> 6 */
+  --pl-space-8: clamp(0.466rem, 0.3796rem + 0.4938vw, 0.75rem);             /* 8 -> 12 */
+  --pl-space-10: clamp(0.608rem, 0.5648rem + 0.2469vw, 0.75rem);            /* 10 -> 12 */
+  --pl-space-12: clamp(0.716rem, 0.6296rem + 0.4938vw, 1rem);               /* 12 -> 16 */
+  --pl-space-16: clamp(0.9321rem, 0.7593rem + 0.9877vw, 1.5rem);            /* 16 -> 24 */
+  --pl-space-24: clamp(1.3981rem, 1.1389rem + 1.4815vw, 2.25rem);           /* 24 -> 36 */
+  --pl-space-32: clamp(1.7963rem, 1.2778rem + 2.9630vw, 3.5rem);            /* 32 -> 56 */
+  --pl-space-40: clamp(2.2963rem, 1.7778rem + 2.9630vw, 4rem);              /* 40 -> 64 */
+  --pl-space-52: clamp(3.0802rem, 2.6481rem + 2.4691vw, 4.5rem);            /* 52 -> 72 */
+  --pl-gutter: clamp(0.8642rem, 0.5185rem + 1.9753vw, 2rem);                /* 16 -> 32 */
+
+  /*
+   * Bottom nav: compact and not scaled up (Figma: 40px icon box, 6px gap, 14px label).
+   * Tabs never get narrower than --pl-nav-item-min; below that the row swipes sideways.
+   */
+  --pl-nav-icon-box: 40px;
+  --pl-nav-label: 0.875rem;
+  --pl-nav-gap: 6px;
+  --pl-nav-pad-block: 10px;
+  --pl-nav-pad-inline: 12px;
+  --pl-nav-item-min: 72px;
+  --pl-tabbar-height: calc(2 * var(--pl-nav-pad-block) + var(--pl-nav-icon-box) + var(--pl-nav-gap) + 1.1 * var(--pl-nav-label));
+
+  /* "+" add-appointment button: fixed just above the nav, on the content column's right edge */
+  --pl-size-fab: 56px;
+  --pl-fab-gap: 12px;
+  /* room the page keeps clear at the bottom for the nav + the "+" button */
+  --pl-bottom-clearance: calc(var(--pl-tabbar-height) + var(--pl-size-fab) + 2 * var(--pl-fab-gap));
+
+  /* Layout: backgrounds run edge to edge; content stays in a centered 700px column. */
+  --pl-content-max: 700px;
+  /* Inline padding that keeps content inside the column while the element itself is full width. */
+  --pl-inline: max(var(--pl-gutter), calc((100% - var(--pl-content-max)) / 2));
+
+  --pl-radius: 0; /* the design is square-cornered throughout */
+}
+
+@media (min-width: 640px) {
+  :root {
+    --pl-nav-pad-block: 12px;
+  }
+}
