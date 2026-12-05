@@ -172,8 +172,13 @@ img {
   display: flex;
   flex: none;
   align-items: center;
-  gap: var(--pl-space-24);
+  gap: var(--pl-space-12);
   padding: 0 var(--pl-space-16);
+}
+
+/* With unread notifications the red badge sits right of the bell, so the bell moves over. */
+.topbar__actions.has-badge {
+  gap: var(--pl-space-24);
 }
 
 .topbar__bell {
@@ -377,6 +382,12 @@ img {
 
 .next-up {
   padding: var(--pl-space-32) var(--pl-gutter);
+}
+
+/* No Next Up card (nothing booked): the next section keeps the same space below the stats. */
+.today-hero + .section,
+.section--note + .section {
+  padding-top: var(--pl-space-32);
 }
 
 .next-up__card {

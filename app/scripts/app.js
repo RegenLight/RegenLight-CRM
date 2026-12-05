@@ -126,7 +126,7 @@ function topBar(data) {
       <a class="topbar__logo" href="#today" aria-label="Regen Light, home">
         <img src="assets/images/logo.svg" width="202" height="44" alt="">
       </a>
-      <div class="topbar__actions">
+      <div class="topbar__actions${unread ? ' has-badge' : ''}">
         <button class="topbar__bell" type="button" data-action="notifications"
           aria-label="Notifications${unread ? `, ${unread} unread` : ''}">
           ${icon('bell-02')}
