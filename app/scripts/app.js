@@ -613,32 +613,6 @@ function renderSidebarUser(data) {
   badge.closest('button').setAttribute('aria-label', `Notifications${unread ? `, ${unread} unread` : ''}`);
 }
 
-/* ---------- hero height: fixed on phones and tablets ---------- */
-
-/*
- * On phones and tablets the hero is 85% of the screen above the tab bar, measured once in
- * pixels. It's measured again only when the width changes (the screen turned), never when
- * just the height does: that happens on every scroll as the browser's bars slide in and out,
- * and following it made the photo grow and shrink under your finger.
- */
-const heroQuery = window.matchMedia('(min-width: 1024px)');
-let heroWidth = 0;
-function sizeHero(force = false) {
-  const root = document.documentElement;
-  if (heroQuery.matches) {
-    root.style.removeProperty('--pl-hero-h');
-    heroWidth = 0;
-    return;
-  }
-  if (!force && window.innerWidth === heroWidth) return;
-  heroWidth = window.innerWidth;
-  const nav = document.querySelector('.tabbar').getBoundingClientRect().height;
-  root.style.setProperty('--pl-hero-h', `${Math.round(0.85 * (window.innerHeight - nav))}px`);
-}
-sizeHero(true);
-window.addEventListener('resize', () => sizeHero());
-window.addEventListener('orientationchange', () => setTimeout(() => sizeHero(true), 300));
-
 /* ---------- tab bar: drag to scroll + edge fades ---------- */
 
 const tabbar = document.querySelector('.tabbar');
@@ -861,10 +835,16 @@ window.addEventListener('hashchange', () => {
   else window.scrollTo(0, 0);
 });
 
+// A refresh always opens at the top of the page. Left to the browser, it puts back the old
+// scroll position once the page has drawn, which hid the top bar (and the top of sign-in).
+if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+
 // Read the data, then keep it current: every minute, and whenever the app comes back on screen.
 refresh().then(() => {
   revealActiveTab();
-  view.querySelector('.job-row.is-focused')?.scrollIntoView({ block: 'center' });
+  const focused = view.querySelector('.job-row.is-focused');
+  if (focused) focused.scrollIntoView({ block: 'center' });
+  else window.scrollTo(0, 0);
 });
 setInterval(refresh, 60 * 1000);
 document.addEventListener('visibilitychange', () => {
