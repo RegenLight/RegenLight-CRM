@@ -14,6 +14,7 @@
 import { config } from '../../config.js';
 import { sampleData } from './sample-today.js';
 import { accessToken, currentUser, clearSession } from './auth.js';
+import { photoUrl } from './api.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 const READ_FROM_DAYS = 30; // how far back to read (unpaid and unfinished jobs)
@@ -77,9 +78,27 @@ async function loadLive(now) {
   if (!token) return { mode: 'signed-out', jobs: [], materials: [] };
   const account = currentUser();
   // Only people in staff_members see CRM data (row level security returns nothing otherwise).
-  const [staff] = await supabaseGet(`staff_members?select=name,role&user_id=eq.${account.id}`, token);
-  if (!staff) return { mode: 'not-staff', account, jobs: [], materials: [] };
-  const user = { firstName: staff.name.split(/\s+/)[0], initials: initials(staff.name), name: staff.name, email: account.email };
+  const [staff] = await supabaseGet(
+    `staff_members?select=name,role,active,first_name,last_name,phone,address,avatar_path,calendar_color&user_id=eq.${account.id}`,
+    token,
+  );
+  // Not on the team, or taken off it (deactivated): no access.
+  if (!staff?.active) return { mode: 'not-staff', account, removed: Boolean(staff), jobs: [], materials: [] };
+  const user = {
+    id: account.id,
+    email: account.email,
+    name: staff.name,
+    firstName: staff.first_name ?? staff.name.split(/\s+/)[0],
+    lastName: staff.last_name ?? '',
+    initials: initials(staff.name),
+    role: staff.role,
+    isAdmin: staff.role === 'owner' || staff.role === 'admin',
+    phone: staff.phone ?? '',
+    address: staff.address ?? '',
+    calendarColor: staff.calendar_color,
+    avatarPath: staff.avatar_path,
+    avatarUrl: await photoUrl(staff.avatar_path),
+  };
   const from = new Date(now.getTime() - READ_FROM_DAYS * DAY).toISOString();
   const to = new Date(now.getTime() + READ_TO_DAYS * DAY).toISOString();
   const fields = [

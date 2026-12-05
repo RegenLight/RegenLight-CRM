@@ -1,7 +1,22 @@
 import { config } from '../config.js';
 import { NAV, routeFromHash } from './nav.js';
 import { load, data as currentData, schedule } from './data/store.js';
-import { signIn, signOut, REMEMBER_DAYS } from './data/auth.js';
+import {
+  signIn,
+  signOut,
+  REMEMBER_DAYS,
+  MIN_PASSWORD,
+  takeRedirect,
+  passwordNeeded,
+  setPassword,
+  rememberSession,
+  sendPasswordReset,
+  currentUser,
+} from './data/auth.js';
+import { SETTINGS_PAGES } from './pages/settings.js';
+import { teamPage } from './pages/team.js';
+import { profilePage } from './pages/profile.js';
+import { avatar } from './pages/ui.js';
 
 /* ---------- helpers ---------- */
 
@@ -117,7 +132,7 @@ function topBar(data) {
           ${icon('bell-02')}
           ${unread ? `<span class="topbar__badge" aria-hidden="true">${unread > 9 ? '9+' : unread}</span>` : ''}
         </button>
-        <button class="avatar" type="button" data-action="profile" aria-label="Your profile">${esc(data.user.initials)}</button>
+        <a class="avatar-link" href="#profile" aria-label="Your profile">${avatar(data.user)}</a>
       </div>
     </header>`;
 }
@@ -357,27 +372,6 @@ function renderPast(data, now, route) {
     ${s.past.length ? dayList(s.past, now, { focusId: route.itemId, flags: true }) : emptyState('No jobs in the last 30 days.')}`;
 }
 
-function renderInventory(data, now) {
-  const s = schedule(data, now);
-  const rows = [...data.materials].sort((a, b) => (a.onHand <= a.reorderAt ? 0 : 1) - (b.onHand <= b.reorderAt ? 0 : 1));
-  return `
-    ${pageHead(data, {
-      eyebrow: 'Settings',
-      title: 'Inventory',
-      summary: s.lowMaterials.length ? `${plural(s.lowMaterials.length, 'material', 'materials')} at or below the reorder point` : 'Everything’s stocked',
-    })}
-    ${rows.length ? `
-    <div class="section">
-      <ul class="stock-list">
-        ${rows.map((m) => `
-          <li class="stock-row${m.onHand <= m.reorderAt ? ' is-low' : ''}">
-            <span class="stock-row__name">${esc(m.name)}</span>
-            <span class="stock-row__count">${m.onHand}<span class="stock-row__unit"> on hand · reorder at ${m.reorderAt}</span></span>
-          </li>`).join('')}
-      </ul>
-    </div>` : emptyState('No materials added yet.')}`;
-}
-
 /* ---------- sign in (once the CRM is connected) ---------- */
 
 function signInShell(inner) {
@@ -390,21 +384,102 @@ function signInShell(inner) {
     </section>`;
 }
 
+let signInView = 'sign-in'; // or 'reset', 'reset-sent'
+let signInNotice = null; // { error } or { message } from an email link
+let resetEmail = '';
+
+const checkbox = (name, label) => `
+  <label class="check">
+    <input class="check__input" type="checkbox" name="${name}">
+    <span class="check__box" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="18" height="18" focusable="false">
+        <path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="square"/>
+      </svg>
+    </span>
+    <span class="check__label">${esc(label)}</span>
+  </label>`;
+
+const submit = (label) => `
+  <button class="cta cta--primary" type="submit">
+    <span class="cta__label">${esc(label)}</span>
+    <span class="cta__icon">${icon('arrow-up-right-dark')}</span>
+  </button>`;
+
+/** After an invite or "forgot password" link: choose a password before anything else. */
+function renderSetPassword(kind) {
+  const email = currentUser()?.email ?? '';
+  return signInShell(`
+    <p class="eyebrow">Team portal</p>
+    <h1 class="signin__title">${kind === 'invite' ? 'Welcome' : 'New password'}</h1>
+    <p class="signin__text">${kind === 'invite'
+      ? `Choose a password to finish setting up your account${email ? ` for ${esc(email)}` : ''}.`
+      : `Choose a new password${email ? ` for ${esc(email)}` : ''}.`}</p>
+    <form class="signin__form" data-form="set-password" novalidate>
+      <input type="email" name="username" value="${esc(email)}" autocomplete="username" hidden>
+      <label class="field">
+        <span class="field__label">Password</span>
+        <input class="field__input" type="password" name="password" autocomplete="new-password" required>
+        <span class="field__hint">At least ${MIN_PASSWORD} characters.</span>
+      </label>
+      <label class="field">
+        <span class="field__label">Password again</span>
+        <input class="field__input" type="password" name="confirm" autocomplete="new-password" required>
+      </label>
+      ${checkbox('remember', `Remember me for ${REMEMBER_DAYS} days`)}
+      <p class="signin__error" role="alert" hidden></p>
+      ${submit('Save password')}
+    </form>`);
+}
+
 function renderSignIn(data) {
   if (data.mode === 'not-staff') {
     return signInShell(`
       <p class="eyebrow">Team portal</p>
-      <h1 class="signin__title">Not on the team yet</h1>
-      <p class="signin__text">You’re signed in as ${esc(data.account?.email ?? 'this account')}, but it hasn’t been
-        added to the team. Ask the owner to add you, then sign in again.</p>
+      <h1 class="signin__title">${data.removed ? 'Access turned off' : 'Not on the team yet'}</h1>
+      <p class="signin__text">${data.removed
+        ? `Your access to the CRM (${esc(data.account?.email ?? 'this account')}) has been turned off. Ask the owner if that’s a mistake.`
+        : `You’re signed in as ${esc(data.account?.email ?? 'this account')}, but it hasn’t been added to the team. Ask the owner to invite you.`}</p>
       <button class="cta cta--primary" type="button" data-action="sign-out">
         <span class="cta__label">Sign out</span>
         <span class="cta__icon">${icon('arrow-up-right-dark')}</span>
       </button>`);
   }
+  const notice = signInNotice?.error
+    ? `<p class="signin__error" role="alert">${esc(signInNotice.error)}</p>`
+    : signInNotice?.message
+      ? `<p class="signin__note" role="status">${esc(signInNotice.message)}</p>`
+      : '';
+  if (signInView === 'reset-sent') {
+    return signInShell(`
+      <p class="eyebrow">Team portal</p>
+      <h1 class="signin__title">Check your email</h1>
+      <p class="signin__text">If ${esc(resetEmail)} is on the team, a link to set a new password is on its way.
+        It can take a minute; check spam too.</p>
+      <button class="cta cta--primary" type="button" data-action="back-to-sign-in">
+        <span class="cta__label">Back to sign in</span>
+        <span class="cta__icon">${icon('arrow-up-right-dark')}</span>
+      </button>`);
+  }
+  if (signInView === 'reset') {
+    return signInShell(`
+      <p class="eyebrow">Team portal</p>
+      <h1 class="signin__title">Forgot password</h1>
+      <p class="signin__text">Enter your email and we’ll send a link to set a new one.</p>
+      <form class="signin__form" data-form="reset" novalidate>
+        <label class="field">
+          <span class="field__label">Email</span>
+          <input class="field__input" type="email" name="email" autocomplete="username" inputmode="email"
+            autocapitalize="off" spellcheck="false" value="${esc(resetEmail)}" required>
+        </label>
+        <p class="signin__error" role="alert" hidden></p>
+        ${submit('Send link')}
+      </form>
+      <button class="signin__link" type="button" data-action="back-to-sign-in">Back to sign in</button>`);
+  }
   return signInShell(`
     <p class="eyebrow">Team portal</p>
     <h1 class="signin__title">Sign in</h1>
+    ${notice}
     <form class="signin__form" data-form="sign-in" novalidate>
       <label class="field">
         <span class="field__label">Email</span>
@@ -430,10 +505,61 @@ function renderSignIn(data) {
         <span class="cta__icon">${icon('arrow-up-right-dark')}</span>
       </button>
     </form>
-    <p class="signin__text signin__text--small">Accounts are set up by the owner.</p>`);
+    <button class="signin__link" type="button" data-action="forgot-password">Forgot password?</button>
+    <p class="signin__text signin__text--small">Accounts are set up by the owner: you’ll get an email invite.</p>`);
+}
+
+function formProblem(form, message) {
+  const error = form.querySelector('.signin__error');
+  error.textContent = message;
+  error.hidden = false;
+}
+
+function setBusy(form, label) {
+  const button = form.querySelector('button[type="submit"]');
+  const text = button.querySelector('.cta__label');
+  const original = text.textContent;
+  button.disabled = true;
+  text.textContent = label;
+  return () => {
+    button.disabled = false;
+    text.textContent = original;
+  };
 }
 
 document.getElementById('view').addEventListener('submit', async (event) => {
+  const reset = event.target.closest('[data-form="reset"]');
+  const choose = event.target.closest('[data-form="set-password"]');
+  if (reset) {
+    event.preventDefault();
+    const email = reset.email.value.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return formProblem(reset, 'Enter the email you sign in with.');
+    const done = setBusy(reset, 'Sending…');
+    const problem = await sendPasswordReset(email);
+    done();
+    if (problem) return formProblem(reset, problem);
+    resetEmail = email;
+    signInView = 'reset-sent';
+    render();
+    return;
+  }
+  if (choose) {
+    event.preventDefault();
+    if (choose.password.value.length < MIN_PASSWORD) return formProblem(choose, `Use at least ${MIN_PASSWORD} characters.`);
+    if (choose.password.value !== choose.confirm.value) return formProblem(choose, 'The passwords don’t match.');
+    const done = setBusy(choose, 'Saving…');
+    const problem = await setPassword(choose.password.value);
+    if (problem) {
+      done();
+      return formProblem(choose, problem);
+    }
+    if (choose.remember.checked) rememberSession();
+    location.hash = '#today';
+    await refresh();
+    showToast('Password saved. You’re all set.');
+    window.scrollTo(0, 0);
+    return;
+  }
   const form = event.target.closest('[data-form="sign-in"]');
   if (!form) return;
   event.preventDefault();
@@ -457,6 +583,7 @@ document.getElementById('view').addEventListener('submit', async (event) => {
     form.password.select();
     return;
   }
+  signInNotice = null;
   await refresh();
   window.scrollTo(0, 0);
 });
@@ -490,24 +617,37 @@ const VIEWS = {
   'jobs/upcoming': renderUpcoming,
   'jobs/needs-attention': renderNeedsAttention,
   'jobs/past': renderPast,
-  'app-settings/inventory': renderInventory,
+};
+
+/*
+ * Screens that load and save their own records (settings, team, profile). Each has
+ * head(data) for the page heading and mount(element, data, ctx) to fill in the rest.
+ */
+const PAGES = {
+  ...SETTINGS_PAGES,
+  'app-settings/team': teamPage,
+  profile: profilePage,
 };
 
 const view = document.getElementById('view');
 let shownHtml = '';
+let shownKey = '';
 
 /** Draws the current screen from the data already loaded. Returns true if anything changed. */
 function render() {
   const data = currentData();
   if (!data) return false;
-  // Connected but not signed in (or not on the team): only the sign-in screen.
-  const locked = data.mode === 'signed-out' || data.mode === 'not-staff';
+  // Connected but not signed in (or not on the team): only the sign-in screen. Straight from
+  // an invite or reset link: only "choose a password".
+  const choosing = data.mode === 'live' && passwordNeeded();
+  const locked = data.mode === 'signed-out' || data.mode === 'not-staff' || Boolean(choosing);
   document.body.classList.toggle('is-locked', locked);
   if (locked) {
-    document.title = 'Sign in · Regen Light';
-    const html = renderSignIn(data);
+    document.title = `${choosing ? 'Set your password' : 'Sign in'} · Regen Light`;
+    const html = choosing ? renderSetPassword(choosing) : renderSignIn(data);
     if (html === shownHtml) return false;
     shownHtml = html;
+    shownKey = '';
     view.innerHTML = html;
     // Mouse and keyboard: start in the email box. Phones: no, focusing scrolls the page and
     // pops up the keyboard before you've even looked at the screen.
@@ -520,18 +660,25 @@ function render() {
   const { tab, section } = routeFromHash(location.hash);
   const itemId = decodeURIComponent(location.hash.replace(/^#/, '').split('/')[2] ?? '') || null;
   const key = section ? `${tab.id}/${section.id}` : tab.id;
+  // Don't redraw over a form with unsaved changes (the data refreshes every minute).
+  if (key === shownKey && view.querySelector('form[data-dirty]')) return false;
   const screen = VIEWS[key];
-  const html = screen
-    ? screen(data, new Date(), { tab, section, itemId })
-    : section
-      ? renderPlaceholder(data, section.label, tab.label)
-      : renderPlaceholder(data, tab.label);
+  const page = PAGES[key];
+  const html = page
+    ? `${pageHead(data, page.head(data))}<div class="page-body" data-page="${esc(key)}"></div>`
+    : screen
+      ? screen(data, new Date(), { tab, section, itemId })
+      : section
+        ? renderPlaceholder(data, section.label, tab.label)
+        : renderPlaceholder(data, tab.label);
   document.title = `${section ? `${section.label} · ` : ''}${tab.label} · Regen Light`;
   markCurrentNav(tab, section);
   renderSidebarUser(data);
-  if (html === shownHtml) return false;
+  if (html === shownHtml && key === shownKey) return false;
   shownHtml = html;
+  shownKey = key;
   view.innerHTML = html;
+  page?.mount(view.querySelector('.page-body'), data, { toast: showToast, refresh });
   return true;
 }
 
@@ -605,7 +752,9 @@ function markCurrentNav(tab, section) {
 /* Desktop side bar footer: who's signed in and unread notifications. */
 function renderSidebarUser(data) {
   const unread = data.unreadNotifications;
-  document.querySelector('[data-user="initials"]').textContent = data.user.initials;
+  const photo = document.querySelector('[data-user="initials"]');
+  const inner = data.user.avatarUrl ? `<img class="avatar__img" src="${esc(data.user.avatarUrl)}" alt="">` : esc(data.user.initials);
+  if (photo.innerHTML !== inner) photo.innerHTML = inner;
   document.querySelector('[data-user="name"]').textContent = data.user.firstName;
   const badge = document.querySelector('[data-user="unread"]');
   badge.hidden = !unread;
@@ -755,14 +904,16 @@ function handleAction(event) {
   } else if (action === 'notifications') {
     showToast('Notifications are coming soon.');
   } else if (action === 'profile') {
-    const data = currentData();
-    if (data?.mode === 'live') {
-      if (confirm(`Signed in as ${data.user.email}. Sign out?`)) signOutAndRefresh();
-    } else {
-      showToast('Profile is coming soon.');
-    }
+    location.hash = '#profile';
   } else if (action === 'sign-out') {
-    signOutAndRefresh();
+    if (currentData()?.mode !== 'live' || confirm('Sign out of the CRM on this device?')) signOutAndRefresh();
+  } else if (action === 'forgot-password') {
+    resetEmail = view.querySelector('[name="email"]')?.value.trim() ?? '';
+    signInView = 'reset';
+    render();
+  } else if (action === 'back-to-sign-in') {
+    signInView = 'sign-in';
+    render();
   }
 }
 view.addEventListener('click', handleAction);
@@ -862,10 +1013,21 @@ window.addEventListener('hashchange', () => {
 });
 
 // Read the data, then keep it current: every minute, and whenever the app comes back on screen.
-refresh().then(() => {
-  revealActiveTab();
-  view.querySelector('.job-row.is-focused')?.scrollIntoView({ block: 'center' });
-});
+// Back from an email link (invite, password reset, email change)? Sign in with it first.
+takeRedirect()
+  .then((notice) => {
+    if (notice) signInNotice = notice;
+  })
+  .then(refresh)
+  .then(() => {
+    // A link that worked for someone already signed in: say so on the page they land on.
+    if (signInNotice && currentData()?.mode === 'live') {
+      showToast(signInNotice.error ?? signInNotice.message);
+      signInNotice = null;
+    }
+    revealActiveTab();
+    view.querySelector('.job-row.is-focused')?.scrollIntoView({ block: 'center' });
+  });
 setInterval(refresh, 60 * 1000);
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') refresh();

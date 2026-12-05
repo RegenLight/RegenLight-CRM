@@ -71,10 +71,15 @@ export const NAV = [
   },
 ];
 
+/** Pages reached from elsewhere (the avatar), not shown as tabs. */
+export const HIDDEN = [{ id: 'profile', label: 'Profile' }];
+
 /** Where the address bar points: { tab, section } (section is null on a tab's own page). */
 export function routeFromHash(hash) {
   const [head = '', sectionId] = hash.replace(/^#/, '').split('/');
   // "#jobs-1002" (a dash) is also accepted: an item inside a tab.
+  const hidden = HIDDEN.find((t) => head === t.id);
+  if (hidden) return { tab: hidden, section: null };
   const tab = NAV.find((t) => head === t.id || head.startsWith(`${t.id}-`)) ?? NAV[0];
   const section = tab.sections?.find((s) => s.id === sectionId) ?? null;
   return { tab, section };

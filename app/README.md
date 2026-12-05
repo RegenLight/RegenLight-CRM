@@ -122,17 +122,42 @@ minute, whenever the app comes back on screen, and right after a booking is save
 - Connected to Supabase, the portal opens on a sign-in screen (email and password, Supabase
   Auth); the tabs, side bar and "+" stay hidden until you're in. `scripts/data/auth.js` keeps
   the session in the browser and renews it before it runs out.
-- Accounts are made in the Supabase dashboard: Authentication → Users → Add user (tick
-  "Auto Confirm User"). An account sees nothing until it's on the team:
-  `insert into staff_members (user_id, name, role) select id, 'Full Name', 'owner' from auth.users where email = '…';`
-  Otherwise it gets "Not on the team yet".
+- Adding people: Settings → Team & workers → Invite someone (owner and admins). The
+  `team-invite` function (`supabase/functions/team-invite`) makes their account and Supabase
+  emails them a link. It opens the portal on "Welcome: choose a password"; once saved they're
+  on the team and in. Nobody else ever sees their password. "Resend invite" sends it again;
+  "Turn off access" locks them out straight away (they see "Access turned off").
+- "Forgot password?" on the sign-in screen emails a link that opens "New password".
+- For the email links to work, in the Supabase dashboard: Authentication → URL Configuration →
+  Site URL `https://portal.regenlights.com`, and the same under Redirect URLs. Supabase's
+  built-in email only reaches your own team's addresses and a few per hour: set up your own
+  sender under Authentication → Emails → SMTP Settings before inviting employees.
 - Turn off public sign-ups (Authentication → Sign In / Providers → "Allow new users to sign
   up"), so only accounts you add exist.
 - "Remember me for 30 days" (lime box, black tick): ticked, you stay signed in on that device
   for 30 days from signing in; not ticked, until the browser or home-screen app is closed.
   The number of days is `REMEMBER_DAYS` in `scripts/data/auth.js`.
-- Profile (avatar) → Sign out. Bookings made from the "+" while signed in are saved as staff
+- Profile (`#profile`, the avatar or "View profile"): photo, name, phone, address, calendar
+  color, sign-in email, password, sign out. Bookings made from the "+" while signed in are saved as staff
   bookings (marked "crm", short notice allowed).
+
+## Team roles
+
+Owner (one, everything), Admin (everything, including the team and settings; only the owner
+makes admins), Manager and Worker (the CRM's jobs, clients and inventory; settings read-only).
+Enforced in the database (`is_admin()`, row level security), not only hidden in the screens.
+
+## Settings
+
+`#app-settings` lists the sections; each one is in `scripts/pages/settings.js`. Most are fields
+over the one `business_settings` row (columns, or keys in its `booking`, `payments`,
+`communication` and `branding` JSON), described as a list so adding a field is one line.
+Live now: Business, Services & pricing (what new bookings cost and how long they take),
+Scheduling & hours (start times, crews, days off), Booking site (online booking on/off,
+notice, how far ahead), Team & workers, Inventory. Saved for later: Service areas, Payments,
+Communication, Branding (kept now, used once those features are connected).
+
+A form with unsaved changes isn't redrawn by the minute-by-minute refresh.
 
 ## Card and field colors
 

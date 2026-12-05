@@ -66,7 +66,21 @@ export function sampleData(now = new Date()) {
     };
   });
   return {
-    user: { firstName: 'Jahari', initials: 'JT' },
+    user: {
+      id: 'sample',
+      email: 'owner@example.com',
+      name: 'Jahari Tucker',
+      firstName: 'Jahari',
+      lastName: 'Tucker',
+      initials: 'JT',
+      role: 'owner',
+      isAdmin: true,
+      phone: '',
+      address: '',
+      calendarColor: '#d0fe38',
+      avatarPath: null,
+      avatarUrl: null,
+    },
     unreadNotifications: 2,
     jobs,
     materials: MATERIALS,
