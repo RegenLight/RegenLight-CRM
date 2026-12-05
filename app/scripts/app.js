@@ -257,7 +257,15 @@ const scroller = tabbar.querySelector('.tabbar__scroller');
  * If the tabs can't all fit at their minimum width, switch to swipe mode and size the tabs so
  * the last visible one is cut in half: a cue that the row scrolls.
  */
+const sidebarQuery = window.matchMedia('(min-width: 1024px)');
+
 function layoutTabbar() {
+  // On desktop the nav is a side bar: tabs stack, so there is nothing to swipe.
+  if (sidebarQuery.matches) {
+    scroller.classList.remove('is-overflowing');
+    scroller.style.removeProperty('--pl-nav-item-w');
+    return;
+  }
   const items = scroller.querySelectorAll('.tabbar__item');
   const style = getComputedStyle(scroller);
   const available = scroller.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);

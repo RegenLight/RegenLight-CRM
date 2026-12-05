@@ -849,6 +849,11 @@ img {
   }
 }
 
+/* The logo only shows when the nav becomes a side bar (desktop, below). */
+.tabbar__brand {
+  display: none;
+}
+
 /* ---------- placeholder tabs ---------- */
 
 .placeholder {
@@ -1082,5 +1087,106 @@ img {
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;
+  }
+}
+
+/* ---------- desktop side bar (last, so it wins over the phone layout above) ---------- */
+
+/*
+ * Desktop: the bottom tab bar becomes a fixed side bar on the left. The page keeps its
+ * 700px content column, centered in the space to the right of the side bar.
+ */
+@media (min-width: 1024px) {
+  :root {
+    --pl-sidebar-w: 248px;
+    /* no bottom bar any more: the page only keeps room for the "+" button */
+    --pl-bottom-clearance: calc(var(--pl-size-fab) + 2 * var(--pl-fab-gap));
+  }
+
+  .app {
+    padding-left: var(--pl-sidebar-w);
+  }
+
+  .tabbar {
+    top: 0;
+    right: auto;
+    display: flex;
+    flex-direction: column;
+    width: var(--pl-sidebar-w);
+    border-right: 1px solid var(--pl-color-border-neutral);
+  }
+
+  .tabbar::before,
+  .tabbar::after {
+    display: none;
+  }
+
+  .tabbar__brand {
+    display: block;
+    flex: none;
+    padding: 28px 24px 32px;
+  }
+
+  .tabbar__brand img {
+    width: 176px;
+    height: auto;
+    aspect-ratio: 202 / 44;
+  }
+
+  .tabbar__scroller,
+  .tabbar__scroller.is-overflowing {
+    flex-direction: column;
+    gap: 4px;
+    overflow: visible;
+    scroll-snap-type: none;
+    padding: 0 12px 24px;
+  }
+
+  .tabbar__item,
+  .tabbar__scroller.is-overflowing .tabbar__item {
+    flex: none;
+    flex-direction: row;
+    gap: 14px;
+    min-width: 0;
+    padding: 6px;
+  }
+
+  .tabbar__label {
+    font-size: 1.125rem;
+  }
+
+  .tabbar__item[aria-current='page'] {
+    background: var(--pl-color-bg-page);
+  }
+
+  .tabbar__item[aria-current='page'] .tabbar__label {
+    color: var(--pl-color-text-primary);
+  }
+
+  /* The logo lives in the side bar, so the page header doesn't repeat it. */
+  .topbar {
+    justify-content: flex-end;
+  }
+
+  .topbar__logo {
+    display: none;
+  }
+
+  .fab-rail {
+    left: var(--pl-sidebar-w);
+    bottom: calc(var(--pl-fab-gap) + env(safe-area-inset-bottom, 0px));
+    /* percentages here are of the window, so take the side bar out to line up with the column */
+    padding-inline: max(var(--pl-gutter), calc((100% - var(--pl-sidebar-w) - var(--pl-content-max)) / 2));
+  }
+
+  .toast {
+    left: calc(50% + var(--pl-sidebar-w) / 2);
+    width: min(calc(100% - var(--pl-sidebar-w) - 2 * var(--pl-gutter)), var(--pl-content-max));
+  }
+}
+
+@media (min-width: 1024px) and (hover: hover) {
+  .tabbar__item:not([aria-current='page']):hover {
+    background: rgba(1, 9, 2, 0.45);
   }
 }

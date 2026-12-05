@@ -22,7 +22,7 @@ Then open http://localhost:8000.
 
 | Path | What |
 |---|---|
-| `index.html` | App shell, bottom tab bar, "+" button and booking sheet |
+| `index.html` | App shell, tab bar (bottom on phones and tablets, left side bar on desktop), "+" button and booking sheet |
 | `config.js` | Backend URL and public key (empty = sample mode) |
 | `vendor/booking-form.js` | The website's booking form, built from `../booking/` (don't edit) |
 | `styles/tokens.css` | Design tokens (`--pl-*` custom properties, per spec 11) |
@@ -51,6 +51,9 @@ Then open http://localhost:8000.
   Tabs never get narrower than 72px; below that (under ~384px wide) the row swipes sideways
   by finger, trackpad or mouse drag, sized so half a tab peeks at the edge, with a fade on
   whichever side has more tabs.
+- Desktop (1024px and wider): the nav becomes a 248px side bar on the left with the logo at
+  the top and the tabs stacked (icon beside label). The page header drops its own logo, and
+  the content column and "+" button center in the space to the right of the side bar.
 - Greeting (morning/afternoon/evening), date and job count are computed live.
 - The address opens Google Maps directions; job rows, Open Job, the materials alert and the
   to-do cards link to their tabs.
