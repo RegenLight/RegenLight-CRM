@@ -242,10 +242,22 @@ function render() {
   const data = sampleToday;
   view.innerHTML = tab === 'today' ? renderToday(data, new Date()) : renderPlaceholder(data, TABS[tab]);
   document.title = `${TABS[tab]} · Regen Light`;
+  renderSidebarUser(data);
   tabLinks.forEach((link) => {
     if (link.dataset.tab === tab) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   });
+}
+
+/* Desktop side bar footer: who's signed in and unread notifications. */
+function renderSidebarUser(data) {
+  const unread = data.unreadNotifications;
+  document.querySelector('[data-user="initials"]').textContent = data.user.initials;
+  document.querySelector('[data-user="name"]').textContent = data.user.firstName;
+  const badge = document.querySelector('[data-user="unread"]');
+  badge.hidden = !unread;
+  badge.textContent = unread > 9 ? '9+' : String(unread);
+  badge.closest('button').setAttribute('aria-label', `Notifications${unread ? `, ${unread} unread` : ''}`);
 }
 
 /* ---------- tab bar: drag to scroll + edge fades ---------- */
@@ -342,17 +354,22 @@ function showToast(message) {
   toastTimer = setTimeout(() => (toast.hidden = true), 3500);
 }
 
-view.addEventListener('click', (event) => {
+// Buttons in the page and in the desktop side bar share these actions.
+function handleAction(event) {
   const action = event.target.closest('[data-action]')?.dataset.action;
   if (!action) return;
-  if (action === 'call-out-sick') {
+  if (action === 'add-appointment') {
+    openBooking();
+  } else if (action === 'call-out-sick') {
     sickDialog.showModal();
   } else if (action === 'notifications') {
     showToast('Notifications are coming soon.');
   } else if (action === 'profile') {
     showToast('Profile is coming soon.');
   }
-});
+}
+view.addEventListener('click', handleAction);
+document.querySelector('.sidebar-footer').addEventListener('click', handleAction);
 
 const sickDialog = document.getElementById('sick-dialog');
 sickDialog.addEventListener('close', () => {
@@ -395,10 +412,12 @@ function loadBookingForm() {
   return bookingLoad;
 }
 
-document.getElementById('add-appointment').addEventListener('click', () => {
+function openBooking() {
   bookingSheet.showModal();
   loadBookingForm();
-});
+}
+
+document.getElementById('add-appointment').addEventListener('click', openBooking);
 
 bookingSheet.addEventListener('click', (event) => {
   if (event.target.closest('[data-sheet-close]')) bookingSheet.close();

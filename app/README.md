@@ -52,8 +52,12 @@ Then open http://localhost:8000.
   by finger, trackpad or mouse drag, sized so half a tab peeks at the edge, with a fade on
   whichever side has more tabs.
 - Desktop (1024px and wider): the nav becomes a 248px side bar on the left with the logo at
-  the top and the tabs stacked (icon beside label). The page header drops its own logo, and
-  the content column and "+" button center in the space to the right of the side bar.
+  the top and the tabs stacked (icon beside label). Pinned to its bottom: a lime "New
+  appointment" button (opens the booking form), then your profile and the notification bell.
+  The page header and the floating "+" are hidden on desktop since the side bar has them all,
+  and the content column centers in the space to the right of the side bar.
+- Nav border: 1px lime hairline on the top of the bottom tab bar (phones, tablets) and on the
+  right of the side bar (desktop).
 - The hero (photo + lime stat bar) fills 85% of the visible screen height on every device
   (above the bottom tab bar on phones and tablets), so the next section always peeks in.
 - Greeting (morning/afternoon/evening), date and job count are computed live.

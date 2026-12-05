@@ -43,6 +43,31 @@
           <span class="tabbar__label">Settings</span>
         </a>
       </div>
+
+      <!-- Desktop only: the actions the phone layout keeps in the header and the "+" button -->
+      <div class="sidebar-footer">
+        <button class="sidebar-new" type="button" data-action="add-appointment" aria-haspopup="dialog" aria-controls="booking-sheet">
+          <span class="sidebar-new__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" focusable="false">
+              <path d="M12 4v16M4 12h16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square"/>
+            </svg>
+          </span>
+          <span class="sidebar-new__label">New appointment</span>
+        </button>
+        <div class="sidebar-user">
+          <button class="sidebar-user__profile" type="button" data-action="profile">
+            <span class="avatar sidebar-user__avatar" data-user="initials" aria-hidden="true"></span>
+            <span class="sidebar-user__text">
+              <span class="sidebar-user__name truncate" data-user="name"></span>
+              <span class="sidebar-user__hint">View profile</span>
+            </span>
+          </button>
+          <button class="sidebar-user__bell" type="button" data-action="notifications" aria-label="Notifications">
+            <img class="icon" src="assets/icons/bell-02.svg" width="24" height="24" alt="">
+            <span class="sidebar-user__badge" data-user="unread" aria-hidden="true" hidden></span>
+          </button>
+        </div>
+      </div>
     </nav>
 
     <div class="fab-rail">

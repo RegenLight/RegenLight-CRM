@@ -748,6 +748,7 @@ img {
   left: 0;
   right: 0;
   background: var(--pl-color-nav-bg);
+  border-top: 1px solid var(--pl-color-border-accent-subtle);
 }
 
 /*
@@ -867,8 +868,9 @@ img {
   }
 }
 
-/* The logo only shows when the nav becomes a side bar (desktop, below). */
-.tabbar__brand {
+/* The logo and the footer only show when the nav becomes a side bar (desktop, below). */
+.tabbar__brand,
+.sidebar-footer {
   display: none;
 }
 
@@ -1118,8 +1120,8 @@ img {
   :root {
     --pl-sidebar-w: 248px;
     --pl-nav-bottom-space: 0px;
-    /* no bottom bar any more: the page only keeps room for the "+" button */
-    --pl-bottom-clearance: calc(var(--pl-size-fab) + 2 * var(--pl-fab-gap));
+    /* no bottom bar and no floating "+" (it moves into the side bar): just breathing room */
+    --pl-bottom-clearance: var(--pl-space-40);
   }
 
   .app {
@@ -1132,7 +1134,8 @@ img {
     display: flex;
     flex-direction: column;
     width: var(--pl-sidebar-w);
-    border-right: 1px solid var(--pl-color-border-neutral);
+    border-top: 0;
+    border-right: 1px solid var(--pl-color-border-accent-subtle);
   }
 
   .tabbar::before,
@@ -1182,20 +1185,147 @@ img {
     color: var(--pl-color-text-primary);
   }
 
-  /* The logo lives in the side bar, so the page header doesn't repeat it. */
-  .topbar {
-    justify-content: flex-end;
-  }
-
-  .topbar__logo {
+  /*
+   * The logo, bell, profile and "+" all live in the side bar on desktop, so the page header
+   * and the floating button aren't needed. The hero then gets a little top padding instead.
+   */
+  .topbar,
+  .fab-rail {
     display: none;
   }
 
-  .fab-rail {
-    left: var(--pl-sidebar-w);
-    bottom: calc(var(--pl-fab-gap) + env(safe-area-inset-bottom, 0px));
-    /* percentages here are of the window, so take the side bar out to line up with the column */
-    padding-inline: max(var(--pl-gutter), calc((100% - var(--pl-sidebar-w) - var(--pl-content-max)) / 2));
+  .today-hero__content {
+    padding-top: var(--pl-space-40);
+  }
+
+  .placeholder {
+    padding-top: var(--pl-space-52);
+  }
+
+  /* Side bar: logo and tabs at the top, actions pushed to the bottom. */
+  .tabbar {
+    overflow-y: auto; /* short windows: the side bar scrolls rather than overlapping */
+    scrollbar-width: none;
+  }
+
+  .sidebar-footer {
+    display: flex;
+    flex-direction: column;
+    margin-top: auto;
+    gap: 16px;
+    padding: 16px 12px 20px;
+  }
+
+  /* Same shape as a tab row (40px icon box + label), in lime: the main action. */
+  .sidebar-new {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+    padding: 6px;
+    background: var(--pl-color-accent);
+    color: var(--pl-color-text-on-accent);
+    transition: box-shadow 120ms ease;
+  }
+
+  .sidebar-new__icon {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: var(--pl-nav-icon-box);
+    height: var(--pl-nav-icon-box);
+    background: var(--pl-color-text-on-accent);
+    color: var(--pl-color-accent);
+  }
+
+  .sidebar-new__label {
+    font-family: var(--pl-font-display);
+    font-size: 1.125rem;
+    line-height: 1.1;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .sidebar-new:hover {
+    box-shadow: 0 0 22px rgba(208, 254, 56, 0.28);
+  }
+
+  .sidebar-user {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-top: 16px;
+    border-top: 1px solid var(--pl-color-border-accent-subtle);
+  }
+
+  .sidebar-user__profile {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    padding: 0 6px 0 0;
+    text-align: left;
+  }
+
+  .sidebar-user__avatar {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    font-size: 1.125rem;
+  }
+
+  .sidebar-user__text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .sidebar-user__name {
+    font-family: var(--pl-font-display);
+    font-size: 1.125rem;
+    line-height: 1.1;
+    text-transform: uppercase;
+    color: var(--pl-color-text-primary);
+  }
+
+  .sidebar-user__hint {
+    font-size: 0.875rem;
+    line-height: 1.2;
+    color: var(--pl-color-text-secondary);
+  }
+
+  .sidebar-user__bell {
+    position: relative;
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border: 1px solid var(--pl-color-border-neutral);
+  }
+
+  .sidebar-user__badge {
+    position: absolute;
+    top: -8px;
+    right: -8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 3px;
+    background: var(--pl-color-badge-bg);
+    color: var(--pl-color-badge-text);
+    font-weight: 700;
+    font-size: 0.75rem;
+    line-height: 1;
+  }
+
+  .sidebar-user__badge[hidden] {
+    display: none;
   }
 
   .toast {
@@ -1207,5 +1337,14 @@ img {
 @media (min-width: 1024px) and (hover: hover) {
   .tabbar__item:not([aria-current='page']):hover {
     background: rgba(1, 9, 2, 0.45);
+  }
+
+  .sidebar-user__profile:hover .sidebar-user__name {
+    color: var(--pl-color-accent);
+  }
+
+  .sidebar-user__profile:hover .sidebar-user__avatar,
+  .sidebar-user__bell:hover {
+    border-color: var(--pl-color-accent);
   }
 }
