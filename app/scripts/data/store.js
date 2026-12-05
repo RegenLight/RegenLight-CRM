@@ -13,6 +13,7 @@
  */
 import { config } from '../../config.js';
 import { sampleData } from './sample-today.js';
+import { accessToken, currentUser, clearSession } from './auth.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 const READ_FROM_DAYS = 30; // how far back to read (unpaid and unfinished jobs)
@@ -27,15 +28,6 @@ const OPEN = new Set(['scheduled', 'confirmed', 'in_progress']);
 
 const isSupabase = () =>
   config.crmMode === 'supabase' || (config.crmMode === 'auto' && /\.supabase\.(co|in)\b/.test(config.crmUrl));
-
-/** The signed-in staff member's access token, once sign-in exists (stored by the login screen). */
-function accessToken() {
-  try {
-    return JSON.parse(localStorage.getItem('pl.session') ?? 'null')?.access_token ?? null;
-  } catch {
-    return null;
-  }
-}
 
 async function supabaseGet(path, token) {
   const res = await fetch(`${config.crmUrl.replace(/\/+$/, '')}/rest/v1/${path}`, {
@@ -77,9 +69,17 @@ function fromRow(row) {
   };
 }
 
+const initials = (name) =>
+  name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || '?';
+
 async function loadLive(now) {
-  const token = accessToken();
+  const token = await accessToken();
   if (!token) return { mode: 'signed-out', jobs: [], materials: [] };
+  const account = currentUser();
+  // Only people in staff_members see CRM data (row level security returns nothing otherwise).
+  const [staff] = await supabaseGet(`staff_members?select=name,role&user_id=eq.${account.id}`, token);
+  if (!staff) return { mode: 'not-staff', account, jobs: [], materials: [] };
+  const user = { firstName: staff.name.split(/\s+/)[0], initials: initials(staff.name), name: staff.name, email: account.email };
   const from = new Date(now.getTime() - READ_FROM_DAYS * DAY).toISOString();
   const to = new Date(now.getTime() + READ_TO_DAYS * DAY).toISOString();
   const fields = [
@@ -92,6 +92,8 @@ async function loadLive(now) {
   ]);
   return {
     mode: 'live',
+    user,
+    token,
     jobs: rows.map(fromRow),
     materials: materials.map((m) => ({ name: m.name, onHand: Number(m.on_hand), reorderAt: Number(m.reorder_at) })),
   };
@@ -101,7 +103,7 @@ let current = null;
 
 /**
  * Reads everything the screens need and keeps it as the current data. Returns
- * { mode: 'sample' | 'live' | 'signed-out' | 'error' | 'unsupported', loadedAt, user,
+ * { mode: 'sample' | 'live' | 'signed-out' | 'not-staff' | 'error' | 'unsupported', loadedAt, user,
  *   unreadNotifications, jobs (by start time), materials }.
  */
 export async function load(now = new Date()) {
@@ -114,11 +116,13 @@ export async function load(now = new Date()) {
     try {
       result = await loadLive(now);
     } catch (error) {
-      result = { mode: error.status === 401 || error.status === 403 ? 'signed-out' : 'error', jobs: [], materials: [] };
+      const refused = error.status === 401 || error.status === 403;
+      if (refused) clearSession(); // the session is no good any more: sign in again
+      result = { mode: refused ? 'signed-out' : 'error', jobs: [], materials: [] };
     }
   }
   current = {
-    user: { firstName: 'Jahari', initials: 'JT' },
+    user: { firstName: '', initials: '' },
     unreadNotifications: 0,
     ...result,
     loadedAt: now,

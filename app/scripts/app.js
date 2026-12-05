@@ -1,6 +1,7 @@
 import { config } from '../config.js';
 import { NAV, routeFromHash } from './nav.js';
 import { load, data as currentData, schedule } from './data/store.js';
+import { signIn, signOut } from './data/auth.js';
 
 /* ---------- helpers ---------- */
 
@@ -125,7 +126,6 @@ function topBar(data) {
 function dataNote(data) {
   const notes = {
     sample: 'Sample jobs. Your real bookings show here once the CRM database is connected.',
-    'signed-out': 'Connected to the CRM. Sign in to see your jobs.',
     error: 'Couldn’t reach the CRM. Trying again every minute.',
     unsupported: 'The CRM address in config.js isn’t a Supabase project, so jobs can’t be read yet.',
   };
@@ -153,7 +153,7 @@ function renderToday(data, now) {
       <div class="today-hero__content">
         <p class="eyebrow today-hero__eyebrow">${esc(dateLabel)}</p>
         <h1 class="today-hero__title">
-          ${esc(greeting(now))} ${esc(data.user.firstName)}.<br>
+          ${esc(greeting(now))}${data.user.firstName ? ` ${esc(data.user.firstName)}` : ''}.<br>
           ${weekTotal
             ? `<span class="accent">${weekTotal} ${weekTotal === 1 ? 'Job' : 'Jobs'}</span> this week.`
             : `<span class="accent">No jobs</span> this week.`}
@@ -378,6 +378,84 @@ function renderInventory(data, now) {
     </div>` : emptyState('No materials added yet.')}`;
 }
 
+/* ---------- sign in (once the CRM is connected) ---------- */
+
+function signInShell(inner) {
+  return `
+    <section class="signin" data-part="sign-in">
+      <picture class="signin__photo" aria-hidden="true">
+        <source srcset="assets/images/top-fold.webp 1440w, assets/images/top-fold-2560.webp 2560w" sizes="100vw" type="image/webp">
+        <img src="assets/images/top-fold.jpg" alt="">
+      </picture>
+      <div class="signin__panel">
+        <img class="signin__logo" src="assets/images/logo.svg" width="202" height="44" alt="Regen Light">
+        ${inner}
+      </div>
+    </section>`;
+}
+
+function renderSignIn(data) {
+  if (data.mode === 'not-staff') {
+    return signInShell(`
+      <p class="eyebrow">Team portal</p>
+      <h1 class="signin__title">Not on the team yet</h1>
+      <p class="signin__text">You’re signed in as ${esc(data.account?.email ?? 'this account')}, but it hasn’t been
+        added to the team. Ask the owner to add you, then sign in again.</p>
+      <button class="cta cta--primary" type="button" data-action="sign-out">
+        <span class="cta__label">Sign out</span>
+        <span class="cta__icon">${icon('arrow-up-right-dark')}</span>
+      </button>`);
+  }
+  return signInShell(`
+    <p class="eyebrow">Team portal</p>
+    <h1 class="signin__title">Sign in</h1>
+    <form class="signin__form" data-form="sign-in" novalidate>
+      <label class="field">
+        <span class="field__label">Email</span>
+        <input class="field__input" type="email" name="email" autocomplete="username" inputmode="email"
+          autocapitalize="off" spellcheck="false" required>
+      </label>
+      <label class="field">
+        <span class="field__label">Password</span>
+        <input class="field__input" type="password" name="password" autocomplete="current-password" required>
+      </label>
+      <p class="signin__error" role="alert" hidden></p>
+      <button class="cta cta--primary" type="submit">
+        <span class="cta__label">Sign in</span>
+        <span class="cta__icon">${icon('arrow-up-right-dark')}</span>
+      </button>
+    </form>
+    <p class="signin__text signin__text--small">Accounts are set up by the owner.</p>`);
+}
+
+document.getElementById('view').addEventListener('submit', async (event) => {
+  const form = event.target.closest('[data-form="sign-in"]');
+  if (!form) return;
+  event.preventDefault();
+  const email = form.email.value.trim();
+  const password = form.password.value;
+  const error = form.querySelector('.signin__error');
+  const button = form.querySelector('button[type="submit"]');
+  if (!email || !password) {
+    error.textContent = 'Enter your email and password.';
+    error.hidden = false;
+    return;
+  }
+  button.disabled = true;
+  button.querySelector('.cta__label').textContent = 'Signing in…';
+  const problem = await signIn(email, password);
+  if (problem) {
+    error.textContent = problem;
+    error.hidden = false;
+    button.disabled = false;
+    button.querySelector('.cta__label').textContent = 'Sign in';
+    form.password.select();
+    return;
+  }
+  await refresh();
+  window.scrollTo(0, 0);
+});
+
 /* ---------- other tabs (not designed yet) ---------- */
 
 function renderPlaceholder(data, title, parent = '') {
@@ -417,6 +495,18 @@ let shownHtml = '';
 function render() {
   const data = currentData();
   if (!data) return false;
+  // Connected but not signed in (or not on the team): only the sign-in screen.
+  const locked = data.mode === 'signed-out' || data.mode === 'not-staff';
+  document.body.classList.toggle('is-locked', locked);
+  if (locked) {
+    document.title = 'Sign in · Regen Light';
+    const html = renderSignIn(data);
+    if (html === shownHtml) return false;
+    shownHtml = html;
+    view.innerHTML = html;
+    view.querySelector('input')?.focus({ preventScroll: true });
+    return true;
+  }
   const { tab, section } = routeFromHash(location.hash);
   const itemId = decodeURIComponent(location.hash.replace(/^#/, '').split('/')[2] ?? '') || null;
   const key = section ? `${tab.id}/${section.id}` : tab.id;
@@ -655,10 +745,23 @@ function handleAction(event) {
   } else if (action === 'notifications') {
     showToast('Notifications are coming soon.');
   } else if (action === 'profile') {
-    showToast('Profile is coming soon.');
+    const data = currentData();
+    if (data?.mode === 'live') {
+      if (confirm(`Signed in as ${data.user.email}. Sign out?`)) signOutAndRefresh();
+    } else {
+      showToast('Profile is coming soon.');
+    }
+  } else if (action === 'sign-out') {
+    signOutAndRefresh();
   }
 }
 view.addEventListener('click', handleAction);
+
+async function signOutAndRefresh() {
+  await signOut();
+  location.hash = '#today';
+  await refresh();
+}
 document.querySelector('.sidebar-footer').addEventListener('click', handleAction);
 
 const sickDialog = document.getElementById('sick-dialog');
@@ -677,7 +780,18 @@ let bookingForm = null;
 let bookingLoad = null;
 let lastBooking = null;
 
+let bookingToken = null;
+
 function loadBookingForm() {
+  // Signed-in staff book as staff (marked "crm", short notice allowed). The sign-in token is
+  // renewed hourly, so a form made with an older one is made again.
+  const token = currentData()?.token ?? null;
+  if (bookingForm && token !== bookingToken) {
+    bookingForm.unmount();
+    bookingForm = null;
+    bookingLoad = null;
+  }
+  bookingToken = token;
   // Loaded on first use only (React + the form are ~95 KB gzipped).
   bookingLoad ??= import('../vendor/booking-form.js')
     .then(({ mountBookingForm }) => {
@@ -686,6 +800,7 @@ function loadBookingForm() {
         crmUrl: config.crmUrl,
         crmKey: config.crmKey,
         crmMode: config.crmMode,
+        authToken: token ?? undefined,
         timezone: config.timezone,
         googleApiKey: config.googleApiKey,
         submitUrl: config.submitUrl,
@@ -723,6 +838,7 @@ bookingSheet.addEventListener('close', () => {
     showToast('Demo only: add the CRM URL and key in app/config.js to save bookings.');
   } else {
     showToast(`${status === 'scheduled' ? 'Booked' : 'Saved'}${when ? `: ${when}` : ''}.`);
+    refresh(); // show it on Today and Jobs straight away
   }
 });
 

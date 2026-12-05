@@ -112,8 +112,22 @@ Cancelled jobs and no-shows count for nothing.
 | To-Do: Unpaid | Done jobs with no payment recorded (`paid_at` empty) |
 | Materials Low | Materials at or below their reorder point |
 
-With `crmUrl` empty the app shows sample jobs, and says so. With it set, it reads the
-`appointments` and `materials` tables (see `supabase/migrations`), which only a signed-in staff
-member can read; until sign-in exists it shows "Sign in to see your jobs". Data is read again
-every minute and whenever the app comes back on screen.
+With `crmUrl` empty the app shows sample jobs, and says so. With it set (it is: the RegenCRM
+Supabase project), it reads the `appointments` and `materials` tables (see
+`supabase/migrations`), which only a signed-in staff member can read. Data is read again every
+minute, whenever the app comes back on screen, and right after a booking is saved.
+
+## Sign in
+
+- Connected to Supabase, the portal opens on a sign-in screen (email and password, Supabase
+  Auth); the tabs, side bar and "+" stay hidden until you're in. `scripts/data/auth.js` keeps
+  the session in the browser and renews it before it runs out.
+- Accounts are made in the Supabase dashboard: Authentication → Users → Add user (tick
+  "Auto Confirm User"). An account sees nothing until it's on the team:
+  `insert into staff_members (user_id, name, role) select id, 'Full Name', 'owner' from auth.users where email = '…';`
+  Otherwise it gets "Not on the team yet".
+- Turn off public sign-ups (Authentication → Sign In / Providers → "Allow new users to sign
+  up"), so only accounts you add exist.
+- Profile (avatar) → Sign out. Bookings made from the "+" while signed in are saved as staff
+  bookings (marked "crm", short notice allowed).
 
