@@ -509,7 +509,12 @@ function render() {
     if (html === shownHtml) return false;
     shownHtml = html;
     view.innerHTML = html;
-    view.querySelector('input')?.focus({ preventScroll: true });
+    // Mouse and keyboard: start in the email box. Phones: no, focusing scrolls the page and
+    // pops up the keyboard before you've even looked at the screen.
+    if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
+      view.querySelector('input')?.focus({ preventScroll: true });
+    }
+    window.scrollTo(0, 0);
     return true;
   }
   const { tab, section } = routeFromHash(location.hash);

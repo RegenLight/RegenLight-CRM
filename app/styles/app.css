@@ -1058,13 +1058,19 @@ img {
   display: none;
 }
 
+/* ...and none of the room kept under pages for the tab bar, so the screen doesn't scroll. */
+.is-locked .view {
+  padding-bottom: 0;
+}
+
 .signin {
   display: grid;
   place-items: center;
   min-height: 100vh;
   min-height: 100svh;
-  padding: var(--pl-space-40) var(--pl-gutter);
-  padding-top: max(var(--pl-space-40), env(safe-area-inset-top, 0px));
+  padding: var(--pl-space-24) var(--pl-gutter);
+  padding-top: max(var(--pl-space-24), env(safe-area-inset-top, 0px));
+  padding-bottom: max(var(--pl-space-24), env(safe-area-inset-bottom, 0px));
   background: var(--pl-color-bg-page);
 }
 
@@ -1131,6 +1137,22 @@ img {
 
 .field__input:focus {
   border-color: var(--pl-color-accent);
+}
+
+/* Short phones (iPhone SE): a tighter box so it still fits and centers. */
+@media (max-height: 640px) {
+  .signin__panel {
+    gap: var(--pl-space-8);
+    padding-block: var(--pl-space-24);
+  }
+
+  .signin__logo {
+    margin-bottom: var(--pl-space-8);
+  }
+
+  .signin__form {
+    gap: var(--pl-space-12);
+  }
 }
 
 /* Remember me: a square box that fills neon green with a black tick when checked. */
