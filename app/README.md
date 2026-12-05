@@ -68,11 +68,16 @@ Then open http://localhost:8000.
   right of the side bar (desktop).
 - The hero (photo + lime stat bar) fills 85% of the visible screen height on every device
   (above the bottom tab bar on phones and tablets), so the next section always peeks in.
-- Greeting (morning/afternoon/evening), date and job count are computed live. The greeting
-  is larger than other page titles (40px on phones up to 80px on desktop).
-- Under it, one line says where the day stands, from the job times and lengths: "First stop
-  9 AM in San Ramon. Wrapping up around 6 PM.", "On the clock with Maya in Alamo until 4 PM…",
-  or "That's a wrap…" once every job has ended.
+- Hero text follows the website's hero (same fonts, sizes and gaps): lime date eyebrow, the
+  Anton greeting (40px phones → 72px desktop), a sage paragraph 12px below it, then two
+  buttons 40–52px below that.
+- The greeting counts the next 7 days ("6 Jobs this week", or "No jobs this week yet"); the
+  paragraph breaks it down: where today stands ("3 jobs today from 9 AM in San Ramon, wrapping
+  up around 6 PM", "On the clock with Maya…", "Today's jobs are done", "Nothing on today. Next
+  up Monday at 10 AM in Danville") then the days after ("Then 1 on Monday and 2 on Wednesday").
+- Buttons: "Open schedule" (Jobs → Upcoming) and, when today has stops left, "Start route"
+  (Google Maps directions through them in order); otherwise "New appointment". Phones use
+  short labels (Schedule / Route / Book).
 - The address opens Google Maps directions; job rows, Open Job, the materials alert and the
   to-do cards link to their tabs.
 - The bottom tab bar switches tabs. Jobs, Clients, Money and Settings are placeholders

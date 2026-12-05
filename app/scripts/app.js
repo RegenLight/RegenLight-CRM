@@ -41,24 +41,88 @@ const toMinutes = (hhmm) => {
   return h * 60 + m;
 };
 
-/** One line under the greeting: where the day stands right now. */
-function daySummary(jobs, now) {
-  if (!jobs.length) return 'Nothing on the schedule yet. New bookings land here as they come in.';
-  const nowMin = now.getHours() * 60 + now.getMinutes();
-  const day = jobs
+/** Today's jobs with start/end in minutes, in order. */
+function todayTimeline(jobs) {
+  return jobs
     .map((job) => ({ job, start: toMinutes(job.start), end: toMinutes(job.start) + job.durationHours * 60 }))
     .sort((a, b) => a.start - b.start);
-  const wrap = `Wrapping up around ${shortTime(day[day.length - 1].end)}.`;
-  const current = day.find((d) => d.start <= nowMin && nowMin < d.end);
-  if (current) {
-    return `On the clock with ${current.job.clientName.split(' ')[0]} in ${current.job.address.city} until ${shortTime(current.end)}. ${wrap}`;
-  }
-  const next = day.find((d) => d.start > nowMin);
-  if (next) {
-    return `${next === day[0] ? 'First' : 'Next'} stop ${shortTime(next.start)} in ${next.job.address.city}. ${wrap}`;
-  }
-  return `That’s a wrap. ${day.length === 1 ? 'Today’s job is' : `All ${day.length} jobs are`} done.`;
 }
+
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+function listJoin(items) {
+  return items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
+}
+
+/**
+ * The hero, from the next 7 days of bookings (today + 6): how many jobs, and one or two
+ * sentences on how they fall: where today stands, then the days after.
+ */
+function weekSummary(data, now) {
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  const today = todayTimeline(data.jobs);
+  const todayKey = localDate(now);
+  const lastKey = localDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 6));
+  const later = (data.upcoming ?? [])
+    .filter((j) => j.date > todayKey && j.date <= lastKey)
+    .sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
+  const days = [];
+  later.forEach((job) => {
+    const day = days.find((d) => d.date === job.date);
+    if (day) day.jobs.push(job);
+    else days.push({ date: job.date, jobs: [job] });
+  });
+  const total = today.length + later.length;
+
+  if (!total) {
+    return { total, text: 'The next 7 days are wide open. New bookings land here as soon as they come in.' };
+  }
+
+  const dayName = (date) => {
+    const d = new Date(`${date}T12:00:00`);
+    const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    return localDate(d) === localDate(tomorrow) ? 'tomorrow' : `on ${d.toLocaleDateString('en-US', { weekday: 'long' })}`;
+  };
+  const sentences = [];
+
+  if (today.length) {
+    const wrap = `wrapping up around ${shortTime(today[today.length - 1].end)}`;
+    const current = today.find((d) => d.start <= nowMin && nowMin < d.end);
+    const next = today.find((d) => d.start > nowMin);
+    if (current) {
+      sentences.push(`On the clock with ${current.job.clientName.split(' ')[0]} in ${current.job.address.city} until ${shortTime(current.end)}, ${wrap}.`);
+    } else if (next === today[0]) {
+      sentences.push(`${plural(today.length, 'job', 'jobs')} today from ${shortTime(next.start)} in ${next.job.address.city}, ${wrap}.`);
+    } else if (next) {
+      sentences.push(`Next stop ${shortTime(next.start)} in ${next.job.address.city}, ${wrap}.`);
+    } else {
+      sentences.push(`Today’s ${today.length === 1 ? 'job is' : 'jobs are'} done.`);
+    }
+    sentences.push(days.length ? `Then ${listJoin(days.map((d) => `${d.jobs.length} ${dayName(d.date)}`))}.` : 'The rest of the week is open.');
+  } else {
+    const [first, ...rest] = days;
+    const firstJob = first.jobs[0];
+    const more = first.jobs.length > 1 ? ` (${plural(first.jobs.length, 'job', 'jobs')} that day)` : '';
+    sentences.push(`Nothing on today. Next up ${dayName(first.date).replace(/^on /, '')} at ${shortTime(toMinutes(firstJob.start))} in ${firstJob.address.city}${more}.`);
+    if (rest.length) sentences.push(`Then ${listJoin(rest.map((d) => `${d.jobs.length} ${dayName(d.date)}`))}.`);
+  }
+  return { total, text: sentences.join(' ') };
+}
+
+/** Google Maps directions through today's stops that haven't finished yet, in order. */
+function routeUrl(jobs, now) {
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  const stops = todayTimeline(jobs)
+    .filter((d) => d.end > nowMin)
+    .map(({ job: { address: a } }) => `${a.line1}, ${a.city}, ${a.region} ${a.postalCode}`);
+  if (!stops.length) return null;
+  const params = new URLSearchParams({ api: '1', destination: stops[stops.length - 1], travelmode: 'driving' });
+  if (stops.length > 1) params.set('waypoints', stops.slice(0, -1).join('|'));
+  return `https://www.google.com/maps/dir/?${params}`;
+}
+
+const localDate = (d) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 function greeting(date) {
   const h = date.getHours();
@@ -103,7 +167,8 @@ function topBar(data) {
 
 function renderToday(data, now) {
   const [next, ...later] = data.jobs;
-  const jobCount = data.jobs.length;
+  const week = weekSummary(data, now);
+  const route = routeUrl(data.jobs, now);
   const dateLabel = now.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
 
   return `
@@ -114,12 +179,29 @@ function renderToday(data, now) {
       </picture>
       ${topBar(data)}
       <div class="today-hero__content">
-        <p class="eyebrow">${esc(dateLabel)}</p>
+        <p class="eyebrow today-hero__eyebrow">${esc(dateLabel)}</p>
         <h1 class="today-hero__title">
           ${esc(greeting(now))} ${esc(data.user.firstName)}.<br>
-          <span class="accent">${jobCount} ${jobCount === 1 ? 'Job' : 'Jobs'}</span> today.
+          ${week.total
+            ? `<span class="accent">${week.total} ${week.total === 1 ? 'Job' : 'Jobs'}</span> this week.`
+            : `<span class="accent">No jobs</span> this week yet.`}
         </h1>
-        <p class="today-hero__sub">${esc(daySummary(data.jobs, now))}</p>
+        <p class="today-hero__sub">${esc(week.text)}</p>
+        <div class="today-hero__actions">
+          <a class="hero-btn hero-btn--primary" href="#jobs/upcoming">
+            <span class="hero-btn__label" data-short="Schedule"><span>Open schedule</span></span>
+            <span class="hero-btn__icon hero-btn__icon--arrow" aria-hidden="true"></span>
+          </a>
+          ${route ? `
+          <a class="hero-btn hero-btn--ghost" href="${esc(route)}" target="_blank" rel="noopener">
+            <span class="hero-btn__label" data-short="Route"><span>Start route</span></span>
+            <span class="hero-btn__icon hero-btn__icon--map" aria-hidden="true"></span>
+          </a>` : `
+          <button class="hero-btn hero-btn--ghost" type="button" data-action="add-appointment">
+            <span class="hero-btn__label" data-short="Book"><span>New appointment</span></span>
+            <span class="hero-btn__icon hero-btn__icon--plus" aria-hidden="true"></span>
+          </button>`}
+        </div>
       </div>
       <div class="stat-bar" data-part="stat-bar">
         <img class="stat-bar__edge" src="assets/images/hero-footer.svg" width="390" height="32" alt="">

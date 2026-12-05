@@ -255,30 +255,133 @@ img {
   flex-direction: column;
   justify-content: center;
   flex: 1 0 auto; /* takes whatever height the photo has left over */
-  gap: var(--pl-space-12);
   min-height: var(--pl-size-hero-min);
   padding: 0 var(--pl-inline) var(--pl-space-40);
 }
 
+/*
+ * Same structure and sizes as the website's hero (beige-meerkat Framer site): lime eyebrow,
+ * Anton heading (40px phone -> 72px desktop, 1.1 line height), sage paragraph 12px below it
+ * (18px -> 20px), then a lime button + an outlined button 40px -> 52px below that.
+ */
+.today-hero__eyebrow {
+  font-size: clamp(1.25rem, 1.1296rem + 0.4938vw, 1.5rem); /* 20 -> 24 */
+}
+
 .today-hero__title {
+  margin-top: clamp(0.75rem, 0.6296rem + 0.4938vw, 1rem); /* 12 -> 16 under the eyebrow */
   font-family: var(--pl-font-display);
   font-weight: 400;
-  /* bigger than the other page titles: 40px on phones, up to 80px on desktop */
-  font-size: clamp(2.5rem, 1.45rem + 4.3vw, 5rem);
-  line-height: 1.05;
-  text-wrap: balance;
+  font-size: clamp(2.5rem, 1.5375rem + 3.951vw, 4.5rem); /* 40 -> 72 */
+  line-height: 1.1;
   text-transform: uppercase;
+  text-wrap: balance;
   color: var(--pl-color-text-primary);
 }
 
 .today-hero__sub {
-  max-width: 34ch;
-  margin-top: var(--pl-space-4);
-  font-size: var(--pl-font-body-l);
-  line-height: 1.35;
-  color: var(--pl-color-text-primary);
-  opacity: 0.9;
+  margin-top: 12px;
+  font-size: clamp(1.125rem, 1.0648rem + 0.2469vw, 1.25rem); /* 18 -> 20 */
+  line-height: 1.3;
+  color: var(--pl-color-text-secondary);
   text-wrap: pretty;
+  /* keeps the paragraph readable where it crosses the bright car */
+  text-shadow: 0 1px 14px rgba(1, 9, 2, 0.85), 0 0 2px rgba(1, 9, 2, 0.6);
+}
+
+.today-hero__actions {
+  display: flex;
+  gap: 16px;
+  margin-top: clamp(2.5rem, 2.2112rem + 1.1852vw, 3.25rem); /* 40 -> 52 */
+}
+
+.hero-btn {
+  --hero-btn-h: clamp(3rem, 2.8796rem + 0.4938vw, 3.25rem); /* 48 -> 52 */
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: var(--hero-btn-h);
+  font-size: clamp(1.125rem, 1.0648rem + 0.2469vw, 1.25rem); /* 18 -> 20 */
+  line-height: 1;
+}
+
+.hero-btn__label {
+  padding: 0 28px 0 42px;
+  white-space: nowrap;
+}
+
+/* Sage square with an ink icon, as on the website. */
+.hero-btn__icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  align-self: stretch;
+  width: var(--hero-btn-h);
+  background: var(--pl-color-action-secondary-bg);
+  color: var(--pl-color-text-on-accent);
+}
+
+.hero-btn__icon::before {
+  content: '';
+  width: 24px;
+  height: 24px;
+  background: currentColor;
+  -webkit-mask: var(--icon) center / contain no-repeat;
+  mask: var(--icon) center / contain no-repeat;
+}
+
+.hero-btn__icon--arrow { --icon: url('../assets/icons/arrow-up-right-dark.svg'); }
+.hero-btn__icon--map { --icon: url('../assets/icons/map-01.svg'); }
+.hero-btn__icon--plus {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 4v16M4 12h16' fill='none' stroke='%23000' stroke-width='2.5' stroke-linecap='square'/%3E%3C/svg%3E");
+}
+
+.hero-btn--primary {
+  background: var(--pl-color-accent);
+  color: var(--pl-color-text-on-accent);
+}
+
+.hero-btn--ghost {
+  border: 1px solid var(--pl-color-text-secondary);
+  color: var(--pl-color-text-secondary);
+}
+
+.hero-btn--ghost .hero-btn__icon {
+  margin: -1px -1px -1px 0; /* sit over the border, flush with the edge */
+}
+
+@media (hover: hover) {
+  .hero-btn--primary:hover .hero-btn__icon {
+    background: var(--pl-color-text-primary);
+  }
+
+  .hero-btn--ghost:hover {
+    border-color: var(--pl-color-text-primary);
+    color: var(--pl-color-text-primary);
+  }
+}
+
+/* Phones: the two buttons share the row equally. */
+@media (max-width: 639px) {
+  .hero-btn {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .hero-btn__label {
+    flex: 1 1 auto;
+    padding: 0 10px;
+    text-align: center;
+  }
+
+  /* Short labels on phones ("Schedule", "Route", "Book"), so nothing gets cut off. */
+  .hero-btn__label > span {
+    display: none;
+  }
+
+  .hero-btn__label::after {
+    content: attr(data-short);
+  }
 }
 
 /* ---------- Today: stat bar ---------- */
