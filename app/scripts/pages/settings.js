@@ -80,6 +80,12 @@ const FORMS = {
           { key: 'timezone', label: 'Time zone', type: 'select', options: TIMEZONES, wide: true, hint: 'Booking days start and end in this time zone.' },
         ],
       },
+      {
+        title: 'Reviews',
+        fields: [
+          { key: 'review_url', label: 'Review link', type: 'url', maxlength: 300, wide: true, placeholder: 'https://g.page/r/…/review', hint: 'Your Google review link. Each client’s results page asks for a review with it.' },
+        ],
+      },
     ],
   },
   services: {
@@ -105,6 +111,12 @@ const FORMS = {
         fields: [
           { key: 'fog_price_cents', label: 'Price', type: 'money' },
           { key: 'fog_minutes', label: 'Extra time (minutes)', type: 'number', min: 0, max: 300, step: 5 },
+        ],
+      },
+      {
+        title: 'Warranty',
+        fields: [
+          { key: 'warranty_months', label: 'Warranty (months)', type: 'number', min: 0, max: 120, step: 1, hint: 'Shown on each client’s results page and their client card. 0 for none.' },
         ],
       },
     ],

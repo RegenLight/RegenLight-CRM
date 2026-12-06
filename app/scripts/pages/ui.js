@@ -131,3 +131,58 @@ export const avatar = (user, size = '') => `
 
 export const readOnlyNote = (data) =>
   data.user.isAdmin ? '' : '<p class="data-note">Only the owner and admins can change these. Ask them if something needs updating.</p>';
+
+/** Whole dollars when there are no cents: $149, $149.50, $12,400. */
+export function money(cents) {
+  const dollars = Math.abs(cents ?? 0) / 100;
+  const text = dollars.toLocaleString('en-US', {
+    minimumFractionDigits: cents % 100 === 0 ? 0 : 2,
+    maximumFractionDigits: 2,
+    useGrouping: dollars >= 10000,
+  });
+  return `${cents < 0 ? '-' : ''}$${text}`;
+}
+
+/** 9:30 AM */
+export const clock = (d) => d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+
+/** Wed, Dec 2 */
+export const shortDay = (d) => d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+
+/** Dec 2, 2026 */
+export const longDay = (d) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+
+/** "(925) 555-0142" -> "+19255550142" for tel: and sms: links */
+export function dialable(phone = '') {
+  const digits = String(phone).replace(/\D/g, '');
+  return digits.length === 10 ? `+1${digits}` : digits ? `+${digits}` : '';
+}
+
+/** Small line icons, drawn like the website's (square ends). */
+const line = (d, size = 20) =>
+  `<svg class="i" viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true" focusable="false"><path d="${d}" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="square"/></svg>`;
+export const ICONS = {
+  phone: line('M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z'),
+  msg: line('M4 5h16v11H9l-5 4z'),
+  mail: line('M3 5h18v14H3zM3 7l9 6 9-6'),
+  copy: line('M8 8h12v12H8zM16 8V4H4v12h4'),
+  link: line('M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1'),
+  camera: line('M4 7h4l2-3h4l2 3h4v13H4zM12 9a4 4 0 1 0 0 8 4 4 0 0 0 0-8z'),
+  check: line('M5 12l5 5 9-10'),
+  play: line('M8 5l11 7-11 7z'),
+  pause: line('M8 5v14M16 5v14'),
+  lock: line('M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4'),
+  chevron: line('M9 5l7 7-7 7'),
+  back: line('M15 5l-7 7 7 7'),
+  star: line('M12 3l2.7 5.8 6.3.7-4.7 4.3 1.3 6.2L12 17l-5.6 3 1.3-6.2L3 9.5l6.3-.7z', 14),
+  clock: line('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2'),
+  sun: line('M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2'),
+  tag: line('M3 3h8l10 10-8 8L3 11zM7.5 6a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z'),
+  note: line('M5 3h14v18H5zM9 8h6M9 12h6M9 16h4'),
+  shield: line('M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM8.5 12l2.5 2.5 4.5-5'),
+  money: line('M2 6h20v12H2zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z'),
+  user: line('M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 21a8 8 0 0 1 16 0'),
+  car: line('M3 13l2-6h14l2 6v5H3zM3 13h18M7 18v2M17 18v2'),
+  pin: line('M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12zM12 6.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z'),
+  search: line('M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4'),
+};

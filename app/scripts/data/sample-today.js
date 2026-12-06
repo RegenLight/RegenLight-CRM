@@ -59,6 +59,8 @@ export function sampleData(now = new Date()) {
       priceCents,
       paid: status === 'completed' && !UNPAID.has(clientName),
       clientName,
+      customerId: clientName.toLowerCase().replace(/\W+/g, '-'),
+      assignedTo: 'sample',
       vehicle,
       tier,
       addOns: fog ? ['Fog Lights'] : [],

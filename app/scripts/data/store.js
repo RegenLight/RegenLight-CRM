@@ -8,7 +8,8 @@
  *
  * A job, whichever source it came from:
  *   { id, status, source, start: Date, end: Date, durationMinutes, priceCents, paid,
- *     clientName, vehicle, tier, addOns: [], address: { line1, city, region, postalCode } }
+ *     clientName, customerId, assignedTo, vehicle, tier, addOns: [],
+ *     address: { line1, city, region, postalCode } }
  * Money is integer cents.
  */
 import { config } from '../../config.js';
@@ -63,6 +64,8 @@ function fromRow(row) {
     priceCents: row.price_cents,
     paid: Boolean(row.paid_at),
     clientName: row.contact_name,
+    customerId: row.customer_id,
+    assignedTo: row.assigned_to ?? null,
     vehicle: [v.year, v.make, v.model].filter(Boolean).join(' '),
     tier: v.tier ?? 'standard',
     addOns: row.service === 'headfog' ? ['Fog Lights'] : [],
@@ -103,7 +106,7 @@ async function loadLive(now) {
   const to = new Date(now.getTime() + READ_TO_DAYS * DAY).toISOString();
   const fields = [
     'id', 'status', 'source', 'service', 'price_cents', 'paid_at', 'duration_minutes', 'starts_at',
-    'contact_name', 'service_address', 'vehicle:vehicles(year,make,model,tier)',
+    'contact_name', 'service_address', 'customer_id', 'assigned_to', 'vehicle:vehicles(year,make,model,tier)',
   ].join(',');
   const [rows, materials] = await Promise.all([
     supabaseGet(`appointments?select=${fields}&starts_at=gte.${from}&starts_at=lt.${to}&order=starts_at`, token),

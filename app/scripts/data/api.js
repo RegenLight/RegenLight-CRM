@@ -79,31 +79,39 @@ export const rpc = (name, args = {}) => call(`/rest/v1/rpc/${name}`, { method: '
 
 export const invoke = (name, body) => call(`/functions/v1/${name}`, { method: 'POST', body });
 
-/* ---------- profile photos (private "avatars" bucket, one folder per person) ---------- */
+/* ---------- files: team photos ("avatars") and job photos ("job-photos"), both private ---------- */
 
-export const uploadPhoto = (path, file) =>
-  call(`/storage/v1/object/avatars/${path}`, { method: 'POST', body: file, headers: { 'Content-Type': file.type, 'x-upsert': 'true' } });
+export const uploadFile = (bucket, path, file) =>
+  call(`/storage/v1/object/${bucket}/${path}`, { method: 'POST', body: file, headers: { 'Content-Type': file.type, 'x-upsert': 'true' } });
 
-export const removePhoto = (path) => call('/storage/v1/object/avatars', { method: 'DELETE', body: { prefixes: [path] } });
+export const removeFiles = (bucket, paths) =>
+  call(`/storage/v1/object/${bucket}`, { method: 'DELETE', body: { prefixes: paths } });
 
-const photos = new Map(); // path -> Promise<object URL | null>
+export const uploadPhoto = (path, file) => uploadFile('avatars', path, file);
+export const removePhoto = (path) => removeFiles('avatars', [path]);
 
-/** A displayable URL for a team photo (private files are read with the sign-in). */
-export function photoUrl(path) {
+const files = new Map(); // "bucket/path" -> Promise<object URL | null>
+
+/** A displayable URL for a private file (read with the sign-in, kept for the session). */
+export function fileUrl(bucket, path) {
   if (!path || !config.crmUrl) return Promise.resolve(null);
-  if (!photos.has(path)) {
-    photos.set(
-      path,
-      call(`/storage/v1/object/authenticated/avatars/${path}`, { blob: true })
+  const key = `${bucket}/${path}`;
+  if (!files.has(key)) {
+    files.set(
+      key,
+      call(`/storage/v1/object/authenticated/${bucket}/${path}`, { blob: true })
         .then((file) => URL.createObjectURL(file))
         .catch(() => {
-          photos.delete(path);
+          files.delete(key);
           return null;
         }),
     );
   }
-  return photos.get(path);
+  return files.get(key);
 }
+
+/** A displayable URL for a team photo. */
+export const photoUrl = (path) => fileUrl('avatars', path);
 
 /** Squares and shrinks a photo to 512px JPEG before it's uploaded. */
 export async function squarePhoto(file, size = 512) {

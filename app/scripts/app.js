@@ -16,6 +16,8 @@ import {
 import { SETTINGS_PAGES } from './pages/settings.js';
 import { teamPage } from './pages/team.js';
 import { profilePage } from './pages/profile.js';
+import { jobPage } from './pages/job.js';
+import { CLIENT_PAGES, clientPage } from './pages/clients.js';
 import { avatar } from './pages/ui.js';
 
 /* ---------- helpers ---------- */
@@ -624,9 +626,13 @@ const VIEWS = {
  */
 const PAGES = {
   ...SETTINGS_PAGES,
+  ...CLIENT_PAGES,
   'app-settings/team': teamPage,
   profile: profilePage,
 };
+
+/** Opening one thing inside a tab ("#jobs/upcoming/1042", "#clients/customers/<id>"). */
+const ITEM_PAGES = { jobs: jobPage, clients: clientPage };
 
 const view = document.getElementById('view');
 let shownHtml = '';
@@ -660,11 +666,13 @@ function render() {
   const itemId = decodeURIComponent(location.hash.replace(/^#/, '').split('/')[2] ?? '') || null;
   const key = section ? `${tab.id}/${section.id}` : tab.id;
   // Don't redraw over a form with unsaved changes (the data refreshes every minute).
-  if (key === shownKey && view.querySelector('form[data-dirty]')) return false;
-  const screen = VIEWS[key];
-  const page = PAGES[key];
+  const page = (itemId && ITEM_PAGES[tab.id]) || PAGES[key];
+  const screen = page ? null : VIEWS[key];
+  const shown = itemId && ITEM_PAGES[tab.id] ? `${key}/${itemId}` : key;
+  if (shown === shownKey && view.querySelector('form[data-dirty]')) return false;
+  const headInfo = page?.head(data);
   const html = page
-    ? `${pageHead(data, page.head(data))}<div class="page-body" data-page="${esc(key)}"></div>`
+    ? `${headInfo ? pageHead(data, headInfo) : `<section class="plain-header">${topBar(data)}</section>`}<div class="page-body" data-page="${esc(shown)}"></div>`
     : screen
       ? screen(data, new Date(), { tab, section, itemId })
       : section
@@ -673,11 +681,11 @@ function render() {
   document.title = `${section ? `${section.label} · ` : ''}${tab.label} · Regen Light`;
   markCurrentNav(tab, section);
   renderSidebarUser(data);
-  if (html === shownHtml && key === shownKey) return false;
+  if (html === shownHtml && shown === shownKey) return false;
   shownHtml = html;
-  shownKey = key;
+  shownKey = shown;
   view.innerHTML = html;
-  page?.mount(view.querySelector('.page-body'), data, { toast: showToast, refresh });
+  page?.mount(view.querySelector('.page-body'), data, { toast: showToast, refresh, route: { tab, section, itemId } });
   return true;
 }
 
