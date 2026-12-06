@@ -67,7 +67,7 @@ img.is-mirrored {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 14px max(var(--pl-gutter), env(safe-area-inset-left));
+  padding: 20px max(var(--pl-gutter), env(safe-area-inset-left)) 28px;
 }
 
 .r-top__logo {
@@ -202,7 +202,8 @@ img.is-mirrored {
   clip-path: inset(0 calc(100% - var(--pos, 50%)) 0 0);
 }
 
-.r-compare__handle {
+/* The line, and the square you grab */
+.r-compare__line {
   position: absolute;
   top: 0;
   bottom: 0;
@@ -213,27 +214,59 @@ img.is-mirrored {
   pointer-events: none;
 }
 
-.r-compare__handle::after {
-  content: '';
+.r-compare__grip {
   position: absolute;
   top: 42%;
-  left: 50%;
-  width: 36px;
-  height: 36px;
+  left: var(--pos, 50%);
+  z-index: 2;
+  width: 48px;
+  height: 48px;
   transform: translate(-50%, -50%);
   background: var(--pl-color-accent)
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 7l-5 5 5 5M15 7l5 5-5 5' fill='none' stroke='%23010902' stroke-width='2.2'/%3E%3C/svg%3E")
-    center / 22px no-repeat;
+    center / 24px no-repeat;
+  box-shadow: 0 2px 12px rgba(1, 9, 2, 0.45);
+  cursor: grab;
+  touch-action: none;
 }
 
+/* A bigger area to grab than the square shows */
+.r-compare__grip::before {
+  content: '';
+  position: absolute;
+  inset: -14px;
+}
+
+.r-compare.is-dragging,
+.r-compare.is-dragging .r-compare__grip {
+  cursor: grabbing;
+}
+
+.r-compare {
+  cursor: ew-resize;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.r-compare img {
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+
+/* Keyboard: arrow keys move it (the slider itself is invisible) */
 .r-compare__range {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  margin: 0;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
   opacity: 0;
-  cursor: ew-resize;
+  pointer-events: none;
+}
+
+.r-compare:has(.r-compare__range:focus-visible) .r-compare__grip {
+  outline: 2px solid var(--pl-color-text-primary);
+  outline-offset: 3px;
 }
 
 .r-compare__l,
@@ -254,15 +287,15 @@ img.is-mirrored {
   bottom: 0;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 54px max(var(--pl-gutter), env(safe-area-inset-left)) 12px;
+  padding: 66px max(var(--pl-gutter), env(safe-area-inset-left)) 22px;
   background: var(--pl-color-accent);
   color: var(--pl-color-text-on-accent);
-  clip-path: polygon(0 24px, 42% 46px, 100% 0, 100% 100%, 0 100%);
-  font-family: var(--pl-font-label);
+  clip-path: polygon(0 26px, 42% 50px, 100% 0, 100% 100%, 0 100%);
+  font-family: var(--pl-font-body);
   font-weight: 700;
-  font-size: 1rem;
-  letter-spacing: 0.05em;
+  font-size: 1.0625rem;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
   text-transform: uppercase;
   pointer-events: none;
 }
@@ -487,65 +520,79 @@ img.is-mirrored {
   outline: none;
 }
 
-/* Sample checkout (Stripe's look) */
-.r-checkout {
+/* Checkout: Stripe's card form (or the sample's stand-in), in the page's colors */
+.r-pay {
+  gap: var(--pl-space-16);
+}
+
+.r-pay__amount {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 18px;
-  background: #f6f8fb;
-  color: #1a1f36;
-  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  gap: 4px;
 }
 
-.r-checkout__top {
+.r-pay__amount b {
+  font-family: var(--pl-font-display);
+  font-weight: 400;
+  font-size: clamp(2.5rem, 2rem + 2.4vw, 3.25rem);
+  line-height: 1;
+  color: var(--pl-color-accent);
+}
+
+.r-pay__amount span {
+  font-size: 0.9375rem;
+  color: var(--pl-color-text-secondary);
+}
+
+.r-pay__element {
+  min-height: 120px;
+}
+
+.r-pay__secure {
   display: flex;
-  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
   font-size: 0.8125rem;
-  color: #6b7385;
+  line-height: 1.35;
+  color: var(--pl-color-text-tertiary);
 }
 
-.r-checkout__top button {
-  color: #635bff;
-  font-weight: 600;
+.r-pay__secure svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
 }
 
-.r-checkout__amount {
-  font-size: 1.75rem;
-  font-weight: 700;
+.r-mock {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
 }
 
-.r-checkout__sub {
-  font-size: 0.8125rem;
-  color: #6b7385;
+.r-mock__row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
 }
 
-.r-checkout__apay,
-.r-checkout__pay {
-  padding: 13px;
-  border-radius: 6px;
-  font-weight: 600;
-  text-align: center;
-  color: #fff;
-  background: #000;
+.r-mock input {
+  width: 100%;
+  min-width: 0;
 }
 
-.r-checkout__pay {
-  background: #1a1f36;
+.r-cta:disabled {
+  opacity: 0.55;
+  cursor: progress;
 }
 
-.r-checkout__field {
-  padding: 11px;
-  border: 1px solid #d5dbe5;
-  border-radius: 6px;
-  color: #6b7385;
-  background: #fff;
-}
-
-.r-checkout__note {
-  font-size: 0.875rem;
-  color: #6b7385;
-  text-align: center;
+/* Errors look the same everywhere: crimson text, 1px crimson border, 12% crimson tint */
+.r-error {
+  padding: 10px 12px;
+  font-size: 0.9375rem;
+  line-height: 1.35;
+  color: var(--pl-color-error);
+  background: var(--pl-color-error-bg);
+  border: 1px solid var(--pl-color-error);
 }
 
 /* ---------- photos ---------- */

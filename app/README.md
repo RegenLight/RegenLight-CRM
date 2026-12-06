@@ -135,6 +135,29 @@ minute, whenever the app comes back on screen, and right after a booking is save
   sender under Authentication → Emails → SMTP Settings before inviting employees.
 - Turn off public sign-ups (Authentication → Sign In / Providers → "Allow new users to sign
   up"), so only accounts you add exist.
+
+### Client results page and card payments
+
+- Finishing a job (Open Job → swipe to complete) gives the client a private page,
+  `portal.regenlights.com/r/<code>`: before/after slider, warranty, pay with a tip, their
+  photos and a review button. `/r/sample` shows a made-up one. The review button uses
+  Settings → Business → Review link; the warranty uses Settings → Services → Warranty.
+- Paying by card uses Stripe's own card form (Payment Element), styled in the brand colors
+  and fonts (`APPEARANCE` in `scripts/results.js`). Each payment is a real Stripe invoice
+  with the service, fog lights and tip as lines (`supabase/functions/job-pay`). The job is
+  marked paid as soon as the card goes through, and again by `supabase/functions/stripe-webhook`
+  if the page was closed.
+- To switch it on (Supabase dashboard → Edge Functions → Secrets), add
+  `STRIPE_SECRET_KEY` (sk_…) and `STRIPE_PUBLISHABLE_KEY` (pk_…), both from the same Stripe
+  mode (test or live). Never paste the secret key anywhere else.
+- In Stripe → Developers → Webhooks, add the endpoint
+  `https://wlnpjbceqkczpovbhmhz.supabase.co/functions/v1/stripe-webhook` with the event
+  `invoice.paid`, then add its signing secret as `STRIPE_WEBHOOK_SECRET`.
+- Apple Pay and Google Pay appear in the card form once `portal.regenlights.com` is added
+  under Stripe → Settings → Payment method domains. Your logo and colors on Stripe's emailed
+  receipts and invoices come from Stripe → Settings → Branding.
+- Until the keys are added, "Pay online" tells the client card payment is coming soon and
+  lists the other ways you take payment.
 - "Remember me for 30 days" (lime box, black tick): ticked, you stay signed in on that device
   for 30 days from signing in; not ticked, until the browser or home-screen app is closed.
   The number of days is `REMEMBER_DAYS` in `scripts/data/auth.js`.

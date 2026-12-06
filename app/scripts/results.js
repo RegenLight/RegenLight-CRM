@@ -163,7 +163,7 @@ const tipCents = () => {
 function hero(list) {
   const j = job.job;
   const pair = list.find((p) => p.side === state.side) ?? list[0];
-  const warranty = j.warranty_months > 0 ? `<div class="r-hero__band">${ICON.shield} Covered until ${esc(longDate(j.warranty_until))}</div>` : '';
+  const warranty = j.warranty_months > 0 ? `<div class="r-hero__band">Covered until ${esc(longDate(j.warranty_until))}</div>` : '';
   if (!pair) {
     const after = job.photos.find((p) => p.kind === 'after') ?? job.photos[0];
     return `<section class="r-hero">
@@ -177,8 +177,9 @@ function hero(list) {
       <div class="r-compare__after">${img(pair.after, `After, ${SIDES[pair.side].toLowerCase()}`)}</div>
       <span class="r-tag r-compare__l">After</span>
       <span class="r-tag r-tag--sage r-compare__r">Before</span>
-      <span class="r-compare__handle" aria-hidden="true"></span>
-      <input class="r-compare__range" type="range" min="0" max="100" value="50" aria-label="Drag to compare before and after">
+      <span class="r-compare__line" aria-hidden="true"></span>
+      <span class="r-compare__grip" aria-hidden="true"></span>
+      <input class="r-compare__range" type="range" min="0" max="100" step="0.5" value="50" aria-label="Compare before and after">
     </div>
     ${warranty}
   </section>
@@ -238,24 +239,225 @@ function payCard() {
       <button class="r-cta" type="button" data-step="checkout"><span>Continue to secure checkout</span><i>${ICON.lock}</i></button>
     </section>`;
   }
-  // Checkout: card payments run through Stripe once it's connected (docs/brain/05).
+  // Checkout: Stripe's own card form (the card number never touches our pages or servers),
+  // in the Regen Light colors. Each payment is a Stripe invoice: service, fog lights, tip.
   const total = j.price_cents + tipCents();
-  if (job.sample) {
-    return `<section class="r-checkout" aria-label="Checkout (sample)">
-      <div class="r-checkout__top"><span>${name}</span><button type="button" data-step="${tips ? 'tip' : 'bill'}">Back</button></div>
-      <div class="r-checkout__amount">${money(total)}</div>
-      <div class="r-checkout__sub">Headlight restoration ${money(j.price_cents)}${tipCents() ? ` + tip ${money(tipCents())}` : ''}</div>
-      <button class="r-checkout__apay" type="button" data-sample-pay>Pay with Apple Pay</button>
-      <div class="r-checkout__field">Card number · MM / YY · CVC</div>
-      <button class="r-checkout__pay" type="button" data-sample-pay>Pay ${money(total)}</button>
-      <p class="r-checkout__note" data-show="sample-note" hidden>Sample page: no card is charged.</p>
+  const back = `<button class="r-link" type="button" data-step="${tips ? 'tip' : 'bill'}">${ICON.back} Back</button>`;
+  if (state.cardOff) {
+    return `<section class="r-card">
+      <div class="r-card__head"><p class="r-eyebrow">Pay ${money(total)}</p>${back}</div>
+      <p class="r-text">Card payment online is coming soon.${others.length ? ` For now you can pay ${name} by ${esc(others.join(', ').replace(/, ([^,]*)$/, ' or $1'))}.` : ''}</p>
+      ${b.phone ? `<a class="r-cta r-cta--ghost" href="tel:${esc(b.phone.replace(/[^\d+]/g, ''))}"><span>Call ${name}</span><i>${ICON.arrow}</i></a>` : ''}
     </section>`;
   }
-  return `<section class="r-card">
-    <div class="r-card__head"><p class="r-eyebrow">Pay ${money(total)}</p><button class="r-link" type="button" data-step="${tips ? 'tip' : 'bill'}">${ICON.back} Back</button></div>
-    <p class="r-text">Card payment online is coming soon.${others.length ? ` For now you can pay ${name} by ${esc(others.join(', ').replace(/, ([^,]*)$/, ' or $1'))}.` : ''}</p>
-    ${b.phone ? `<a class="r-cta r-cta--ghost" href="tel:${esc(b.phone.replace(/[^\d+]/g, ''))}"><span>Call ${name}</span><i>${ICON.arrow}</i></a>` : ''}
+  const fog = j.fog_cents || 0;
+  const parts = [`Restoration ${money(j.price_cents - fog)}`, fog && `fog lights ${money(fog)}`, tipCents() && `tip ${money(tipCents())}`].filter(Boolean);
+  return `<section class="r-card r-pay" aria-label="Secure checkout">
+    <div class="r-card__head"><p class="r-eyebrow">Secure checkout</p>${back}</div>
+    <div class="r-pay__amount"><b>${money(total)}</b><span>${esc(parts.join(' + '))}</span></div>
+    <div class="r-pay__element" id="pay-element">${job.sample ? sampleCardForm() : '<p class="r-small" data-show="pay-loading">Loading the secure card form…</p>'}</div>
+    <p class="r-error" role="alert" data-show="pay-error" hidden></p>
+    <button class="r-cta" type="button" data-pay${job.sample ? '' : ' disabled'}><span>Pay ${money(total)}</span><i>${ICON.lock}</i></button>
+    <p class="r-pay__secure">${ICON.lock} Secured by Stripe. Your card details go straight to Stripe, never to us.</p>
+    ${job.sample ? '<p class="r-small r-center">Sample page: no card is charged.</p>' : ''}
   </section>`;
+}
+
+/** What Stripe's card form looks like on this page, drawn for the sample (no Stripe needed). */
+function sampleCardForm() {
+  return `<div class="r-mock">
+    <label class="r-field"><span>Card number</span><input inputmode="numeric" placeholder="1234 1234 1234 1234" autocomplete="off"></label>
+    <div class="r-mock__row">
+      <label class="r-field"><span>Expiration</span><input inputmode="numeric" placeholder="MM / YY" autocomplete="off"></label>
+      <label class="r-field"><span>CVC</span><input inputmode="numeric" placeholder="CVC" autocomplete="off"></label>
+    </div>
+    <div class="r-mock__row">
+      <label class="r-field"><span>Country</span><input value="United States" readonly></label>
+      <label class="r-field"><span>ZIP</span><input inputmode="numeric" placeholder="94583" autocomplete="off"></label>
+    </div>
+  </div>`;
+}
+
+/* ---------- paying with Stripe ---------- */
+
+const FONT = (file) => `url(${location.origin}/assets/fonts/${file})`;
+
+/** Stripe's card form, dressed like the rest of the page. */
+const APPEARANCE = {
+  theme: 'night',
+  labels: 'above',
+  variables: {
+    colorPrimary: '#d0fe38',
+    colorBackground: '#0b1e14',
+    colorText: '#f8f7ef',
+    colorTextSecondary: '#b5cab7',
+    colorTextPlaceholder: 'rgba(181, 202, 183, 0.52)',
+    colorDanger: '#d23235',
+    colorIcon: '#b5cab7',
+    fontFamily: "'Clash Display', 'Helvetica Neue', Arial, sans-serif",
+    fontSizeBase: '17px',
+    borderRadius: '0px',
+    spacingUnit: '4px',
+    gridRowSpacing: '14px',
+    focusBoxShadow: 'none',
+  },
+  rules: {
+    '.Label': {
+      fontFamily: "'Barlow Condensed', 'Arial Narrow', sans-serif",
+      fontWeight: '700',
+      fontSize: '14px',
+      letterSpacing: '0.06em',
+      textTransform: 'uppercase',
+      color: '#b5cab7',
+      marginBottom: '6px',
+    },
+    '.Input': { border: '1px solid #34473b', boxShadow: 'none', padding: '13px 12px' },
+    '.Input:focus': { border: '1px solid #d0fe38', boxShadow: 'none' },
+    '.Input--invalid': { border: '1px solid #d23235', color: '#d23235', boxShadow: 'none' },
+    '.Error': { color: '#d23235' },
+    '.Tab': { border: '1px solid #34473b', backgroundColor: '#0b1e14', boxShadow: 'none' },
+    '.Tab:hover': { border: '1px solid rgba(208, 254, 56, 0.52)' },
+    '.Tab--selected, .Tab--selected:focus, .Tab--selected:hover': {
+      border: '1px solid #d0fe38',
+      backgroundColor: '#d0fe38',
+      color: '#010902',
+      boxShadow: 'none',
+    },
+    '.TabIcon--selected': { fill: '#010902' },
+    '.TabLabel': { fontFamily: "'Barlow Condensed', 'Arial Narrow', sans-serif", fontWeight: '700', letterSpacing: '0.04em', textTransform: 'uppercase' },
+  },
+};
+const FONTS = [
+  { family: 'Clash Display', src: FONT('clash-display-400.woff2'), weight: '400' },
+  { family: 'Clash Display', src: FONT('clash-display-700.woff2'), weight: '700' },
+  { family: 'Barlow Condensed', src: FONT('barlow-condensed-700.woff2'), weight: '700' },
+];
+
+let stripeScript = null;
+function loadStripe() {
+  stripeScript ??= new Promise((resolve, reject) => {
+    if (window.Stripe) return resolve(window.Stripe);
+    const tag = document.createElement('script');
+    tag.src = 'https://js.stripe.com/v3/';
+    tag.onload = () => (window.Stripe ? resolve(window.Stripe) : reject(new Error('stripe')));
+    tag.onerror = () => {
+      stripeScript = null;
+      reject(new Error('stripe'));
+    };
+    document.head.append(tag);
+  });
+  return stripeScript;
+}
+
+async function callPay(body) {
+  const res = await fetch(`${base}/functions/v1/job-pay`, {
+    method: 'POST',
+    headers: { apikey: config.crmKey, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token: tokenFromUrl(), ...body }),
+  });
+  return res.json().catch(() => ({ error: 'bad_response' }));
+}
+
+let checkout = null; // { tip, stripe, elements }
+let starting = null;
+
+function payError(text) {
+  const box = page.querySelector('[data-show="pay-error"]');
+  if (!box) return;
+  box.textContent = text ?? '';
+  box.hidden = !text;
+}
+
+/** Puts Stripe's card form on the page (making the invoice first if the tip changed). */
+async function startCheckout() {
+  const tip = tipCents();
+  if (!checkout || checkout.tip !== tip) {
+    if (starting) return;
+    starting = (async () => {
+      const [res, Stripe] = await Promise.all([callPay({ action: 'start', tip_cents: tip }), loadStripe().catch(() => null)]);
+      if (res.error === 'not_configured') {
+        state.cardOff = true;
+        return render();
+      }
+      if (res.error === 'already_paid') return reload();
+      if (!res.client_secret || !Stripe) {
+        page.querySelector('[data-show="pay-loading"]')?.remove();
+        return payError(res.message || 'The card form didn’t load. Check your connection and try again.');
+      }
+      const stripe = Stripe(res.publishable_key);
+      checkout = { tip, stripe, elements: stripe.elements({ clientSecret: res.client_secret, appearance: APPEARANCE, fonts: FONTS }) };
+    })()
+      .catch(() => payError('The card form didn’t load. Check your connection and try again.'))
+      .finally(() => (starting = null));
+    await starting;
+    if (!checkout || checkout.tip !== tip) return;
+  }
+  const box = page.querySelector('#pay-element');
+  if (!box || box.dataset.mounted) return;
+  box.dataset.mounted = '1';
+  checkout.elements.getElement('payment')?.destroy();
+  const element = checkout.elements.create('payment', {
+    layout: 'tabs',
+    wallets: { applePay: 'auto', googlePay: 'auto' },
+    terms: { card: 'never' },
+  });
+  element.on('ready', () => {
+    page.querySelector('[data-show="pay-loading"]')?.remove();
+    const button = page.querySelector('[data-pay]');
+    if (button) button.disabled = false;
+  });
+  element.mount(box);
+}
+
+async function pay(button) {
+  if (job.sample) {
+    // Sample: show what they see after paying.
+    Object.assign(job.job, { paid: true, paid_cents: job.job.price_cents + tipCents(), tip_cents: tipCents(), paid_method: 'card' });
+    state.step = 'bill';
+    render();
+    page.querySelector('.r-card')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    return;
+  }
+  if (!checkout) return;
+  button.disabled = true;
+  const label = button.querySelector('span');
+  const was = label.textContent;
+  label.textContent = 'Paying…';
+  payError('');
+  const { error } = await checkout.stripe.confirmPayment({
+    elements: checkout.elements,
+    confirmParams: { return_url: `${location.origin}${location.pathname}?paid=1` },
+    redirect: 'if_required',
+  });
+  if (error) {
+    payError(error.message || 'The payment didn’t go through. Try again or use another card.');
+    label.textContent = was;
+    button.disabled = false;
+    return;
+  }
+  label.textContent = 'Paid. One moment…';
+  await finishPaid();
+}
+
+/** After the card went through: mark the job paid and show the receipt. */
+async function finishPaid() {
+  const res = await callPay({ action: 'confirm' }).catch(() => ({}));
+  checkout = null;
+  state.step = 'bill';
+  await reload();
+  if (!res.paid && !job?.job.paid) {
+    // Stripe hasn't caught up yet: the receipt shows on the next visit.
+    job.job.paid = true;
+    job.job.paid_method = 'card';
+    render();
+  }
+  page.querySelector('.r-card')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+}
+
+async function reload() {
+  const fresh = await fetchJob(tokenFromUrl()).catch(() => null);
+  if (fresh?.ok) job = fresh;
+  render();
 }
 
 function gallery() {
@@ -282,12 +484,6 @@ function render() {
   if (!state.side || !list.some((p) => p.side === state.side)) state.side = list[0]?.side ?? null;
   const months = j.warranty_months;
   const term = months % 12 === 0 ? `${months / 12}-year` : `${months}-month`;
-  const call = document.getElementById('call');
-  if (b.phone) {
-    call.href = `tel:${b.phone.replace(/[^\d+]/g, '')}`;
-    call.setAttribute('aria-label', `Call ${b.name || 'us'}`);
-    call.hidden = false;
-  }
   document.title = `${j.first_name}, your headlights · ${b.name || 'Regen Light'}`;
   page.innerHTML = `
     ${job.sample ? '<p class="r-banner">Sample page · this is what a client sees</p>' : ''}
@@ -311,6 +507,7 @@ function render() {
       <p class="r-foot__biz">${esc(b.name || 'Regen Light')}${b.phone ? ` · <a href="tel:${esc(b.phone.replace(/[^\d+]/g, ''))}">${esc(b.phone)}</a>` : ''}${b.website ? ` · <a href="${esc(b.website)}" target="_blank" rel="noopener">${esc(b.website.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''))}</a>` : ''}</p>
       <p>This page is only for ${esc(j.first_name)}’s ${esc(j.vehicle)}. Please don’t share the link.</p>
     </footer>`;
+  if (state.step === 'checkout' && !j.paid && !job.sample && !state.cardOff) startCheckout();
 }
 
 function message(title, text) {
@@ -319,9 +516,52 @@ function message(title, text) {
 
 /* ---------- interaction ---------- */
 
+/*
+ * The slider: grab the square (or anywhere on the photo) and drag left or right. On a phone,
+ * dragging up or down from the photo still scrolls the page; from the square it only slides.
+ */
+function setPos(box, pct) {
+  const pos = Math.max(0, Math.min(100, pct));
+  box.style.setProperty('--pos', `${pos}%`);
+  const range = box.querySelector('.r-compare__range');
+  if (range) range.value = String(pos);
+}
+
+let drag = null;
+page.addEventListener('pointerdown', (event) => {
+  const box = event.target.closest('.r-compare:not(.r-compare--single)');
+  if (!box || (event.pointerType === 'mouse' && event.button !== 0)) return;
+  const rect = box.getBoundingClientRect();
+  const onGrip = Boolean(event.target.closest('.r-compare__grip'));
+  drag = { box, rect, id: event.pointerId, onGrip, x: event.clientX, y: event.clientY, live: onGrip || event.pointerType === 'mouse' };
+  box.setPointerCapture(event.pointerId);
+  if (drag.live) {
+    event.preventDefault();
+    box.classList.add('is-dragging');
+    if (!onGrip) setPos(box, ((event.clientX - rect.left) / rect.width) * 100);
+  }
+});
+page.addEventListener('pointermove', (event) => {
+  if (!drag || event.pointerId !== drag.id) return;
+  if (!drag.live) {
+    // A touch on the photo: sideways means slide, up-down is left to the page.
+    if (Math.abs(event.clientX - drag.x) < 6) return;
+    drag.live = true;
+    drag.box.classList.add('is-dragging');
+  }
+  setPos(drag.box, ((event.clientX - drag.rect.left) / drag.rect.width) * 100);
+});
+const endDrag = (event) => {
+  if (!drag || event.pointerId !== drag.id) return;
+  drag.box.classList.remove('is-dragging');
+  drag = null;
+};
+page.addEventListener('pointerup', endDrag);
+page.addEventListener('pointercancel', endDrag);
+
 page.addEventListener('input', (event) => {
   if (event.target.matches('.r-compare__range')) {
-    event.target.closest('.r-compare').style.setProperty('--pos', `${event.target.value}%`);
+    setPos(event.target.closest('.r-compare'), Number(event.target.value));
   } else if (event.target.id === 'other-tip') {
     state.other = event.target.value;
     page.querySelector('[data-show="tip"]').textContent = money(tipCents());
@@ -343,18 +583,24 @@ page.addEventListener('click', (event) => {
     state.tip = el.dataset.tip === 'other' ? 'other' : Number(el.dataset.tip);
     render();
     if (state.tip === 'other') page.querySelector('#other-tip')?.focus();
-  } else if (el.hasAttribute('data-sample-pay')) {
-    page.querySelector('[data-show="sample-note"]').hidden = false;
+  } else if (el.hasAttribute('data-pay')) {
+    pay(el);
   }
 });
 
 /* ---------- start ---------- */
 
+const back = new URLSearchParams(location.search);
 fetchJob(tokenFromUrl())
   .then((result) => {
     if (result.ok) {
       job = result;
       render();
+      // Back from the bank's card check: finish up.
+      if (back.has('payment_intent') && back.get('redirect_status') === 'succeeded' && !job.job.paid) {
+        history.replaceState(null, '', location.pathname);
+        finishPaid();
+      }
     } else if (result.error === 'not_ready') {
       message('Almost there', 'Your results show here as soon as the job is finished.');
     } else {
