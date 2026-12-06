@@ -16,12 +16,46 @@ const SAMPLE_PHOTOS = {
   'Maya Chen': 'box',
 };
 
+/** The steps when Settings → Job checklist hasn't been set up. */
+export const DEFAULT_STEPS = [
+  { key: 'mask', label: 'Masked off paint & trim', fog: false, materials: [] },
+  { key: 'sand', label: 'Multi-stage sanding', fog: false, materials: [] },
+  { key: 'polish', label: '2-step compound & polish', fog: false, materials: [] },
+  { key: 'seal', label: 'UV-protective sealant', fog: false, materials: [] },
+  { key: 'fog', label: 'Fog lights', fog: true, materials: [] },
+];
+
+const grit = (g, price, per, onHand, low, sort) => ({
+  id: `s-${g}`, name: `${g} grit discs`, unit: 'disc', kind: 'count', price_cents: price, per_pack: per, on_hand: onHand, reorder_at: low, cars_on_current: 0, cars_per_unit: [], sort,
+});
+const item = (id, name, unit, price, onHand, low, current, history, sort) => ({
+  id, name, unit, kind: 'item', price_cents: price, per_pack: 1, on_hand: onHand, reorder_at: low, cars_on_current: current, cars_per_unit: history, sort,
+});
+const SAMPLE_MATERIALS = [
+  item('s-tape', 'Masking tape', 'roll', 700, 3, 1, 3, [10, 8], 1),
+  grit(220, 3000, 30, 8, 10, 10), grit(320, 3000, 50, 34, 15, 11), grit(500, 3300, 100, 140, 40, 12),
+  grit(800, 3300, 100, 95, 30, 13), grit(1500, 3000, 100, 110, 30, 14), grit(3000, 3000, 100, 72, 20, 15),
+  item('s-plastx', 'PlastX polish', 'bottle', 1400, 1, 1, 9, [22, 26], 20),
+  item('s-wool', 'Wool cutting pad', 'pad', 1200, 2, 2, 4, [6, 8, 7], 21),
+  item('s-3m', '3M polishing pad', 'pad', 900, 4, 2, 5, [11, 13], 22),
+  item('s-coat', 'Headlight Magic ceramic coat', 'bottle', 30000, 0, 1, 12, [40, 50, 30], 30),
+];
+const SAMPLE_STEPS = [
+  { key: 'mask', label: 'Masked off paint & trim', fog: false, materials: ['s-tape'] },
+  { key: 'sand', label: 'Multi-stage sanding', fog: false, materials: ['s-220', 's-320', 's-500', 's-800', 's-1500', 's-3000'] },
+  { key: 'polish', label: '2-step compound & polish', fog: false, materials: ['s-plastx', 's-wool', 's-3m'] },
+  { key: 'seal', label: 'UV-protective sealant', fog: false, materials: ['s-coat'] },
+  { key: 'fog', label: 'Fog lights', fog: true, materials: [] },
+];
+const sampleUsage = () => ({ 's-tape': 'keep', 's-320': 2, 's-500': 4, 's-800': 3, 's-1500': 3, 's-3000': 2, 's-plastx': 'keep', 's-wool': 'keep', 's-3m': 'keep', 's-coat': 'keep' });
+
 const JOB_FIELDS = [
   'id', 'status', 'source', 'service', 'lens_condition', 'price_cents', 'duration_minutes', 'starts_at',
   'contact_name', 'contact_phone', 'contact_email', 'service_address', 'preferred_contact', 'photo_path',
   'notes', 'paid_at', 'paid_cents', 'paid_method', 'tip_cents', 'assigned_to', 'started_at', 'completed_at',
   'work_seconds', 'timer_started_at', 'checklist', 'cover_side', 'share_token', 'link_sent_at', 'created_at',
-  'customer_id', 'vehicle:vehicles(id,year,make,model,tier)',
+  'customer_id', 'materials_used', 'extra_steps', 'materials_applied_at', 'materials_cost_cents',
+  'vehicle:vehicles(id,year,make,model,tier)',
 ].join(',');
 
 const date = (v) => (v ? new Date(v) : null);
@@ -60,6 +94,10 @@ function fromRow(row, photos = []) {
     linkSentAt: date(row.link_sent_at),
     createdAt: date(row.created_at),
     customerId: row.customer_id,
+    materialsUsed: row.materials_used ?? {},
+    extraSteps: row.extra_steps ?? [],
+    materialsAppliedAt: date(row.materials_applied_at),
+    materialsCostCents: row.materials_cost_cents,
     vehicle: row.vehicle ?? {},
     photos,
   };
@@ -70,7 +108,7 @@ const COLUMNS = {
   status: 'status', assignedTo: 'assigned_to', startedAt: 'started_at', completedAt: 'completed_at',
   workSeconds: 'work_seconds', timerStartedAt: 'timer_started_at', checklist: 'checklist', coverSide: 'cover_side',
   linkSentAt: 'link_sent_at', paidAt: 'paid_at', paidCents: 'paid_cents', paidMethod: 'paid_method',
-  tipCents: 'tip_cents', notes: 'notes',
+  tipCents: 'tip_cents', notes: 'notes', materialsUsed: 'materials_used', extraSteps: 'extra_steps',
 };
 
 /* ---------- sample mode: the sample jobs, filled out ---------- */
@@ -121,6 +159,10 @@ function sampleRecords(data) {
       linkSentAt: done ? job.end : null,
       createdAt: new Date(job.start.getTime() - 3 * 86400000),
       customerId: job.customerId,
+      materialsUsed: done ? sampleUsage() : {},
+      extraSteps: [],
+      materialsAppliedAt: done ? job.end : null,
+      materialsCostCents: done ? 1290 : null,
       vehicle: { year: Number(year), make, model: model.join(' '), tier: job.tier },
       photos,
     });
@@ -189,12 +231,12 @@ let settingsAt = 0;
 
 export async function getBusiness(data) {
   if (data.mode !== 'live') {
-    return { name: 'Regen Light', fogCents: 3000, warrantyMonths: 24, reviewUrl: '', methods: ['card', 'cash', 'zelle'], phone: '' };
+    return { name: 'Regen Light', fogCents: 3000, warrantyMonths: 24, reviewUrl: '', methods: ['card', 'cash', 'zelle'], phone: '', jobSteps: SAMPLE_STEPS };
   }
   // Kept for a short while: a change in Settings shows up on the next job you open.
   if (Date.now() - settingsAt > 15000) settingsCache = null;
   settingsAt = settingsCache ? settingsAt : Date.now();
-  settingsCache ??= rest('business_settings?select=business_name,business_phone,fog_price_cents,warranty_months,review_url,payments,communication')
+  settingsCache ??= rest('business_settings?select=business_name,business_phone,fog_price_cents,warranty_months,review_url,payments,communication,job_steps')
     .then(([s = {}]) => ({
       name: s.business_name || 'Regen Light',
       phone: s.business_phone || '',
@@ -203,12 +245,31 @@ export async function getBusiness(data) {
       reviewUrl: s.review_url || '',
       methods: s.payments?.methods ?? ['card', 'cash'],
       senderName: s.communication?.sender_name || '',
+      jobSteps: Array.isArray(s.job_steps) && s.job_steps.length ? s.job_steps : DEFAULT_STEPS,
     }))
     .catch((error) => {
       settingsCache = null;
       throw error;
     });
   return settingsCache;
+}
+
+/** Forget the cached settings (after Settings → Job checklist is saved). */
+export function forgetBusiness() {
+  settingsCache = null;
+}
+
+/* ---------- materials: what the checklist steps use ---------- */
+
+export async function getMaterials(data) {
+  if (data.mode !== 'live') return SAMPLE_MATERIALS;
+  return rest('materials?select=id,name,unit,kind,price_cents,per_pack,on_hand,reorder_at,cars_on_current,cars_per_unit,sort&order=sort,name');
+}
+
+/** Takes a finished job's materials off inventory (once). Returns the materials cost. */
+export async function applyMaterials(data, job) {
+  if (data.mode !== 'live') return null; // sample jobs: the page works it out
+  return rpc('apply_job_materials', { p_job: job.id });
 }
 
 export async function getTeam(data) {

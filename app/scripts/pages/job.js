@@ -10,7 +10,7 @@
  *
  * Reached at "#jobs/<section>/<id>". Everything is saved as you go.
  */
-import { getJob, saveJob, setJobPhoto, getBusiness, getTeam } from '../data/records.js';
+import { getJob, saveJob, setJobPhoto, getBusiness, getTeam, getMaterials, applyMaterials, DEFAULT_STEPS } from '../data/records.js';
 import { esc, money, clock, shortDay, longDay, dialable, ICONS, ROLE_LABELS } from './ui.js';
 
 const STAGES = [
@@ -23,15 +23,52 @@ const STAGES = [
 
 const SIDES = { driver: 'Driver side', passenger: 'Passenger side' };
 
-const CHECKLIST = [
-  { key: 'mask', label: 'Masked off paint & trim' },
-  { key: 'sand', label: 'Multi-stage sanding' },
-  { key: 'polish', label: '2-step compound & polish' },
-  { key: 'seal', label: 'UV-protective sealant' },
-  { key: 'fog', label: 'Fog lights', fog: true },
-];
+/*
+ * The checklist. Settings → Job checklist sets the steps and which materials each one uses;
+ * a job can add steps of its own. Ticking a step opens what it used, like the artifact:
+ *   count materials (sanding discs): how many, with − / +
+ *   items (a bottle, roll or pad): still has more, or finished it
+ * Finishing the job takes it all off inventory once.
+ */
+const env = { steps: DEFAULT_STEPS, materials: [] };
+const UNIT_WORDS = {
+  bottle: ['Still has more', 'Finished it'],
+  roll: ['Still has more', 'Finished it'],
+  pad: ['Still good', 'Trashed'],
+};
+const unitWords = (unit) => UNIT_WORDS[unit] ?? ['Still good', 'Used up'];
+const material = (id) => env.materials.find((m) => m.id === id);
+const avgCars = (m) => {
+  const done = (m.cars_per_unit ?? []).filter((n) => n > 0);
+  return done.length ? done.reduce((a, n) => a + n, 0) / done.length : 20;
+};
+/** What one disc costs, or what an item costs per car (from how many cars past ones lasted). */
+const perOne = (m) => (m.kind === 'count' ? m.price_cents / Math.max(1, m.per_pack) : m.price_cents / Math.max(1, avgCars(m)));
+const stepMaterials = (step) => (step.materials ?? []).map(material).filter(Boolean);
 
-const LENS = { hazy: 'Light haze', cloudy: 'Cloudy or yellowed', severe: 'Severe' };
+/** A step is done when it's ticked and what it used is filled in (discs counted, each item picked). */
+function stepDone(job, step) {
+  if (!job.checklist[step.key]) return false;
+  const mats = stepMaterials(step);
+  const counts = mats.filter((m) => m.kind === 'count');
+  if (counts.length && !counts.some((m) => Number(job.materialsUsed[m.id]) > 0)) return false;
+  return mats.filter((m) => m.kind !== 'count').every((m) => ['keep', 'done'].includes(job.materialsUsed[m.id]));
+}
+
+/** What the ticked steps used, in cents. */
+function materialsCost(job) {
+  const seen = new Set();
+  let cents = 0;
+  stepsFor(job).filter((st) => job.checklist[st.key]).flatMap(stepMaterials).forEach((m) => {
+    if (seen.has(m.id)) return;
+    seen.add(m.id);
+    const v = job.materialsUsed[m.id];
+    if (m.kind === 'count') cents += (Number(v) || 0) * perOne(m);
+    else if (v === 'keep' || v === 'done') cents += perOne(m);
+  });
+  return Math.round(cents);
+}
+
 const METHODS = { card: 'Card', cash: 'Cash', check: 'Check', zelle: 'Zelle', venmo: 'Venmo', cashapp: 'Cash App', other: 'Other' };
 
 const arrow = (dark = true) =>
@@ -55,7 +92,7 @@ const firstName = (name = '') => name.trim().split(/\s+/)[0] || 'there';
 const vehicleText = (v = {}) => [v.year, v.make, v.model].filter(Boolean).join(' ');
 const shortVehicle = (v = {}) => [v.make, v.model].filter(Boolean).join(' ') || 'car';
 const tierText = (v = {}) => (v.tier === 'premium' ? 'Trucks & Lux' : 'Cars & SUVs');
-const stepsFor = (job) => CHECKLIST.filter((s) => !s.fog || job.service === 'headfog');
+const stepsFor = (job) => [...env.steps.filter((s) => !s.fog || job.service === 'headfog'), ...(job.extraSteps ?? [])];
 const resultsUrl = (job) => `${location.origin}/r/${job.shareToken}`;
 
 function elapsedSeconds(job, now = Date.now()) {
@@ -88,7 +125,7 @@ function pairs(job) {
 function missing(job) {
   const out = [];
   if (!pairs(job).length) out.push('a before + after pair');
-  const left = stepsFor(job).filter((s) => !job.checklist[s.key]).length;
+  const left = stepsFor(job).filter((s) => !stepDone(job, s)).length;
   if (left) out.push(`${left} checklist step${left > 1 ? 's' : ''}`);
   return out;
 }
@@ -150,31 +187,39 @@ function contact(job) {
 }
 
 function details(job, team) {
-  const who = team.find((m) => m.user_id === job.assignedTo);
-  const rows = [
-    [ICONS.clock, `${shortDay(job.start)} · ${clock(job.start)}–${clock(job.end)}`, `${tierText(job.vehicle)} · ${Math.round((job.durationMinutes / 60) * 10) / 10}-hour block`],
-    [ICONS.user, who ? `${who.first_name || who.name}${who.user_id === job.me ? ' (you)' : ''}` : 'Nobody assigned yet', 'Who’s going'],
-    job.lens && [ICONS.sun, `Lens: ${LENS[job.lens] ?? job.lens}`, 'From the booking form'],
-    [ICONS.tag, job.source === 'website' ? 'Booked on the website' : 'Booked in the CRM', job.createdAt ? `On ${longDay(job.createdAt)}` : ''],
-    job.email && [ICONS.mail, job.email, `Prefers ${job.preferredContact === 'call' ? 'a call' : job.preferredContact === 'email' ? 'email' : 'texts'}`],
-    job.notes && [ICONS.note, job.notes, 'Notes'],
-  ].filter(Boolean);
+  const tel = dialable(job.phone);
+  const pref = job.preferredContact === 'call' ? 'call' : job.preferredContact === 'email' ? 'email' : 'text';
+  const prefers = { text: 'Prefers texts', call: 'Prefers a call', email: 'Prefers email' }[pref];
+  const phoneRow = tel && `
+      <li><span class="jd-rows__icon">${ICONS.phone}</span>
+        <span class="jd-rows__text"><b>${esc(job.phone)}</b><span>${pref === 'email' ? 'Phone' : prefers}</span></span>
+        <span class="jd-rows__acts">
+          <a class="jd-mini${pref === 'text' ? ' is-main' : ''}" href="sms:${tel}">${ICONS.msg}<span>Text</span></a>
+          <a class="jd-mini${pref === 'call' ? ' is-main' : ''}" href="tel:${tel}">${ICONS.phone}<span>Call</span></a>
+        </span></li>`;
+  const emailRow = job.email && `
+      <li><span class="jd-rows__icon">${ICONS.mail}</span>
+        <span class="jd-rows__text"><b>${esc(job.email)}</b><span>${pref === 'email' ? prefers : 'Email'}</span></span>
+        <span class="jd-rows__acts"><a class="jd-mini${pref === 'email' ? ' is-main' : ''}" href="mailto:${esc(job.email)}">${ICONS.mail}<span>Email</span></a></span></li>`;
+  const contactRows = pref === 'email' ? [emailRow, phoneRow] : [phoneRow, emailRow];
   return `
-    <ul class="jd-rows">${rows.map(([icon, main, sub]) => `
-      <li><span class="jd-rows__icon">${icon}</span><span class="jd-rows__text"><b>${esc(main)}</b>${sub ? `<span>${esc(sub)}</span>` : ''}</span></li>`).join('')}
+    <ul class="jd-rows">
+      <li><span class="jd-rows__icon">${ICONS.clock}</span><span class="jd-rows__text"><b>${esc(`${shortDay(job.start)} · ${clock(job.start)}–${clock(job.end)}`)}</b><span>${esc(`${tierText(job.vehicle)} · ${Math.round((job.durationMinutes / 60) * 10) / 10}-hour block`)}</span></span></li>
+      <li class="jd-rows__assign"><span class="jd-rows__icon">${ICONS.user}</span>
+        <span class="jd-rows__text"><label for="jd-assign">Who’s going</label>${teamSelect(job, team)}
+          ${team.length < 2 ? '<a class="jd-rows__hint" href="#app-settings/team">Add technicians in Settings → Team & workers</a>' : ''}</span></li>
+      ${contactRows.filter(Boolean).join('')}
+      ${job.notes ? `<li><span class="jd-rows__icon">${ICONS.note}</span><span class="jd-rows__text"><b>${esc(job.notes)}</b><span>Notes</span></span></li>` : ''}
     </ul>`;
 }
 
 function teamSelect(job, team) {
-  if (team.length < 2) return '';
+  const label = (m) => `${m.name || m.first_name || 'Team member'}${m.user_id === job.me ? ' (you)' : ''}${ROLE_LABELS[m.role] ? ` · ${ROLE_LABELS[m.role]}` : ''}`;
   return `
-    <label class="field">
-      <span class="field__label">Who’s going</span>
-      <select class="field__input field__select" data-job-field="assignedTo">
-        <option value="">Nobody yet</option>
-        ${team.map((m) => `<option value="${esc(m.user_id)}"${m.user_id === job.assignedTo ? ' selected' : ''}>${esc(m.name)} · ${esc(ROLE_LABELS[m.role] ?? m.role)}</option>`).join('')}
-      </select>
-    </label>`;
+          <select class="field__input field__select jd-assign" id="jd-assign" data-job-field="assignedTo">
+            <option value="">Nobody yet</option>
+            ${team.map((m) => `<option value="${esc(m.user_id)}"${m.user_id === job.assignedTo ? ' selected' : ''}>${esc(label(m))}</option>`).join('')}
+          </select>`;
 }
 
 /* ---------- stages ---------- */
@@ -186,7 +231,6 @@ function requestStage(job, team) {
       <div class="jd-card__head"><p class="eyebrow">They picked</p><span class="jd-muted">${job.source === 'website' ? 'Website booking' : 'Booked in the CRM'}</span></div>
       <p class="jd-big">${esc(shortDay(job.start))} · ${esc(clock(job.start))}</p>
       ${past ? '<span class="chip chip--warning">That time has passed</span>' : '<span class="chip chip--accent">Held on your calendar</span>'}
-      ${teamSelect(job, team)}
       ${cta(`Confirm ${shortDay(job.start)}, ${clock(job.start)}`, { action: 'confirm', icon: ICONS.check })}
       <p class="jd-note">Confirming tells ${esc(firstName(job.clientName))} they’re booked (once messages are switched on in Settings → Communication). The time was held the moment they picked it.</p>
     </section>`;
@@ -198,7 +242,6 @@ function bookedStage(job, team) {
     <section class="jd-card">
       <div class="jd-card__head"><p class="eyebrow">Booked</p><span class="chip chip--accent">Confirmed</span></div>
       <p class="jd-big">${esc(shortDay(job.start))} · ${esc(clock(job.start))}</p>
-      ${teamSelect(job, team)}
       ${cta('Start job', { action: 'start', icon: ICONS.play })}
       <p class="jd-note">${today ? 'Start it when you get there: the timer runs while you work.' : 'You can start it early if you’re ahead of schedule.'}</p>
     </section>`;
@@ -241,17 +284,77 @@ function photosBlock(job) {
     </section>`;
 }
 
+function materialPanel(job, step, locked) {
+  const mats = stepMaterials(step);
+  if (!job.checklist[step.key] || !mats.length) return '';
+  const counts = mats.filter((m) => m.kind === 'count');
+  const items = mats.filter((m) => m.kind !== 'count');
+  const dis = locked ? ' disabled' : '';
+  const used = (m) => Number(job.materialsUsed[m.id]) || 0;
+  const n = counts.reduce((t, m) => t + used(m), 0);
+  const countCost = counts.reduce((t, m) => t + used(m) * perOne(m), 0);
+  const unit = counts[0]?.unit || 'one';
+  const countRows = counts.length ? `
+          <div class="jd-mat__head"><span>How many ${esc(unit)}s</span><b>${n} · ${money(Math.round(countCost))}</b></div>
+          ${counts.map((m) => `
+          <div class="jd-mat__row">
+            <span class="jd-mat__name"><b>${esc(m.name.replace(/ discs?$/i, ''))}</b><span>${money(Math.round(perOne(m)))} each · ${m.on_hand} left</span></span>
+            <span class="jd-stepper">
+              <button type="button" data-job="count" data-mat="${esc(m.id)}" data-d="-1" aria-label="One less, ${esc(m.name)}"${dis || (used(m) ? '' : ' disabled')}>−</button>
+              <input type="number" inputmode="numeric" min="0" step="1" value="${used(m)}" data-count="${esc(m.id)}" aria-label="${esc(m.name)} used"${dis}>
+              <button type="button" data-job="count" data-mat="${esc(m.id)}" data-d="1" aria-label="One more, ${esc(m.name)}"${dis}>+</button>
+            </span>
+          </div>`).join('')}
+          ${!n && !locked ? `<p class="jd-mat__need">Count at least one ${esc(unit)} to finish this step</p>` : ''}` : '';
+  const itemRows = items.map((m) => {
+    const v = job.materialsUsed[m.id];
+    const [keep, done] = unitWords(m.unit);
+    const cars = m.cars_on_current ?? 0;
+    return `
+          <div class="jd-mat__row jd-mat__row--item">
+            <span class="jd-mat__name"><b>${esc(m.name)}</b><span>This ${esc(m.unit || 'one')} has done ${cars} car${cars === 1 ? '' : 's'} · about ${money(Math.round(perOne(m)))}/car</span></span>
+            <span class="jd-two-way" role="group" aria-label="${esc(m.name)}">
+              <button type="button" data-job="fin" data-mat="${esc(m.id)}" data-v="keep" aria-pressed="${v === 'keep'}"${dis}>${esc(keep)}</button>
+              <button type="button" class="is-finish" data-job="fin" data-mat="${esc(m.id)}" data-v="done" aria-pressed="${v === 'done'}"${dis}>${esc(done)}</button>
+            </span>
+            ${!v && !locked ? '<p class="jd-mat__need">Pick one to finish this step</p>' : ''}
+          </div>`;
+  }).join('');
+  return `<div class="jd-mat">${countRows}${itemRows}</div>`;
+}
+
 function checklistBlock(job, locked = false) {
   const steps = stepsFor(job);
-  const done = steps.filter((s) => job.checklist[s.key]).length;
+  const done = steps.filter((s) => stepDone(job, s)).length;
+  const applied = Boolean(job.materialsAppliedAt) && job.materialsCostCents != null;
+  const cost = applied ? job.materialsCostCents : materialsCost(job);
+  const extraKeys = new Set((job.extraSteps ?? []).map((x) => x.key));
   return `
     <section class="jd-block">
       <div class="jd-card__head"><h2 class="jd-h2">Checklist</h2><span class="jd-muted">${done} of ${steps.length} done</span></div>
-      <ul class="jd-checks">${steps.map((s) => `
-        <li><button class="jd-check" type="button" role="checkbox" aria-checked="${Boolean(job.checklist[s.key])}" data-job="check" data-key="${s.key}"${locked ? ' disabled' : ''}>
-          <span class="jd-check__box">${ICONS.check}</span><span class="jd-check__label">${esc(s.label)}</span>
-        </button></li>`).join('')}
+      <ul class="jd-checks">${steps.map((s) => {
+        const mats = stepMaterials(s);
+        return `
+        <li class="jd-step${job.checklist[s.key] ? ' is-on' : ''}${stepDone(job, s) ? ' is-done' : ''}">
+          <div class="jd-step__row">
+            <button class="jd-check" type="button" role="checkbox" aria-checked="${Boolean(job.checklist[s.key])}" data-job="check" data-key="${esc(s.key)}"${locked ? ' disabled' : ''}>
+              <span class="jd-check__box">${ICONS.check}</span><span class="jd-check__label">${esc(s.label)}</span>
+              ${mats.length && !job.checklist[s.key] ? `<span class="jd-check__mats">${mats.length} material${mats.length === 1 ? '' : 's'}</span>` : ''}
+              ${extraKeys.has(s.key) ? '<span class="jd-check__mats">This job</span>' : ''}
+            </button>
+            ${extraKeys.has(s.key) && !locked ? `<button class="jd-step__remove" type="button" data-job="remove-step" data-key="${esc(s.key)}" aria-label="Remove ${esc(s.label)}">×</button>` : ''}
+          </div>
+          ${materialPanel(job, s, locked)}
+        </li>`;
+      }).join('')}
       </ul>
+      ${cost ? `<p class="jd-mat__total"><span>Materials ${applied ? 'used' : 'so far'}</span><b>${money(cost)}</b></p>` : ''}
+      ${locked ? '' : `
+      <form class="jd-addstep" data-add-step>
+        <input class="field__input" name="label" maxlength="80" placeholder="Add a step for this job" aria-label="New step for this job" autocomplete="off">
+        <button class="btn btn--quiet" type="submit">Add step</button>
+      </form>
+      <a class="jd-rows__hint" href="#app-settings/checklist">Change the steps and materials for every job</a>`}
     </section>`;
 }
 
@@ -421,12 +524,21 @@ export const jobPage = {
     const state = { section, sectionLabel: ctx.route.section?.label ?? 'Jobs', message: '' };
     el.innerHTML = '<section class="section"><p class="jd-muted">Opening the job…</p></section>';
     try {
-      const [job, team, business] = await Promise.all([getJob(data, id), getTeam(data).catch(() => []), getBusiness(data)]);
+      const [job, team, business, materials] = await Promise.all([
+        getJob(data, id),
+        getTeam(data).catch(() => []),
+        getBusiness(data),
+        getMaterials(data).catch(() => []),
+      ]);
       if (!job) {
         el.innerHTML = `<section class="section"><p class="empty-state">That job isn’t there any more. It may have been deleted.</p><a class="btn" href="#jobs/${esc(section)}">Back to ${esc(state.sectionLabel)}</a></section>`;
         return;
       }
-      Object.assign(state, { job, team, business });
+      env.steps = business.jobSteps ?? DEFAULT_STEPS;
+      env.materials = materials;
+      // Nobody else on the team (or the list is admin-only): you can still put yourself on it.
+      const crew = team.length ? team : [{ user_id: data.user.id, name: data.user.name, first_name: data.user.firstName, role: data.user.role ?? 'owner' }];
+      Object.assign(state, { job, team: crew, business });
     } catch (error) {
       el.innerHTML = `<section class="section"><p class="error-box">${esc(error.message || 'Couldn’t open the job.')}</p></section>`;
       return;
@@ -462,6 +574,17 @@ export const jobPage = {
         { status: 'completed', completedAt: now, workSeconds: elapsedSeconds(job, now.getTime()), timerStartedAt: null },
         'Job complete. Send them their results.',
       );
+      // Take what it used off inventory (once, even if the job is reopened and finished again).
+      if (state.job.status === 'completed' && !state.job.materialsAppliedAt) {
+        try {
+          const cost = await applyMaterials(data, state.job);
+          Object.assign(state.job, { materialsAppliedAt: new Date(), materialsCostCents: cost ?? materialsCost(state.job) });
+          if (el.isConnected) draw();
+          ctx.refresh();
+        } catch (error) {
+          ctx.toast(`Inventory didn’t update: ${error.message || 'try again from Settings → Inventory'}`);
+        }
+      }
       window.scrollTo(0, 0);
     };
 
@@ -529,7 +652,34 @@ export const jobPage = {
       else if (what === 'cover') save({ coverSide: button.dataset.side });
       else if (what === 'check') {
         const key = button.dataset.key;
-        save({ checklist: { ...job.checklist, [key]: !job.checklist[key] } });
+        const on = !job.checklist[key];
+        const changes = { checklist: { ...job.checklist, [key]: on } };
+        if (!on) {
+          // Unticking a step forgets what it used (unless another ticked step uses it too).
+          const step = stepsFor(job).find((st) => st.key === key);
+          const still = new Set(stepsFor(job).filter((st) => st.key !== key && job.checklist[st.key]).flatMap((st) => st.materials ?? []));
+          const used = { ...job.materialsUsed };
+          (step?.materials ?? []).forEach((m) => { if (!still.has(m)) delete used[m]; });
+          changes.materialsUsed = used;
+        }
+        save(changes);
+      } else if (what === 'count') {
+        const m = button.dataset.mat;
+        const n = Math.max(0, (Number(job.materialsUsed[m]) || 0) + Number(button.dataset.d));
+        save({ materialsUsed: { ...job.materialsUsed, [m]: n } });
+      } else if (what === 'fin') {
+        const m = button.dataset.mat;
+        const v = job.materialsUsed[m] === button.dataset.v ? undefined : button.dataset.v;
+        const used = { ...job.materialsUsed, [m]: v };
+        if (!v) delete used[m];
+        save({ materialsUsed: used });
+      } else if (what === 'remove-step') {
+        const key = button.dataset.key;
+        const step = job.extraSteps.find((st) => st.key === key);
+        if (!confirm(`Remove “${step?.label ?? 'this step'}” from this job?`)) return;
+        const checklist = { ...job.checklist };
+        delete checklist[key];
+        save({ extraSteps: job.extraSteps.filter((st) => st.key !== key), checklist }, 'Step removed.');
       } else if (what === 'copy-message') {
         copy(state.message, 'Message copied. Paste it into a text or email.');
         if (!job.linkSentAt) save({ linkSentAt: now });
@@ -569,9 +719,22 @@ export const jobPage = {
       }
     });
 
+    el.addEventListener('submit', (event) => {
+      const form = event.target.closest('[data-add-step]');
+      if (!form) return;
+      event.preventDefault();
+      const label = form.label.value.trim();
+      if (!label) return form.label.focus();
+      const key = `x-${Date.now().toString(36)}`;
+      save({ extraSteps: [...state.job.extraSteps, { key, label, materials: [] }] }, 'Step added.');
+    });
+
     el.addEventListener('change', async (event) => {
       const target = event.target;
-      if (target.matches('[data-job-field="assignedTo"]')) {
+      if (target.matches('[data-count]')) {
+        const n = Math.max(0, Math.round(Number(target.value) || 0));
+        save({ materialsUsed: { ...state.job.materialsUsed, [target.dataset.count]: n } });
+      } else if (target.matches('[data-job-field="assignedTo"]')) {
         save({ assignedTo: target.value || null }, target.value ? 'Assigned.' : 'Unassigned.');
       } else if (target.matches('[data-photo]')) {
         const file = target.files?.[0];

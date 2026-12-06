@@ -3436,3 +3436,383 @@ fieldset.field {
     display: none;
   }
 }
+
+/* ---------- Open Job: checklist materials (like the artifact) ---------- */
+.jd-step {
+  display: flex;
+  flex-direction: column;
+}
+
+.jd-step__row {
+  display: flex;
+  gap: var(--pl-space-8);
+}
+
+.jd-step__row .jd-check {
+  flex: 1;
+  min-width: 0;
+}
+
+.jd-check__label {
+  flex: 1;
+  min-width: 0;
+}
+
+.jd-check__mats {
+  flex: none;
+  font-family: var(--pl-font-label);
+  font-weight: 600;
+  font-size: 0.8125rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--pl-color-text-tertiary);
+}
+
+/* a ticked step whose materials still need filling in: amber edge, not lime */
+.jd-step.is-on:not(.is-done) .jd-check {
+  border-color: var(--pl-color-warning-border);
+}
+
+.jd-step.is-on:not(.is-done) .jd-check__label {
+  text-decoration: none;
+  color: var(--pl-color-text-primary);
+}
+
+.jd-step__remove {
+  flex: none;
+  width: 52px;
+  font-size: 1.5rem;
+  line-height: 1;
+  color: var(--pl-color-text-secondary);
+  border: 1px solid var(--pl-color-border-neutral);
+}
+
+.jd-mat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-12);
+  padding: var(--pl-space-16) var(--pl-space-12);
+  border: 1px solid var(--pl-color-border-neutral);
+  border-top: 0;
+  background: var(--pl-color-bg-surface-muted);
+}
+
+.jd-mat__head {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--pl-space-8);
+  font-family: var(--pl-font-label);
+  font-weight: 600;
+  font-size: 0.875rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--pl-color-text-secondary);
+}
+
+.jd-mat__head b {
+  color: var(--pl-color-accent);
+  font-weight: 700;
+}
+
+.jd-mat__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pl-space-8) var(--pl-space-12);
+}
+
+.jd-mat__row--item {
+  padding-top: var(--pl-space-12);
+  border-top: 1px solid var(--pl-color-border-neutral);
+}
+
+.jd-mat__row--item:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.jd-mat__name {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.jd-mat__name b {
+  font-weight: 500;
+}
+
+.jd-mat__name span {
+  font-size: 0.8125rem;
+  color: var(--pl-color-text-secondary);
+}
+
+.jd-stepper {
+  display: flex;
+  flex: none;
+  border: 1px solid var(--pl-color-border-field);
+}
+
+.jd-stepper button {
+  width: 44px;
+  height: 44px;
+  font-size: 1.375rem;
+  line-height: 1;
+  color: var(--pl-color-accent);
+  background: var(--pl-color-bg-field);
+}
+
+.jd-stepper button:disabled {
+  color: var(--pl-color-text-tertiary);
+  cursor: default;
+}
+
+.jd-stepper input {
+  width: 52px;
+  height: 44px;
+  text-align: center;
+  font: inherit;
+  font-weight: 600;
+  color: var(--pl-color-text-primary);
+  background: var(--pl-color-bg-field);
+  border: 0;
+  border-inline: 1px solid var(--pl-color-border-field);
+  -moz-appearance: textfield;
+}
+
+.jd-stepper input::-webkit-outer-spin-button,
+.jd-stepper input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.jd-two-way {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  width: 100%;
+}
+
+.jd-two-way button {
+  min-height: 44px;
+  padding: 0 var(--pl-space-8);
+  font-family: var(--pl-font-label);
+  font-weight: 700;
+  font-size: 0.9375rem;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--pl-color-text-secondary);
+  background: var(--pl-color-bg-field);
+  border: 1px solid var(--pl-color-border-field);
+}
+
+.jd-two-way button + button {
+  border-left: 0;
+}
+
+.jd-two-way button[aria-pressed='true'] {
+  color: var(--pl-color-text-on-accent);
+  background: var(--pl-color-accent);
+  border-color: var(--pl-color-accent);
+}
+
+.jd-two-way button.is-finish[aria-pressed='true'] {
+  color: var(--pl-color-text-primary);
+  background: var(--pl-color-warning-bg);
+  border-color: var(--pl-palette-amber);
+}
+
+.jd-two-way button:disabled {
+  cursor: default;
+}
+
+.jd-mat__need {
+  width: 100%;
+  font-size: 0.8125rem;
+  color: var(--pl-palette-amber);
+}
+
+.jd-mat__total {
+  display: flex;
+  justify-content: space-between;
+  padding: var(--pl-space-12) 0 0;
+  border-top: 1px solid var(--pl-color-border-neutral);
+  color: var(--pl-color-text-secondary);
+}
+
+.jd-mat__total b {
+  color: var(--pl-color-accent);
+  font-weight: 600;
+}
+
+.jd-addstep {
+  display: flex;
+  gap: var(--pl-space-8);
+}
+
+.jd-addstep .field__input {
+  flex: 1;
+  min-width: 0;
+}
+
+.jd-addstep .btn {
+  flex: none;
+}
+
+/* Details: Text / Call right on the phone row, and who's going */
+.jd-rows li > .jd-rows__text {
+  flex: 1;
+}
+
+.jd-rows__acts {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  align-self: center;
+}
+
+.jd-mini {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 12px;
+  font-family: var(--pl-font-label);
+  font-weight: 700;
+  font-size: 0.9375rem;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--pl-color-text-primary);
+  border: 1px solid var(--pl-color-border-accent-subtle);
+}
+
+.jd-mini .i {
+  width: 18px;
+  height: 18px;
+  color: var(--pl-color-accent);
+}
+
+.jd-mini.is-main {
+  color: var(--pl-color-text-on-accent);
+  background: var(--pl-color-accent);
+  border-color: var(--pl-color-accent);
+}
+
+.jd-mini.is-main .i {
+  color: inherit;
+}
+
+.jd-rows__text label {
+  font-size: 0.875rem;
+  color: var(--pl-color-text-secondary);
+}
+
+.jd-assign {
+  margin-top: 4px;
+  max-width: 420px;
+}
+
+a.jd-rows__hint,
+.jd-rows__text a.jd-rows__hint {
+  font-size: 0.8125rem;
+  color: var(--pl-color-accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (hover: hover) {
+  .jd-stepper button:not(:disabled):hover,
+  .jd-two-way button:not(:disabled):not([aria-pressed='true']):hover,
+  .jd-mini:not(.is-main):hover,
+  .jd-step__remove:hover {
+    color: var(--pl-color-text-primary);
+    border-color: var(--pl-color-border-accent);
+  }
+}
+
+/* ---------- Settings → Job checklist ---------- */
+.ck-steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-12);
+}
+
+.ck-step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-16);
+}
+
+.ck-step__head {
+  display: flex;
+  align-items: center;
+  gap: var(--pl-space-12);
+}
+
+.ck-step__num {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  font-family: var(--pl-font-label);
+  font-weight: 700;
+  color: var(--pl-color-accent);
+  border: 1px solid var(--pl-color-border-accent-subtle);
+}
+
+.ck-step__label {
+  flex: 1;
+  min-width: 0;
+}
+
+.ck-step__moves {
+  display: flex;
+  flex: none;
+  gap: 4px;
+}
+
+.ck-step__moves .btn {
+  min-width: 44px;
+  padding-inline: 0;
+}
+
+.ck-mats {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+
+.ck-mats__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: var(--pl-space-8) var(--pl-space-16);
+  margin-top: var(--pl-space-8);
+}
+
+.ck-add {
+  align-items: center;
+  margin-top: var(--pl-space-12);
+}
+
+.ck-link {
+  font-size: 0.875rem;
+  color: var(--pl-color-accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (max-width: 560px) {
+  .ck-step__head {
+    flex-wrap: wrap;
+  }
+
+  .ck-step__label {
+    flex-basis: calc(100% - 48px);
+  }
+
+  .ck-step__moves {
+    margin-left: auto;
+  }
+}
