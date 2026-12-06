@@ -18,27 +18,35 @@
     <main id="view" class="view" tabindex="-1"></main>
 
     <nav class="tabbar" aria-label="Primary">
-      <div class="tabbar__scroller">
-        <a class="tabbar__item" href="#today" data-tab="today">
-          <span class="tabbar__icon tabbar__icon--home-02" aria-hidden="true"></span>
-          <span class="tabbar__label">Today</span>
-        </a>
-        <a class="tabbar__item" href="#jobs" data-tab="jobs">
-          <span class="tabbar__icon tabbar__icon--file-02" aria-hidden="true"></span>
-          <span class="tabbar__label">Jobs</span>
-        </a>
-        <a class="tabbar__item" href="#clients" data-tab="clients">
-          <span class="tabbar__icon tabbar__icon--users-02" aria-hidden="true"></span>
-          <span class="tabbar__label">Clients</span>
-        </a>
-        <a class="tabbar__item" href="#money" data-tab="money">
-          <span class="tabbar__icon tabbar__icon--bank-note-03" aria-hidden="true"></span>
-          <span class="tabbar__label">Money</span>
-        </a>
-        <a class="tabbar__item" href="#app-settings" data-tab="app-settings">
-          <span class="tabbar__icon tabbar__icon--settings-02" aria-hidden="true"></span>
-          <span class="tabbar__label">Settings</span>
-        </a>
+      <a class="tabbar__brand" href="#today" aria-label="Regen Light, home">
+        <img src="assets/images/logo.svg" width="202" height="44" alt="">
+      </a>
+      <!-- Filled in from scripts/nav.js: tabs, plus their sections in a drop-down on desktop -->
+      <div class="tabbar__scroller"></div>
+
+      <!-- Desktop only: the actions the phone layout keeps in the header and the "+" button -->
+      <div class="sidebar-footer">
+        <button class="sidebar-new" type="button" data-action="add-appointment" aria-haspopup="dialog" aria-controls="booking-sheet">
+          <span class="sidebar-new__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" focusable="false">
+              <path d="M12 4v16M4 12h16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square"/>
+            </svg>
+          </span>
+          <span class="sidebar-new__label">New appointment</span>
+        </button>
+        <div class="sidebar-user">
+          <button class="sidebar-user__profile" type="button" data-action="profile">
+            <span class="avatar sidebar-user__avatar" data-user="initials" aria-hidden="true"></span>
+            <span class="sidebar-user__text">
+              <span class="sidebar-user__name truncate" data-user="name"></span>
+              <span class="sidebar-user__hint">View profile</span>
+            </span>
+          </button>
+          <button class="sidebar-user__bell" type="button" data-action="notifications" aria-label="Notifications">
+            <img class="icon" src="assets/icons/bell-02.svg" width="24" height="24" alt="">
+            <span class="sidebar-user__badge" data-user="unread" aria-hidden="true" hidden></span>
+          </button>
+        </div>
       </div>
     </nav>
 

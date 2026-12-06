@@ -1,0 +1,277 @@
+/**
+ * Clients: everyone who has booked (docs/brain/07).
+ *
+ *   Customers   search by name, phone or vehicle; filter by warranty.
+ *   Leads       booked but nothing finished yet.
+ *   Vehicles    every car on file and whose it is.
+ *   One client  "#clients/customers/<id>": contact, vehicles, warranty, every job, notes.
+ */
+import { getClients, saveClient, getBusiness } from '../data/records.js';
+import { esc, money, shortDay, longDay, dialable, ICONS, watchEdits, markSaved, showError, busy } from './ui.js';
+
+const DAY = 86400000;
+const SOON_DAYS = 60;
+
+const vehicleText = (v = {}) => [v.year, v.make, v.model].filter(Boolean).join(' ');
+const firstName = (name = '') => name.trim().split(/\s+/)[0] || '';
+const STATUS = {
+  scheduled: ['Request', 'accent'],
+  confirmed: ['Booked', 'accent'],
+  in_progress: ['On now', 'accent'],
+  completed: ['Done', 'muted'],
+  cancelled: ['Cancelled', 'muted'],
+  no_show: ['No-show', 'warning'],
+};
+
+/** The client's warranty: from their latest finished job. */
+function warranty(client, months) {
+  const done = client.jobs.filter((j) => j.status === 'completed').map((j) => j.completedAt ?? j.start);
+  if (!done.length || !months) return null;
+  const last = new Date(Math.max(...done.map((d) => d.getTime())));
+  const until = new Date(last.getFullYear(), last.getMonth() + months, last.getDate());
+  const left = Math.ceil((until - new Date()) / DAY);
+  return { last, until, left, state: left < 0 ? 'expired' : left <= SOON_DAYS ? 'soon' : 'covered' };
+}
+
+const WARRANTY_CHIP = {
+  covered: ['Covered', 'accent'],
+  soon: ['Ending soon', 'warning'],
+  expired: ['Expired', 'muted'],
+};
+
+function jobHref(job) {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return `#jobs/${job.start >= today ? 'upcoming' : 'past'}/${encodeURIComponent(job.id)}`;
+}
+
+const spent = (client) =>
+  client.jobs.filter((j) => j.status === 'completed').reduce((t, j) => t + (j.priceCents ?? 0), 0);
+
+/* ---------- lists ---------- */
+
+function clientRow(client, months) {
+  const w = warranty(client, months);
+  const v = client.vehicles[0];
+  const chip = w ? WARRANTY_CHIP[w.state] : client.jobs.some((j) => ['scheduled', 'confirmed', 'in_progress'].includes(j.status)) ? ['Booked', 'accent'] : null;
+  const done = client.jobs.filter((j) => j.status === 'completed').length;
+  return `
+    <li><a class="cl-row" href="#clients/customers/${encodeURIComponent(client.id)}">
+      <span class="cl-row__avatar" aria-hidden="true">${esc((client.name.match(/\b\w/g) ?? ['?']).slice(0, 2).join('').toUpperCase())}</span>
+      <span class="cl-row__text">
+        <b>${esc(client.name)}</b>
+        <span>${esc([v ? vehicleText(v) : '', client.phone].filter(Boolean).join(' · '))}</span>
+      </span>
+      <span class="cl-row__end">
+        ${chip ? `<span class="chip chip--${chip[1]}">${chip[0]}</span>` : ''}
+        <span class="cl-row__meta">${done ? `${done} job${done > 1 ? 's' : ''} · ${money(spent(client))}` : 'No jobs done yet'}</span>
+      </span>
+    </a></li>`;
+}
+
+function vehicleRow(v, client) {
+  return `
+    <li><a class="cl-row" href="#clients/customers/${encodeURIComponent(client.id)}">
+      <span class="cl-row__avatar cl-row__avatar--icon" aria-hidden="true">${ICONS.car}</span>
+      <span class="cl-row__text"><b>${esc(vehicleText(v) || 'Vehicle')}</b><span>${esc(client.name)}</span></span>
+      <span class="cl-row__end"><span class="chip chip--muted">${v.tier === 'premium' ? 'Trucks & Lux' : 'Cars & SUVs'}</span></span>
+    </a></li>`;
+}
+
+const FILTERS = [
+  ['all', 'All'],
+  ['covered', 'Covered'],
+  ['soon', 'Ending soon'],
+  ['expired', 'Expired'],
+];
+
+function listView(kind, clients, months, state) {
+  const q = state.query.trim().toLowerCase();
+  const digits = q.replace(/\D/g, '');
+  const matches = (c) =>
+    !q ||
+    c.name.toLowerCase().includes(q) ||
+    (digits.length >= 3 && c.phone.replace(/\D/g, '').includes(digits)) ||
+    c.vehicles.some((v) => vehicleText(v).toLowerCase().includes(q)) ||
+    c.email.toLowerCase().includes(q);
+
+  if (kind === 'vehicles') {
+    const rows = clients.filter(matches).flatMap((c) => c.vehicles.map((v) => vehicleRow(v, c)));
+    return rows.length ? `<ol class="cl-list">${rows.join('')}</ol>` : empty(q ? 'No vehicles match that search.' : 'No vehicles yet. They’re added with each booking.');
+  }
+
+  let list = clients.filter(matches);
+  if (kind === 'leads') list = list.filter((c) => !c.jobs.some((j) => j.status === 'completed'));
+  else if (state.filter !== 'all') list = list.filter((c) => warranty(c, months)?.state === state.filter);
+  const counts = Object.fromEntries(FILTERS.map(([id]) => [id, id === 'all' ? clients.length : clients.filter((c) => warranty(c, months)?.state === id).length]));
+  return `
+    ${kind === 'customers' ? `<div class="cl-filters" role="group" aria-label="Warranty">
+      ${FILTERS.map(([id, label]) => `<button class="cl-filter" type="button" data-filter="${id}" aria-pressed="${state.filter === id}">${label}<span>${counts[id]}</span></button>`).join('')}
+    </div>` : ''}
+    ${list.length
+      ? `<ol class="cl-list">${list.map((c) => clientRow(c, months)).join('')}</ol>`
+      : empty(q || state.filter !== 'all' ? 'Nobody matches that.' : kind === 'leads' ? 'No leads. Everyone who booked has had a job done.' : 'No customers yet. Everyone who books shows up here.')}`;
+}
+
+const empty = (text) => `<p class="empty-state">${esc(text)}</p>`;
+
+const LIST_HEADS = {
+  customers: { eyebrow: 'Clients', title: 'Customers', summary: 'Everyone who has booked, with their cars, warranty and every job.' },
+  leads: { eyebrow: 'Clients', title: 'Leads', summary: 'People who booked but haven’t had a job finished yet.' },
+  vehicles: { eyebrow: 'Clients', title: 'Vehicles', summary: 'Every car on file and whose it is.' },
+};
+
+function listPage(kind) {
+  return {
+    head: () => LIST_HEADS[kind],
+    async mount(outer, data) {
+      const el = document.createElement('div');
+      outer.append(el);
+      el.className = 'section cl';
+      const state = { query: '', filter: 'all' };
+      el.innerHTML = `
+        <label class="cl-search">
+          ${ICONS.search}
+          <input class="cl-search__input" type="search" placeholder="${kind === 'vehicles' ? 'Search make, model or owner' : 'Search name, phone or vehicle'}" aria-label="Search" autocomplete="off">
+        </label>
+        <div data-results><p class="jd-muted">Loading…</p></div>`;
+      const results = el.querySelector('[data-results]');
+      let clients;
+      let months;
+      try {
+        [clients, { warrantyMonths: months }] = await Promise.all([getClients(data), getBusiness(data)]);
+      } catch (error) {
+        results.innerHTML = `<p class="error-box">${esc(error.message || 'Couldn’t load clients.')}</p>`;
+        return;
+      }
+      const draw = () => (results.innerHTML = listView(kind, clients, months, state));
+      draw();
+      el.querySelector('input').addEventListener('input', (e) => {
+        state.query = e.target.value;
+        draw();
+      });
+      el.addEventListener('click', (e) => {
+        const f = e.target.closest('[data-filter]');
+        if (!f) return;
+        state.filter = f.dataset.filter;
+        draw();
+      });
+    },
+  };
+}
+
+export const CLIENT_PAGES = {
+  clients: listPage('customers'),
+  'clients/customers': listPage('customers'),
+  'clients/leads': listPage('leads'),
+  'clients/vehicles': listPage('vehicles'),
+};
+
+/* ---------- one client ---------- */
+
+function detailView(client, business) {
+  const w = warranty(client, business.warrantyMonths);
+  const tel = dialable(client.phone);
+  const first = firstName(client.name);
+  const done = client.jobs.filter((j) => j.status === 'completed');
+  const rows = [
+    client.phone && [ICONS.phone, client.phone, client.preferredContact === 'call' ? 'Prefers a call' : client.preferredContact === 'text' ? 'Prefers texts' : 'Phone'],
+    client.email && [ICONS.mail, client.email, client.preferredContact === 'email' ? 'Prefers email' : 'Email'],
+    client.address && [ICONS.pin, client.address, 'Where we go'],
+    client.createdAt && [ICONS.clock, `Customer since ${longDay(client.createdAt)}`, `${done.length} job${done.length === 1 ? '' : 's'} done · ${money(spent(client))}`],
+  ].filter(Boolean);
+
+  return `
+    <div class="jd">
+      <a class="jd-back" href="#clients/customers">${ICONS.back}<span>Customers</span></a>
+      <div class="jd-head">
+        <div class="jd-head__who">
+          <p class="eyebrow">${esc(client.vehicles.map(vehicleText).join(' · ') || 'Customer')}</p>
+          <h1 class="jd-head__name">${esc(client.name)}</h1>
+        </div>
+      </div>
+      ${tel ? `<div class="jd-two">
+        <a class="jd-ghost" href="tel:${tel}">${ICONS.phone}<span>Call ${esc(first)}</span></a>
+        <a class="jd-ghost" href="sms:${tel}">${ICONS.msg}<span>Text ${esc(first)}</span></a>
+      </div>` : ''}
+
+      <section class="jd-card${w && w.state !== 'expired' ? ' jd-card--lime' : ''}">
+        <div class="jd-card__head">
+          <span class="jd-done-tag">${ICONS.shield} Warranty</span>
+          ${w ? `<span class="jd-card__date">${w.state === 'expired' ? 'Ended' : 'Until'} ${esc(longDay(w.until))}</span>` : ''}
+        </div>
+        <p class="jd-big">${w ? (w.state === 'expired' ? 'Expired' : w.left > 60 ? `${Math.round(w.left / 30)} months left` : `${w.left} days left`) : 'Not started'}</p>
+        <p class="jd-note">${w ? `From the job on ${esc(longDay(w.last))}. ${business.warrantyMonths}-month cover on the restoration.` : 'Starts when their first job is finished.'}</p>
+      </section>
+
+      <section class="jd-block"><h2 class="jd-h2">Contact</h2>
+        <ul class="jd-rows">${rows.map(([icon, main, sub]) => `
+          <li><span class="jd-rows__icon">${icon}</span><span class="jd-rows__text"><b>${esc(main)}</b><span>${esc(sub)}</span></span></li>`).join('')}
+        </ul>
+      </section>
+
+      <section class="jd-block"><h2 class="jd-h2">Jobs</h2>
+        ${client.jobs.length ? `<ol class="cl-jobs">${[...client.jobs].sort((a, b) => b.start - a.start).map((j) => {
+          const [label, tone] = j.status === 'completed' && !j.paidAt ? ['Unpaid', 'warning'] : STATUS[j.status] ?? [j.status, 'muted'];
+          const v = client.vehicles.find((x) => x.id === j.vehicleId) ?? client.vehicles[0];
+          return `<li class="cl-job">
+            <a class="cl-job__main" href="${jobHref(j)}">
+              <span class="cl-job__text"><b>${esc(shortDay(j.start))}</b><span>${esc([vehicleText(v), j.service === 'headfog' ? 'Headlights + fog' : 'Headlights'].filter(Boolean).join(' · '))}</span></span>
+              <span class="cl-job__end"><span class="chip chip--${tone}">${label}</span><b>${money(j.priceCents)}</b></span>
+            </a>
+            ${j.status === 'completed' && j.shareToken ? `<a class="cl-job__link" href="r/${esc(j.shareToken)}" target="_blank" rel="noopener">${ICONS.link} Results page</a>` : ''}
+          </li>`;
+        }).join('')}</ol>` : empty('No jobs yet.')}
+      </section>
+
+      <section class="jd-block"><h2 class="jd-h2">Notes</h2>
+        <form class="form" data-notes>
+          <label class="field">
+            <span class="field__label">Only the team sees these</span>
+            <textarea class="field__input field__textarea" name="notes" rows="4" placeholder="Gate code, dog in the yard, prefers mornings…">${esc(client.notes)}</textarea>
+          </label>
+          <p class="error-box form__error" role="alert" hidden></p>
+          <button class="btn btn--primary" type="submit">Save notes</button>
+        </form>
+      </section>
+    </div>`;
+}
+
+export const clientPage = {
+  head: () => null,
+  async mount(outer, data, ctx) {
+    const el = document.createElement('div');
+    outer.append(el);
+    el.innerHTML = '<section class="section"><p class="jd-muted">Opening…</p></section>';
+    let client;
+    let business;
+    try {
+      const [clients, b] = await Promise.all([getClients(data), getBusiness(data)]);
+      client = clients.find((c) => c.id === ctx.route.itemId);
+      business = b;
+    } catch (error) {
+      el.innerHTML = `<section class="section"><p class="error-box">${esc(error.message || 'Couldn’t load the client.')}</p></section>`;
+      return;
+    }
+    if (!client) {
+      el.innerHTML = `<section class="section"><p class="empty-state">That client isn’t there any more.</p><a class="btn" href="#clients/customers">Back to Customers</a></section>`;
+      return;
+    }
+    el.innerHTML = detailView(client, business);
+    watchEdits(el);
+    el.querySelector('[data-notes]').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const form = e.currentTarget;
+      const done = busy(form);
+      try {
+        client = await saveClient(data, client, { notes: form.notes.value.trim() });
+        markSaved(form);
+        ctx.toast('Notes saved.');
+      } catch (error) {
+        showError(form, error.message || 'Couldn’t save the notes.');
+      } finally {
+        done();
+      }
+    });
+  },
+};
