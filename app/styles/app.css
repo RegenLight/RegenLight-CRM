@@ -3431,12 +3431,6 @@ fieldset.field {
   }
 }
 
-@media (min-width: 740px) {
-  .jd-thumbs {
-    max-width: 560px;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .jd-celebrate {
     display: none;
