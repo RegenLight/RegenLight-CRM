@@ -1,11 +1,40 @@
 {
-  "rewrites": [{ "source": "/r/:code", "destination": "/r/index.html" }],
+  "rewrites": [
+    {
+      "source": "/r/:code",
+      "destination": "/r/index.html"
+    }
+  ],
   "headers": [
+    {
+      "source": "/(.*)\\.(css|js|html)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        }
+      ]
+    },
+    {
+      "source": "/",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        }
+      ]
+    },
     {
       "source": "/r/(.*)",
       "headers": [
-        { "key": "Referrer-Policy", "value": "no-referrer" },
-        { "key": "X-Robots-Tag", "value": "noindex, nofollow" }
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        },
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
       ]
     }
   ]

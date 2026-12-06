@@ -26,28 +26,31 @@ export const DEFAULT_STEPS = [
 ];
 
 const grit = (g, price, per, onHand, low, sort) => ({
-  id: `s-${g}`, name: `${g} grit discs`, unit: 'disc', kind: 'count', price_cents: price, per_pack: per, on_hand: onHand, reorder_at: low, cars_on_current: 0, cars_per_unit: [], sort,
+  id: `s-${g}`, name: `${g} grit discs`, unit: 'disc', kind: 'count', price_cents: price, per_pack: per, on_hand: onHand, reorder_at: low, cars_on_current: 0, cars_per_unit: [], est_cars: 20, sort,
 });
-const item = (id, name, unit, price, onHand, low, current, history, sort) => ({
-  id, name, unit, kind: 'item', price_cents: price, per_pack: 1, on_hand: onHand, reorder_at: low, cars_on_current: current, cars_per_unit: history, sort,
+const item = (id, name, unit, price, onHand, low, current, history, sort, kind = 'item', est = 20) => ({
+  id, name, unit, kind, price_cents: price, per_pack: 1, on_hand: onHand, reorder_at: low, cars_on_current: current, cars_per_unit: history, est_cars: est, sort,
 });
 const SAMPLE_MATERIALS = [
+  item('s-towel', 'Microfiber towels', 'towel', 150, 12, 4, 2, [], 0, 'wear', 10),
+  item('s-ipa', 'Alcohol spray', 'refill', 600, 2, 1, 6, [14], 0, 'item', 15),
   item('s-tape', 'Masking tape', 'roll', 700, 3, 1, 3, [10, 8], 1),
   grit(220, 3000, 30, 8, 10, 10), grit(320, 3000, 50, 34, 15, 11), grit(500, 3300, 100, 140, 40, 12),
   grit(800, 3300, 100, 95, 30, 13), grit(1500, 3000, 100, 110, 30, 14), grit(3000, 3000, 100, 72, 20, 15),
   item('s-plastx', 'PlastX polish', 'bottle', 1400, 1, 1, 9, [22, 26], 20),
-  item('s-wool', 'Wool cutting pad', 'pad', 1200, 2, 2, 4, [6, 8, 7], 21),
-  item('s-3m', '3M polishing pad', 'pad', 900, 4, 2, 5, [11, 13], 22),
+  item('s-wool', 'Wool cutting pad', 'pad', 1200, 2, 2, 4, [6, 8, 7], 21, 'wear'),
+  item('s-3m', '3M polishing pad', 'pad', 900, 4, 2, 5, [11, 13], 22, 'wear'),
   item('s-coat', 'Headlight Magic ceramic coat', 'bottle', 30000, 0, 1, 12, [40, 50, 30], 30),
 ];
 const SAMPLE_STEPS = [
+  { key: 'prep', label: 'Prep & clean the lenses', fog: false, materials: ['s-towel', 's-ipa'] },
   { key: 'mask', label: 'Masked off paint & trim', fog: false, materials: ['s-tape'] },
   { key: 'sand', label: 'Multi-stage sanding', fog: false, materials: ['s-220', 's-320', 's-500', 's-800', 's-1500', 's-3000'] },
   { key: 'polish', label: '2-step compound & polish', fog: false, materials: ['s-plastx', 's-wool', 's-3m'] },
   { key: 'seal', label: 'UV-protective sealant', fog: false, materials: ['s-coat'] },
   { key: 'fog', label: 'Fog lights', fog: true, materials: [] },
 ];
-const sampleUsage = () => ({ 's-tape': 'keep', 's-320': 2, 's-500': 4, 's-800': 3, 's-1500': 3, 's-3000': 2, 's-plastx': 'keep', 's-wool': 'keep', 's-3m': 'keep', 's-coat': 'keep' });
+const sampleUsage = () => ({ 's-towel': 'keep', 's-ipa': 'keep', 's-tape': 'keep', 's-320': 2, 's-500': 4, 's-800': 3, 's-1500': 3, 's-3000': 2, 's-plastx': 'keep', 's-wool': 'keep', 's-3m': 'keep', 's-coat': 'keep' });
 
 const JOB_FIELDS = [
   'id', 'status', 'source', 'service', 'lens_condition', 'price_cents', 'duration_minutes', 'starts_at',
@@ -109,6 +112,7 @@ const COLUMNS = {
   workSeconds: 'work_seconds', timerStartedAt: 'timer_started_at', checklist: 'checklist', coverSide: 'cover_side',
   linkSentAt: 'link_sent_at', paidAt: 'paid_at', paidCents: 'paid_cents', paidMethod: 'paid_method',
   tipCents: 'tip_cents', notes: 'notes', materialsUsed: 'materials_used', extraSteps: 'extra_steps',
+  start: 'starts_at',
 };
 
 /* ---------- sample mode: the sample jobs, filled out ---------- */
@@ -190,6 +194,7 @@ export async function getJob(data, id) {
 export async function saveJob(data, job, changes) {
   if (data.mode !== 'live') {
     const saved = { ...sampleRecords(data).get(job.id), ...changes };
+    if (changes.start) saved.end = new Date(changes.start.getTime() + saved.durationMinutes * 60000);
     sampleRecords(data).set(job.id, saved);
     return { ...saved, photos: [...saved.photos] };
   }
@@ -263,7 +268,21 @@ export function forgetBusiness() {
 
 export async function getMaterials(data) {
   if (data.mode !== 'live') return SAMPLE_MATERIALS;
-  return rest('materials?select=id,name,unit,kind,price_cents,per_pack,on_hand,reorder_at,cars_on_current,cars_per_unit,sort&order=sort,name');
+  return rest('materials?select=id,name,unit,kind,price_cents,per_pack,on_hand,reorder_at,cars_on_current,cars_per_unit,est_cars,sort&order=sort,name');
+}
+
+/**
+ * How past jobs on the same make and model went: { jobs, avg_seconds, fastest_seconds,
+ * avg_materials_cents } or null when this is the first one.
+ */
+export async function getCarHistory(data, vehicle = {}) {
+  const make = (vehicle.make ?? '').trim().toLowerCase();
+  const model = (vehicle.model ?? '').trim().toLowerCase();
+  if (!make || !model) return null;
+  if (data.mode !== 'live') return { make: vehicle.make, model: vehicle.model, jobs: 3, avg_seconds: 6120, fastest_seconds: 5280, avg_materials_cents: 1240 };
+  const q = (v) => encodeURIComponent(`"${v.replace(/"/g, '')}"`);
+  const [row] = await rest(`vehicle_job_stats?select=make,model,jobs,avg_seconds,fastest_seconds,avg_materials_cents&make_key=eq.${q(make)}&model_key=eq.${q(model)}`);
+  return row ?? null;
 }
 
 /** Takes a finished job's materials off inventory (once). Returns the materials cost. */

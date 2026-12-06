@@ -22,7 +22,7 @@ export const SECTIONS = [
   { id: 'booking', label: 'Booking site', text: 'Online booking on or off, notice and how far ahead.', live: true },
   { id: 'team', label: 'Team & workers', text: 'Invite people, set roles, turn access off.', live: true },
   { id: 'inventory', label: 'Inventory', text: 'Materials on hand, prices and when to reorder.', live: true },
-  { id: 'checklist', label: 'Job checklist', text: 'The steps on every job and the materials each one uses.', live: true },
+  { id: 'checklist', label: 'Job checklist', text: 'Steps, the items each one logs, prices and how far they go.', live: true },
   { id: 'service-areas', label: 'Service areas', text: 'The cities and ZIP codes you cover.' },
   { id: 'payments', label: 'Payments', text: 'Deposits, payment methods, tips and receipts.' },
   { id: 'communication', label: 'Communication', text: 'Who hears about bookings, reminders, quiet hours.' },
@@ -625,7 +625,7 @@ const inventoryPage = listPage({
     { key: 'unit', label: 'Unit', default: 'each', maxlength: 20 },
     { key: 'on_hand', label: 'On hand', type: 'number', min: 0, step: 'any', inputmode: 'decimal', default: 0 },
     { key: 'reorder_at', label: 'Reorder at', type: 'number', min: 0, step: 'any', inputmode: 'decimal', default: 0 },
-    { key: 'kind', label: 'On a job', type: 'select', default: 'item', options: [['item', 'Bottle, roll or pad'], ['count', 'Count each one (discs)']] },
+    { key: 'kind', label: 'On a job', type: 'select', default: 'item', options: [['item', 'Still has more / Finished it'], ['wear', 'Still good / Trashed'], ['count', 'Count how many (discs)']] },
     { key: 'price_cents', label: 'Price you pay', type: 'money', default: '0.00', hint: 'Per pack if counted, else each' },
     { key: 'per_pack', label: 'How many in a pack', type: 'number', min: 1, step: 1, inputmode: 'numeric', default: 1, hint: 'Counted materials only' },
   ],
@@ -637,133 +637,290 @@ const inventoryPage = listPage({
     unit: text(form, 'unit', 'unit') || 'each',
     on_hand: amount(form, 'on_hand', 'on hand'),
     reorder_at: amount(form, 'reorder_at', 'reorder at'),
-    kind: form.kind.value === 'count' ? 'count' : 'item',
+    kind: ['count', 'wear'].includes(form.kind.value) ? form.kind.value : 'item',
     price_cents: Math.round(amount(form, 'price_cents', 'the price') * 100),
     per_pack: Math.max(1, Math.round(amount(form, 'per_pack', 'how many in a pack') || 1)),
   }),
   after: (ctx) => ctx.refresh(), // the Today page's low-stock alert
 });
 
-/* ---------- Job checklist: the steps on every job and what each one uses ---------- */
+/* ---------- Job checklist: the steps, and the items each one logs ---------- */
+
+const LOG_WAYS = [
+  ['item', 'Still has more / Finished it'],
+  ['wear', 'Still good / Trashed'],
+  ['count', 'Count how many (− / +)'],
+];
+const NEW_ITEM = { name: '', kind: 'item', unit: '', price_cents: 0, per_pack: 1, est_cars: 20, on_hand: 0, reorder_at: 0 };
+const ITEM_COLS = 'id,name,unit,kind,price_cents,per_pack,est_cars,on_hand,reorder_at,cars_on_current,cars_per_unit,sort';
+
+/** "Lasts about 24 cars · $0.58/car" from the real average once there is one. */
+function itemCostLine(m) {
+  if (m.kind === 'count') return `$${(m.price_cents / Math.max(1, m.per_pack) / 100).toFixed(2)} per ${m.unit || 'one'} · ${Number(m.on_hand)} on hand`;
+  const done = (m.cars_per_unit ?? []).filter((n) => n > 0);
+  const cars = done.length ? done.reduce((a, n) => a + n, 0) / done.length : m.est_cars || 20;
+  const basis = done.length ? `from ${done.length} finished` : 'your first guess';
+  return `Lasts about ${Math.round(cars)} cars (${basis}) · $${(m.price_cents / Math.max(1, cars) / 100).toFixed(2)}/car`;
+}
+
+function itemForm(m, locked, { isNew = false, forStep = null } = {}) {
+  const dis = locked ? ' disabled' : '';
+  const count = m.kind === 'count';
+  return `
+    <form class="form cs-item${isNew ? ' cs-item--new' : ''}" data-item="${esc(m.id ?? '')}"${forStep != null ? ` data-for-step="${forStep}"` : ''} novalidate>
+      ${isNew ? '' : `<p class="cs-item__cost">${esc(itemCostLine(m))}</p>`}
+      <div class="form-grid cs-item__grid">
+        <label class="field field--wide"><span class="field__label">Item</span>
+          <input class="field__input" name="name" maxlength="80" value="${esc(m.name)}" placeholder="Alcohol spray" required${dis}></label>
+        <label class="field field--wide"><span class="field__label">On a job, it’s</span>
+          <select class="field__input field__select" name="kind"${dis}>${LOG_WAYS.map(([v, t]) => `<option value="${v}"${v === m.kind ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
+        <label class="field"><span class="field__label">Unit</span>
+          <input class="field__input" name="unit" maxlength="20" value="${esc(m.unit ?? '')}" placeholder="${count ? 'disc' : 'bottle, refill, pad, towel'}"${dis}></label>
+        <label class="field"><span class="field__label">Price you pay</span>
+          <span class="field__money"><input class="field__input field__input--money" name="price" type="number" inputmode="decimal" step="0.01" min="0" value="${(Number(m.price_cents) / 100).toFixed(2)}"${dis}></span>
+          <span class="field__hint" data-hint="price">${count ? 'For one pack' : 'For one full bottle, refill or pad'}</span></label>
+        <label class="field" data-show="count"${count ? '' : ' hidden'}><span class="field__label">How many in a pack</span>
+          <input class="field__input" name="per_pack" type="number" inputmode="numeric" min="1" step="1" value="${Number(m.per_pack) || 1}"${dis}></label>
+        <label class="field" data-show="item"${count ? ' hidden' : ''}><span class="field__label">Cars one lasts</span>
+          <input class="field__input" name="est_cars" type="number" inputmode="numeric" min="1" step="1" value="${Number(m.est_cars) || 20}"${dis}>
+          <span class="field__hint">A first guess. Finishing a few makes it exact.</span></label>
+        <label class="field"><span class="field__label">On hand</span>
+          <input class="field__input" name="on_hand" type="number" inputmode="decimal" min="0" step="any" value="${Number(m.on_hand) || 0}"${dis}></label>
+        <label class="field"><span class="field__label">Reorder at</span>
+          <input class="field__input" name="reorder_at" type="number" inputmode="decimal" min="0" step="any" value="${Number(m.reorder_at) || 0}"${dis}></label>
+      </div>
+      ${formError()}
+      ${locked ? '' : `<div class="form__actions">${isNew
+        ? `${saveButton(forStep != null ? 'Add to this step' : 'Add item')}${button('Cancel', { action: 'cancel-item', tone: 'quiet' })}`
+        : `${saveButton('Save')}${button('Remove', { action: 'remove-item', tone: 'quiet' })}`}</div>`}
+    </form>`;
+}
+
+function readItem(form) {
+  const name = form.name.value.trim();
+  if (!name) throw new Error('Give the item a name.');
+  const num = (key, label, min = 0) => {
+    const n = Number(form[key].value);
+    if (form[key].value.trim() === '' || !Number.isFinite(n) || n < min) throw new Error(`Enter a number for ${label}${min ? ` (${min} or more)` : ''}.`);
+    return n;
+  };
+  const kind = form.kind.value;
+  return {
+    name,
+    kind,
+    unit: form.unit.value.trim() || (kind === 'count' ? 'each' : kind === 'wear' ? 'pad' : 'bottle'),
+    price_cents: Math.round(num('price', 'the price') * 100),
+    per_pack: Math.max(1, Math.round(num('per_pack', 'how many in a pack', 1))),
+    est_cars: Math.max(1, Math.round(num('est_cars', 'cars one lasts', 1))),
+    on_hand: num('on_hand', 'on hand'),
+    reorder_at: num('reorder_at', 'reorder at'),
+  };
+}
 
 const checklistPage = {
   head: () => ({
     eyebrow: 'Settings',
     title: 'Job checklist',
-    summary: 'The steps on every job. Ticking a step on a job asks what it used, and finishing the job takes that off inventory.',
+    summary: 'The steps on every job and the items each step logs, so you know what each car used and what it cost.',
   }),
   async mount(root, data, ctx) {
     root.innerHTML = loading('Loading…');
     let steps;
-    let materials;
+    let items;
     try {
-      const [row, mats] = await Promise.all([
-        loadSettings(),
-        rest('materials?select=id,name,unit,kind&order=sort,name'),
-      ]);
+      const [row, mats] = await Promise.all([loadSettings(), rest(`materials?select=${ITEM_COLS}&order=sort,name`)]);
       steps = (Array.isArray(row.job_steps) ? row.job_steps : []).map((st) => ({ ...st, materials: [...(st.materials ?? [])] }));
-      materials = mats;
+      items = mats;
     } catch (error) {
       root.innerHTML = failed(error);
       return;
     }
     const locked = !data.user.isAdmin;
-    const known = new Set(materials.map((m) => m.id));
-    const how = (m) => (m.kind === 'count' ? 'count how many' : `${m.unit || 'item'}: keep or finish`);
+    let newFor = null; // a step index (or 'list') with its "new item" form open
 
-    const stepHtml = (st, i) => `
-      <div class="panel panel--row ck-step" data-i="${i}">
-        <div class="ck-step__head">
-          <span class="ck-step__num">${i + 1}</span>
-          <label class="field ck-step__label"><span class="visually-hidden">Step ${i + 1}</span>
-            <input class="field__input" name="label" maxlength="80" value="${esc(st.label)}" placeholder="What gets done" required${locked ? ' disabled' : ''}>
-          </label>
-          ${locked ? '' : `<span class="ck-step__moves">
-            <button class="btn btn--quiet" type="button" data-ck="up" aria-label="Move step ${i + 1} up"${i === 0 ? ' disabled' : ''}>↑</button>
-            <button class="btn btn--quiet" type="button" data-ck="down" aria-label="Move step ${i + 1} down"${i === steps.length - 1 ? ' disabled' : ''}>↓</button>
-            <button class="btn btn--quiet" type="button" data-ck="remove" aria-label="Remove step ${i + 1}">×</button>
-          </span>`}
-        </div>
-        ${checkbox({ name: 'fog', label: 'Only on jobs with fog lights', checked: Boolean(st.fog), disabled: locked })}
-        <fieldset class="ck-mats">
-          <legend class="field__label">Materials it uses</legend>
-          ${materials.length ? `<div class="ck-mats__grid">${materials.map((m) => checkbox({
-            name: 'mat',
-            value: m.id,
-            label: m.name,
-            hint: how(m),
-            checked: st.materials.includes(m.id),
-            disabled: locked,
-          })).join('')}</div>` : '<p class="field__hint">No materials yet. Add them in Inventory first.</p>'}
-        </fieldset>
-      </div>`;
+    const chips = (st, i) => `
+      <div class="cs-chips">
+        ${items.map((m) => `<button class="cs-chip" type="button" data-cs="toggle-item" data-i="${i}" data-id="${esc(m.id)}" aria-pressed="${st.materials.includes(m.id)}"${locked ? ' disabled' : ''}>${esc(m.name)}</button>`).join('')}
+        ${locked ? '' : `<button class="cs-chip cs-chip--new" type="button" data-cs="new-item" data-i="${i}">+ New item</button>`}
+      </div>
+      ${newFor === i ? itemForm(NEW_ITEM, false, { isNew: true, forStep: i }) : ''}`;
 
-    // Keep what's typed and ticked when the list is redrawn.
-    const read = () => {
-      root.querySelectorAll('.ck-step').forEach((box) => {
-        const st = steps[Number(box.dataset.i)];
-        st.label = box.querySelector('[name="label"]').value;
-        st.fog = box.querySelector('[name="fog"]').checked;
-        const ticked = [...box.querySelectorAll('[name="mat"]:checked')].map((c) => c.value);
-        // keep ids of materials that were removed from inventory out of the list
-        st.materials = ticked.filter((id) => known.has(id));
-      });
+    const stepCard = (st, i, group) => {
+      const first = group[0] === i;
+      const last = group[group.length - 1] === i;
+      return `
+        <div class="panel cs-step" data-i="${i}">
+          <div class="cs-step__head">
+            <span class="cs-step__num">${group.indexOf(i) + 1}</span>
+            <label class="cs-step__label"><span class="visually-hidden">Step name</span>
+              <input class="field__input" name="label" maxlength="80" value="${esc(st.label)}" placeholder="What gets done" data-i="${i}"${locked ? ' disabled' : ''}></label>
+            ${locked ? '' : `<span class="cs-step__moves">
+              <button class="cs-icon" type="button" data-cs="up" data-i="${i}" aria-label="Move up"${first ? ' disabled' : ''}>↑</button>
+              <button class="cs-icon" type="button" data-cs="down" data-i="${i}" aria-label="Move down"${last ? ' disabled' : ''}>↓</button>
+              <button class="cs-icon" type="button" data-cs="remove" data-i="${i}" aria-label="Remove step">×</button>
+            </span>`}
+          </div>
+          <p class="cs-step__logs">${st.materials.length ? `Logs ${st.materials.length} item${st.materials.length === 1 ? '' : 's'}. Tap to add or take off:` : 'Just a check-off. Tap items it uses:'}</p>
+          ${chips(st, i)}
+        </div>`;
     };
+
+    const group = (fog) => steps.map((st, i) => (Boolean(st.fog) === fog ? i : -1)).filter((i) => i >= 0);
 
     const draw = () => {
+      const every = group(false);
+      const fog = group(true);
+      const y = window.scrollY;
       root.innerHTML = `
-        <form class="form" data-form="checklist" novalidate>
-          ${locked ? `<div class="section">${readOnlyNote(data)}</div>` : ''}
-          <section class="section">
-            <div class="ck-steps">${steps.map(stepHtml).join('') || '<p class="empty-state">No steps yet.</p>'}</div>
-            ${locked ? '' : `<div class="form__actions ck-add">${button('+ Add a step', { action: 'add', tone: 'quiet' })}<a class="ck-link" href="#app-settings/inventory">Add or change materials in Inventory</a></div>`}
-          </section>
-          ${locked ? '' : `<section class="section">${formError()}<div class="form__actions">${saveButton()}</div></section>`}
-        </form>`;
+        ${locked ? `<div class="section">${readOnlyNote(data)}</div>` : ''}
+        <section class="section cs-group">
+          <div class="cs-group__head"><h2 class="panel__title">Every job</h2><span class="field__hint">In order. Changes save as you go.</span></div>
+          <div class="cs-steps">${every.map((i) => stepCard(steps[i], i, every)).join('') || '<p class="empty-state">No steps yet.</p>'}</div>
+          ${locked ? '' : button('+ Add a step', { action: 'add-step', extra: ' data-fog="0"' })}
+        </section>
+        <section class="section cs-group">
+          <div class="cs-group__head"><h2 class="panel__title">Fog light add-on</h2><span class="field__hint">Only on jobs where fog lights were booked.</span></div>
+          <div class="cs-steps">${fog.map((i) => stepCard(steps[i], i, fog)).join('') || '<p class="empty-state">No fog light steps.</p>'}</div>
+          ${locked ? '' : button('+ Add a fog light step', { action: 'add-step', extra: ' data-fog="1"' })}
+        </section>
+        <section class="section cs-group">
+          <div class="cs-group__head"><h2 class="panel__title">Items</h2><span class="field__hint">What steps log, what you pay, and how far it goes.</span></div>
+          ${newFor === 'list' ? itemForm(NEW_ITEM, false, { isNew: true }) : locked ? '' : button('+ New item', { action: 'new-item-list' })}
+          <div class="cs-items">${items.map((m) => itemForm(m, locked)).join('') || '<p class="empty-state">No items yet.</p>'}</div>
+        </section>`;
+      window.scrollTo(0, y);
     };
     draw();
-    watchEdits(root);
 
-    root.addEventListener('click', (event) => {
-      const b = event.target.closest('[data-ck], [data-action="add"]');
-      if (!b || locked) return;
-      read();
-      if (b.dataset.action === 'add') {
-        steps.push({ key: `s-${Date.now().toString(36)}`, label: '', fog: false, materials: [] });
-        draw();
-        root.querySelector('.ck-step:last-child [name="label"]')?.focus();
-        return;
+    const saveSteps = async (done = 'Saved.') => {
+      try {
+        const body = { job_steps: steps.map((st) => ({ key: st.key, label: st.label.trim() || 'Untitled step', fog: Boolean(st.fog), materials: st.materials })) };
+        const [saved] = await rest('business_settings?id=eq.true', { method: 'PATCH', body });
+        if (!saved) throw new Error('Only the owner and admins can change this.');
+        forgetBusiness();
+        if (done) ctx.toast(done);
+      } catch (error) {
+        ctx.toast(error.message || 'Couldn’t save. Try again.');
       }
-      const i = Number(b.closest('.ck-step').dataset.i);
-      if (b.dataset.ck === 'remove') {
+    };
+
+    root.addEventListener('click', async (event) => {
+      const b = event.target.closest('[data-cs], [data-action]');
+      if (!b || locked) return;
+      const i = Number(b.dataset.i);
+      const what = b.dataset.cs ?? b.dataset.action;
+      if (what === 'toggle-item') {
+        const st = steps[i];
+        const id = b.dataset.id;
+        st.materials = st.materials.includes(id) ? st.materials.filter((m) => m !== id) : [...st.materials, id];
+        draw();
+        saveSteps(null);
+      } else if (what === 'up' || what === 'down') {
+        const g = group(Boolean(steps[i].fog));
+        const j = g[g.indexOf(i) + (what === 'up' ? -1 : 1)];
+        if (j === undefined) return;
+        [steps[i], steps[j]] = [steps[j], steps[i]];
+        draw();
+        saveSteps(null);
+      } else if (what === 'remove') {
         if (!confirm(`Remove “${steps[i].label || 'this step'}”? Jobs already done keep their checklist.`)) return;
         steps.splice(i, 1);
-      } else {
-        const j = b.dataset.ck === 'up' ? i - 1 : i + 1;
-        [steps[i], steps[j]] = [steps[j], steps[i]];
+        newFor = null;
+        draw();
+        saveSteps('Step removed.');
+      } else if (what === 'add-step') {
+        steps.push({ key: `s-${Date.now().toString(36)}`, label: '', fog: b.dataset.fog === '1', materials: [] });
+        newFor = null;
+        draw();
+        root.querySelector(`input[name="label"][data-i="${steps.length - 1}"]`)?.focus();
+      } else if (what === 'new-item') {
+        newFor = i;
+        draw();
+        root.querySelector('.cs-item--new [name="name"]')?.focus();
+      } else if (what === 'new-item-list') {
+        newFor = 'list';
+        draw();
+        root.querySelector('.cs-item--new [name="name"]')?.focus();
+      } else if (what === 'cancel-item') {
+        newFor = null;
+        draw();
+      } else if (what === 'remove-item') {
+        const form = b.closest('form');
+        const m = items.find((x) => x.id === form.dataset.item);
+        if (!confirm(`Remove ${m?.name ?? 'this item'}? It comes off every step and out of inventory.`)) return;
+        const done = busy(form, 'Removing…');
+        try {
+          await rest(`materials?id=eq.${m.id}`, { method: 'DELETE' });
+          items = items.filter((x) => x.id !== m.id);
+          const used = steps.some((st) => st.materials.includes(m.id));
+          steps.forEach((st) => (st.materials = st.materials.filter((id) => id !== m.id)));
+          draw();
+          if (used) await saveSteps(null);
+          ctx.toast('Item removed.');
+          ctx.refresh();
+        } catch (error) {
+          done();
+          showError(form, error.message);
+        }
       }
-      draw();
-      root.querySelector('form').setAttribute('data-dirty', '');
+    });
+
+    // Step names save when you leave the box.
+    root.addEventListener('change', (event) => {
+      const t = event.target;
+      if (t.matches('input[name="label"][data-i]')) {
+        steps[Number(t.dataset.i)].label = t.value;
+        saveSteps(t.value.trim() ? 'Saved.' : null);
+        return;
+      }
+      if (t.matches('.cs-item [name="kind"]')) {
+        const form = t.closest('form');
+        const count = t.value === 'count';
+        form.querySelector('[data-show="count"]').hidden = !count;
+        form.querySelector('[data-show="item"]').hidden = count;
+        form.querySelector('[data-hint="price"]').textContent = count ? 'For one pack' : 'For one full bottle, refill or pad';
+      }
+    });
+    root.addEventListener('input', (event) => {
+      const t = event.target;
+      if (t.matches('input[name="label"][data-i]')) steps[Number(t.dataset.i)].label = t.value;
+      t.closest('form')?.setAttribute('data-dirty', '');
     });
 
     root.addEventListener('submit', async (event) => {
       event.preventDefault();
-      const form = event.target;
-      read();
-      if (steps.some((st) => !st.label.trim())) return showError(form, 'Give every step a name (or remove it).');
-      showError(form, '');
-      const done = busy(form);
+      const form = event.target.closest('.cs-item');
+      if (!form || locked) return;
+      let body;
       try {
-        const body = { job_steps: steps.map((st) => ({ key: st.key, label: st.label.trim(), fog: Boolean(st.fog), materials: st.materials })) };
-        const [saved] = await rest('business_settings?id=eq.true', { method: 'PATCH', body });
-        if (!saved) throw new Error('Only the owner and admins can change this.');
-        forgetBusiness();
-        markSaved(form);
-        ctx.toast('Checklist saved. New and open jobs use it.');
+        body = readItem(form);
       } catch (error) {
+        return showError(form, error.message);
+      }
+      showError(form, '');
+      const id = form.dataset.item;
+      const done = busy(form, id ? 'Saving…' : 'Adding…');
+      try {
+        if (id) {
+          const [row] = await rest(`materials?id=eq.${id}&select=${ITEM_COLS}`, { method: 'PATCH', body });
+          items = items.map((x) => (x.id === id ? row ?? { ...x, ...body } : x));
+          ctx.toast('Saved.');
+        } else {
+          const [row] = await rest(`materials?select=${ITEM_COLS}`, { method: 'POST', body: { ...body, sort: items.length + 100 } });
+          items.push(row);
+          if (form.dataset.forStep !== undefined) {
+            steps[Number(form.dataset.forStep)].materials.push(row.id);
+            await saveSteps(null);
+          }
+          ctx.toast(form.dataset.forStep !== undefined ? 'Item added to the step.' : 'Item added.');
+          newFor = null;
+        }
+        draw();
+        ctx.refresh();
+      } catch (error) {
+        done();
         showError(form, error.message);
       }
-      done();
     });
   },
 };

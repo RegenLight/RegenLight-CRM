@@ -29,6 +29,9 @@ Then open http://localhost:8000.
 | `styles/tokens.css` | Design tokens (`--pl-*` custom properties, per spec 11) |
 | `styles/fonts.css` | Self-hosted Anton, Barlow Condensed, Clash Display |
 | `styles/app.css` | Components and layout |
+
+The stylesheet links in `index.html` and `r/index.html` end in `?v=…`: change that when the CSS changes, so phones that kept an old copy fetch the new one (CSS, JS and HTML are also served with `Cache-Control: no-cache`, see `vercel.json`).
+
 | `scripts/app.js` | Hash router (`#today`, `#jobs-1002`, …) and Today view rendering |
 | `scripts/data/store.js` | The one data source: reads the CRM (Supabase) or the sample, and works out every count and total the screens show |
 | `scripts/data/sample-today.js` | Sample jobs and materials dated from today, in the same shape as the real rows (used while `crmUrl` is empty) |

@@ -183,6 +183,7 @@ export const ICONS = {
   money: line('M2 6h20v12H2zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z'),
   user: line('M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 21a8 8 0 0 1 16 0'),
   car: line('M3 13l2-6h14l2 6v5H3zM3 13h18M7 18v2M17 18v2'),
+  calendar: line('M4 6h16v14H4zM4 10h16M8 3v4M16 3v4'),
   pin: line('M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12zM12 6.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z'),
   search: line('M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4'),
 };

@@ -10,7 +10,7 @@
  *
  * Reached at "#jobs/<section>/<id>". Everything is saved as you go.
  */
-import { getJob, saveJob, setJobPhoto, getBusiness, getTeam, getMaterials, applyMaterials, DEFAULT_STEPS } from '../data/records.js';
+import { getJob, saveJob, setJobPhoto, getBusiness, getTeam, getMaterials, applyMaterials, getCarHistory, DEFAULT_STEPS } from '../data/records.js';
 import { esc, money, clock, shortDay, longDay, dialable, ICONS, ROLE_LABELS } from './ui.js';
 
 const STAGES = [
@@ -24,27 +24,24 @@ const STAGES = [
 const SIDES = { driver: 'Driver side', passenger: 'Passenger side' };
 
 /*
- * The checklist. Settings → Job checklist sets the steps and which materials each one uses;
- * a job can add steps of its own. Ticking a step opens what it used, like the artifact:
- *   count materials (sanding discs): how many, with − / +
- *   items (a bottle, roll or pad): still has more, or finished it
+ * The checklist. Settings → Job checklist sets the steps, which items each one logs, and
+ * how: count (− / +, like sanding discs), "Still has more / Finished it" (bottles, sprays,
+ * rolls) or "Still good / Trashed" (pads, towels). Ticking a step opens its items, already
+ * on "Still has more"; you only change what ran out. A job can add steps of its own.
  * Finishing the job takes it all off inventory once.
  */
 const env = { steps: DEFAULT_STEPS, materials: [] };
-const UNIT_WORDS = {
-  bottle: ['Still has more', 'Finished it'],
-  roll: ['Still has more', 'Finished it'],
-  pad: ['Still good', 'Trashed'],
-};
-const unitWords = (unit) => UNIT_WORDS[unit] ?? ['Still good', 'Used up'];
+const WORDS = { item: ['Still has more', 'Finished it'], wear: ['Still good', 'Trashed'] };
+const wordsFor = (m) => WORDS[m.kind] ?? WORDS.item;
 const material = (id) => env.materials.find((m) => m.id === id);
 const avgCars = (m) => {
   const done = (m.cars_per_unit ?? []).filter((n) => n > 0);
-  return done.length ? done.reduce((a, n) => a + n, 0) / done.length : 20;
+  return done.length ? done.reduce((a, n) => a + n, 0) / done.length : m.est_cars || 20;
 };
 /** What one disc costs, or what an item costs per car (from how many cars past ones lasted). */
 const perOne = (m) => (m.kind === 'count' ? m.price_cents / Math.max(1, m.per_pack) : m.price_cents / Math.max(1, avgCars(m)));
 const stepMaterials = (step) => (step.materials ?? []).map(material).filter(Boolean);
+const gritOf = (m) => m.name.match(/^(\d+)\s*grit/i)?.[1];
 
 /** A step is done when it's ticked and what it used is filled in (discs counted, each item picked). */
 function stepDone(job, step) {
@@ -186,7 +183,7 @@ function contact(job) {
     </div>` : ''}`;
 }
 
-function details(job, team) {
+function details(job, team, history) {
   const tel = dialable(job.phone);
   const pref = job.preferredContact === 'call' ? 'call' : job.preferredContact === 'email' ? 'email' : 'text';
   const prefers = { text: 'Prefers texts', call: 'Prefers a call', email: 'Prefers email' }[pref];
@@ -209,6 +206,7 @@ function details(job, team) {
         <span class="jd-rows__text"><label for="jd-assign">Who’s going</label>${teamSelect(job, team)}
           ${team.length < 2 ? '<a class="jd-rows__hint" href="#app-settings/team">Add technicians in Settings → Team & workers</a>' : ''}</span></li>
       ${contactRows.filter(Boolean).join('')}
+      ${carHistoryRow(job, history)}
       ${job.notes ? `<li><span class="jd-rows__icon">${ICONS.note}</span><span class="jd-rows__text"><b>${esc(job.notes)}</b><span>Notes</span></span></li>` : ''}
     </ul>`;
 }
@@ -244,6 +242,7 @@ function bookedStage(job, team) {
       <p class="jd-big">${esc(shortDay(job.start))} · ${esc(clock(job.start))}</p>
       ${cta('Start job', { action: 'start', icon: ICONS.play })}
       <p class="jd-note">${today ? 'Start it when you get there: the timer runs while you work.' : 'You can start it early if you’re ahead of schedule.'}</p>
+      ${cta('Need to reschedule', { action: 'resched', tone: 'danger', icon: ICONS.calendar })}
     </section>`;
 }
 
@@ -292,73 +291,77 @@ function materialPanel(job, step, locked) {
   const dis = locked ? ' disabled' : '';
   const used = (m) => Number(job.materialsUsed[m.id]) || 0;
   const n = counts.reduce((t, m) => t + used(m), 0);
-  const countCost = counts.reduce((t, m) => t + used(m) * perOne(m), 0);
+  const cost = counts.reduce((t, m) => t + used(m) * perOne(m), 0);
+  const grits = counts.length && counts.every(gritOf);
   const unit = counts[0]?.unit || 'one';
-  const countRows = counts.length ? `
-          <div class="jd-mat__head"><span>How many ${esc(unit)}s</span><b>${n} · ${money(Math.round(countCost))}</b></div>
-          ${counts.map((m) => `
-          <div class="jd-mat__row">
-            <span class="jd-mat__name"><b>${esc(m.name.replace(/ discs?$/i, ''))}</b><span>${money(Math.round(perOne(m)))} each · ${m.on_hand} left</span></span>
-            <span class="jd-stepper">
-              <button type="button" data-job="count" data-mat="${esc(m.id)}" data-d="-1" aria-label="One less, ${esc(m.name)}"${dis || (used(m) ? '' : ' disabled')}>−</button>
-              <input type="number" inputmode="numeric" min="0" step="1" value="${used(m)}" data-count="${esc(m.id)}" aria-label="${esc(m.name)} used"${dis}>
-              <button type="button" data-job="count" data-mat="${esc(m.id)}" data-d="1" aria-label="One more, ${esc(m.name)}"${dis}>+</button>
-            </span>
-          </div>`).join('')}
-          ${!n && !locked ? `<p class="jd-mat__need">Count at least one ${esc(unit)} to finish this step</p>` : ''}` : '';
-  const itemRows = items.map((m) => {
+  const countBlock = counts.length ? `
+        <div class="jc-mat__h"><span>${grits ? 'Discs used per grit' : `How many ${esc(unit)}s`} · tap − / + or type</span><span>${n} · ${money(Math.round(cost))}</span></div>
+        ${counts.map((m) => `
+        <div class="jc-grit${gritOf(m) ? '' : ' jc-grit--named'}">
+          <b>${esc(gritOf(m) ?? m.name)}</b>
+          <span>${money(Math.round(perOne(m)))}/${esc(m.unit || 'each')} · ${Number(m.on_hand)} left</span>
+          <span class="jc-qty">
+            <button type="button" data-job="count" data-mat="${esc(m.id)}" data-d="-1" aria-label="One less, ${esc(m.name)}"${dis || (used(m) ? '' : ' disabled')}>−</button>
+            <input type="number" inputmode="numeric" min="0" step="1" value="${used(m)}" data-count="${esc(m.id)}" aria-label="${esc(m.name)} used"${dis}>
+            <button type="button" data-job="count" data-mat="${esc(m.id)}" data-d="1" aria-label="One more, ${esc(m.name)}"${dis}>+</button>
+          </span>
+        </div>`).join('')}
+        ${!n && !locked ? `<p class="jc-need">Enter at least one ${esc(unit)} to finish this step.</p>` : ''}` : '';
+  const itemBlock = items.map((m) => {
     const v = job.materialsUsed[m.id];
-    const [keep, done] = unitWords(m.unit);
+    const [keep, out] = wordsFor(m);
     const cars = m.cars_on_current ?? 0;
     return `
-          <div class="jd-mat__row jd-mat__row--item">
-            <span class="jd-mat__name"><b>${esc(m.name)}</b><span>This ${esc(m.unit || 'one')} has done ${cars} car${cars === 1 ? '' : 's'} · about ${money(Math.round(perOne(m)))}/car</span></span>
-            <span class="jd-two-way" role="group" aria-label="${esc(m.name)}">
-              <button type="button" data-job="fin" data-mat="${esc(m.id)}" data-v="keep" aria-pressed="${v === 'keep'}"${dis}>${esc(keep)}</button>
-              <button type="button" class="is-finish" data-job="fin" data-mat="${esc(m.id)}" data-v="done" aria-pressed="${v === 'done'}"${dis}>${esc(done)}</button>
-            </span>
-            ${!v && !locked ? '<p class="jd-mat__need">Pick one to finish this step</p>' : ''}
-          </div>`;
+        <div class="jc-item">
+          <div class="jc-item__text"><b>${esc(m.name)}</b><span>This ${esc(m.unit || 'one')} has done ${cars} car${cars === 1 ? '' : 's'} · ${money(Math.round(perOne(m)))}/car</span></div>
+          <div class="jc-two" role="group" aria-label="${esc(m.name)}">
+            <button type="button" data-job="fin" data-mat="${esc(m.id)}" data-v="keep" aria-pressed="${v === 'keep'}"${dis}>${esc(keep)}</button>
+            <button type="button" class="is-out" data-job="fin" data-mat="${esc(m.id)}" data-v="done" aria-pressed="${v === 'done'}"${dis}>${esc(out)}</button>
+          </div>
+          ${v || locked ? '' : '<p class="jc-need">Pick one to finish this step</p>'}
+        </div>`;
   }).join('');
-  return `<div class="jd-mat">${countRows}${itemRows}</div>`;
+  return `<div class="jc-mat">${countBlock}${itemBlock}</div>`;
 }
 
 function checklistBlock(job, locked = false) {
   const steps = stepsFor(job);
-  const done = steps.filter((s) => stepDone(job, s)).length;
   const applied = Boolean(job.materialsAppliedAt) && job.materialsCostCents != null;
   const cost = applied ? job.materialsCostCents : materialsCost(job);
   const extraKeys = new Set((job.extraSteps ?? []).map((x) => x.key));
+  const done = steps.filter((s) => stepDone(job, s)).length;
   return `
     <section class="jd-block">
-      <div class="jd-card__head"><h2 class="jd-h2">Checklist</h2><span class="jd-muted">${done} of ${steps.length} done</span></div>
-      <ul class="jd-checks">${steps.map((s) => {
-        const mats = stepMaterials(s);
+      <div class="jd-card__head"><h2 class="jd-h2">Checklist</h2><span class="jd-muted">${done} of ${steps.length} · materials ${money(cost)}</span></div>
+      <div class="jc-list">${steps.map((s) => {
+        const on = Boolean(job.checklist[s.key]);
+        const logs = stepMaterials(s).length > 0;
+        const tag = on
+          ? (stepDone(job, s) ? '<span class="jc-tag">Done</span>' : '<span class="jc-tag jc-tag--amber">Needs input</span>')
+          : (extraKeys.has(s.key) ? '<span class="jc-hint">This job</span>' : logs ? '<span class="jc-hint">Logs materials</span>' : '');
         return `
-        <li class="jd-step${job.checklist[s.key] ? ' is-on' : ''}${stepDone(job, s) ? ' is-done' : ''}">
-          <div class="jd-step__row">
-            <button class="jd-check" type="button" role="checkbox" aria-checked="${Boolean(job.checklist[s.key])}" data-job="check" data-key="${esc(s.key)}"${locked ? ' disabled' : ''}>
-              <span class="jd-check__box">${ICONS.check}</span><span class="jd-check__label">${esc(s.label)}</span>
-              ${mats.length && !job.checklist[s.key] ? `<span class="jd-check__mats">${mats.length} material${mats.length === 1 ? '' : 's'}</span>` : ''}
-              ${extraKeys.has(s.key) ? '<span class="jd-check__mats">This job</span>' : ''}
+        <div class="jc-step${on ? ' is-on' : ''}">
+          <div class="jc-step__row">
+            <button class="jc-check" type="button" role="checkbox" aria-checked="${on}" data-job="check" data-key="${esc(s.key)}"${locked ? ' disabled' : ''}>
+              <span class="jc-check__box">${ICONS.check}</span><span class="jc-check__t">${esc(s.label)}</span>${tag}
             </button>
-            ${extraKeys.has(s.key) && !locked ? `<button class="jd-step__remove" type="button" data-job="remove-step" data-key="${esc(s.key)}" aria-label="Remove ${esc(s.label)}">×</button>` : ''}
+            ${extraKeys.has(s.key) && !locked ? `<button class="jc-remove" type="button" data-job="remove-step" data-key="${esc(s.key)}" aria-label="Remove ${esc(s.label)}">×</button>` : ''}
           </div>
           ${materialPanel(job, s, locked)}
-        </li>`;
+        </div>`;
       }).join('')}
-      </ul>
-      ${cost ? `<p class="jd-mat__total"><span>Materials ${applied ? 'used' : 'so far'}</span><b>${money(cost)}</b></p>` : ''}
+      </div>
       ${locked ? '' : `
-      <form class="jd-addstep" data-add-step>
-        <input class="field__input" name="label" maxlength="80" placeholder="Add a step for this job" aria-label="New step for this job" autocomplete="off">
-        <button class="btn btn--quiet" type="submit">Add step</button>
+      <form class="jc-add" data-add-step>
+        <label class="field"><span class="field__label">Add a step to this job</span>
+          <input class="field__input" name="label" maxlength="80" placeholder="e.g. Final wipe-down" autocomplete="off"></label>
+        <button class="btn" type="submit">Add step</button>
       </form>
-      <a class="jd-rows__hint" href="#app-settings/checklist">Change the steps and materials for every job</a>`}
+      <p class="jd-note">Steps and the items they log for every job: <a class="jd-rows__hint" href="#app-settings/checklist">Settings → Job checklist</a></p>`}
     </section>`;
 }
 
-function dayStage(job) {
+function dayStage(job, history) {
   const running = Boolean(job.timerStartedAt);
   const left = missing(job);
   const ready = !left.length;
@@ -369,7 +372,8 @@ function dayStage(job) {
         <span class="jd-timer__clock${running ? ' is-running' : ''}" data-clock>${hms(elapsedSeconds(job))}</span>
         <button class="btn${running ? '' : ' btn--primary'}" type="button" data-job="${running ? 'pause' : 'resume'}">${running ? 'Pause' : 'Resume'}</button>
       </div>
-      <p class="jd-note">Started ${esc(clock(job.startedAt ?? job.start))}. A two-day job keeps adding to the same timer.</p>
+      <p class="jd-note">Started ${esc(clock(job.startedAt ?? job.start))}. A two-day job keeps adding to the same timer.${history?.avg_seconds ? ` ${esc(`${job.vehicle.make} ${job.vehicle.model}`)}s usually take ${esc(jobTime(history.avg_seconds))}.` : ''}</p>
+      ${cta('Need to reschedule', { action: 'resched', tone: 'danger', icon: ICONS.calendar })}
     </section>
     ${photosBlock(job)}
     ${checklistBlock(job)}
@@ -486,6 +490,63 @@ function endActions(stage) {
   return '';
 }
 
+/* ---------- need to reschedule ---------- */
+
+const pad2 = (n) => String(n).padStart(2, '0');
+const ymd = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+const TIMES = Array.from({ length: 25 }, (_, i) => {
+  const mins = 7 * 60 + i * 30; // 7:00 AM to 7:00 PM
+  return `${pad2(Math.floor(mins / 60))}:${pad2(mins % 60)}`;
+});
+const at = (day, time) => new Date(`${day}T${time}:00`);
+const whenText = (d) => `${shortDay(d)} at ${clock(d)}`;
+
+function reschedMessage(job, r, business, user) {
+  const from = user.firstName ? `${user.firstName} from ${business.name}` : business.name;
+  return `Hi ${firstName(job.clientName)}, it's ${from}. Something came up and we need to move your ${whenText(r.from)} appointment. Would ${whenText(at(r.day, r.time))} work instead? Sorry about that!`;
+}
+
+function reschedPanel(job, r) {
+  const tel = dialable(job.phone);
+  const moved = r.movedTo && r.movedTo.getTime() === job.start.getTime();
+  return `
+    <section class="jd-card jd-resched" aria-label="Reschedule">
+      <div class="jd-card__head"><p class="eyebrow">Reschedule</p><span class="jd-muted">Currently ${esc(whenText(r.from))}</span></div>
+      <div class="form-grid">
+        <label class="field"><span class="field__label">New day</span>
+          <input class="field__input" type="date" min="${ymd(new Date())}" value="${esc(r.day)}" data-resched="day"></label>
+        <label class="field"><span class="field__label">Start time</span>
+          <select class="field__input field__select" data-resched="time">
+            ${TIMES.map((t) => `<option value="${t}"${t === r.time ? ' selected' : ''}>${esc(clock(at('2000-01-01', t)))}</option>`).join('')}
+          </select></label>
+      </div>
+      ${moved
+        ? `<p class="chip chip--accent">Moved to ${esc(whenText(job.start))}</p>`
+        : cta(`Move to ${shortDay(at(r.day, r.time))}, ${clock(at(r.day, r.time))}`, { action: 'resched-save', icon: ICONS.check })}
+      <label class="field"><span class="field__label">Text message · edit anything</span>
+        <textarea class="field__input field__textarea" rows="5" data-resched="message">${esc(r.message)}</textarea></label>
+      <div class="jd-two">
+        <button class="jd-ghost" type="button" data-job="resched-copy">${ICONS.copy}<span>Copy</span></button>
+        <a class="jd-ghost${tel ? '' : ' is-off'}" ${tel ? `href="sms:${tel}?&body=${encodeURIComponent(r.message)}"` : 'aria-disabled="true"'} data-resched-sms>${ICONS.msg}<span>Text ${esc(firstName(job.clientName))}</span></a>
+      </div>
+      <button class="btn btn--quiet" type="button" data-job="resched-close">${moved ? 'Done' : 'Never mind'}</button>
+    </section>`;
+}
+
+/** "Past Honda Civics: 3 jobs · usually 1h 42m · $12.40 materials" */
+function carHistoryRow(job, h) {
+  const v = job.vehicle ?? {};
+  if (!v.make || !v.model) return '';
+  const name = `${v.make} ${v.model}`;
+  if (!h || !h.jobs) {
+    return `<li><span class="jd-rows__icon">${ICONS.car}</span><span class="jd-rows__text"><b>First ${esc(name)} on record</b><span>Its time and materials are saved when you finish, to price by car later</span></span></li>`;
+  }
+  const bits = [`${h.jobs} job${h.jobs === 1 ? '' : 's'}`];
+  if (h.avg_seconds) bits.push(`usually ${jobTime(h.avg_seconds)}`);
+  if (h.avg_materials_cents != null) bits.push(`${money(h.avg_materials_cents)} materials`);
+  return `<li><span class="jd-rows__icon">${ICONS.car}</span><span class="jd-rows__text"><b>Past ${esc(name)}s: ${esc(bits.join(' · '))}</b><span>${h.fastest_seconds ? `Fastest ${esc(jobTime(h.fastest_seconds))} · ` : ''}from finished jobs on this make and model</span></span></li>`;
+}
+
 /* ---------- the page ---------- */
 
 function view(state, data) {
@@ -495,7 +556,7 @@ function view(state, data) {
   const body = {
     request: () => requestStage(job, team),
     booked: () => bookedStage(job, team),
-    day: () => dayStage(job),
+    day: () => dayStage(job, state.carHistory),
     wrap: () => wrapStage(job, business, state),
     paid: () => wrapStage(job, business, state),
     closed: () => closedStage(job),
@@ -505,11 +566,12 @@ function view(state, data) {
       <a class="jd-back" href="#jobs/${esc(state.section)}">${ICONS.back}<span>${esc(state.sectionLabel)}</span></a>
       ${stage === 'closed' ? '' : stepper(stage)}
       ${head(job)}
+      ${state.resched ? reschedPanel(job, state.resched) : ''}
       ${stage === 'day' || stage === 'wrap' || stage === 'paid' ? '' : contact(job)}
-      ${body}
+      ${state.resched ? '' : body}
       ${stage === 'day' || stage === 'wrap' || stage === 'paid' ? contact(job) : ''}
       ${stage === 'wrap' || stage === 'paid' ? checklistBlock(job, true) : ''}
-      <section class="jd-block"><h2 class="jd-h2">Details</h2>${details(job, team)}</section>
+      <section class="jd-block"><h2 class="jd-h2">Details</h2>${details(job, team, state.carHistory)}</section>
       ${endActions(stage)}
     </div>`;
 }
@@ -530,6 +592,7 @@ export const jobPage = {
         getBusiness(data),
         getMaterials(data).catch(() => []),
       ]);
+      state.carHistory = job ? await getCarHistory(data, job.vehicle).catch(() => null) : null;
       if (!job) {
         el.innerHTML = `<section class="section"><p class="empty-state">That job isn’t there any more. It may have been deleted.</p><a class="btn" href="#jobs/${esc(section)}">Back to ${esc(state.sectionLabel)}</a></section>`;
         return;
@@ -654,9 +717,14 @@ export const jobPage = {
         const key = button.dataset.key;
         const on = !job.checklist[key];
         const changes = { checklist: { ...job.checklist, [key]: on } };
-        if (!on) {
+        const step = stepsFor(job).find((st) => st.key === key);
+        if (on) {
+          // Items start on "Still has more" / "Still good": you only change what ran out.
+          const used = { ...job.materialsUsed };
+          stepMaterials(step ?? {}).filter((m) => m.kind !== 'count' && !used[m.id]).forEach((m) => (used[m.id] = 'keep'));
+          changes.materialsUsed = used;
+        } else {
           // Unticking a step forgets what it used (unless another ticked step uses it too).
-          const step = stepsFor(job).find((st) => st.key === key);
           const still = new Set(stepsFor(job).filter((st) => st.key !== key && job.checklist[st.key]).flatMap((st) => st.materials ?? []));
           const used = { ...job.materialsUsed };
           (step?.materials ?? []).forEach((m) => { if (!still.has(m)) delete used[m]; });
@@ -669,10 +737,8 @@ export const jobPage = {
         save({ materialsUsed: { ...job.materialsUsed, [m]: n } });
       } else if (what === 'fin') {
         const m = button.dataset.mat;
-        const v = job.materialsUsed[m] === button.dataset.v ? undefined : button.dataset.v;
-        const used = { ...job.materialsUsed, [m]: v };
-        if (!v) delete used[m];
-        save({ materialsUsed: used });
+        if (job.materialsUsed[m] === button.dataset.v) return;
+        save({ materialsUsed: { ...job.materialsUsed, [m]: button.dataset.v } });
       } else if (what === 'remove-step') {
         const key = button.dataset.key;
         const step = job.extraSteps.find((st) => st.key === key);
@@ -680,6 +746,30 @@ export const jobPage = {
         const checklist = { ...job.checklist };
         delete checklist[key];
         save({ extraSteps: job.extraSteps.filter((st) => st.key !== key), checklist }, 'Step removed.');
+      } else if (what === 'resched') {
+        const from = job.start;
+        state.resched = { from, day: ymd(from), time: `${pad2(from.getHours())}:${pad2(Math.floor(from.getMinutes() / 30) * 30)}`, movedTo: null };
+        if (!TIMES.includes(state.resched.time)) state.resched.time = '09:00';
+        state.resched.message = reschedMessage(job, state.resched, state.business, data.user);
+        draw();
+        el.querySelector('.jd-resched')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      } else if (what === 'resched-close') {
+        state.resched = null;
+        draw();
+      } else if (what === 'resched-copy') {
+        copy(state.resched.message, 'Message copied.');
+      } else if (what === 'resched-save') {
+        const r = state.resched;
+        const to = at(r.day, r.time);
+        if (!r.day || Number.isNaN(to.getTime())) return ctx.toast('Pick a day and time.');
+        if (to < new Date()) return ctx.toast('That time has already passed.');
+        const changes = { start: to };
+        if (job.status === 'in_progress') {
+          // Back to booked: the time worked so far stays on the timer.
+          Object.assign(changes, { status: 'confirmed', workSeconds: elapsedSeconds(job, now.getTime()), timerStartedAt: null });
+        }
+        r.movedTo = to;
+        await save(changes, `Moved to ${whenText(to)}. Text ${firstName(job.clientName)} so they know.`);
       } else if (what === 'copy-message') {
         copy(state.message, 'Message copied. Paste it into a text or email.');
         if (!job.linkSentAt) save({ linkSentAt: now });
@@ -709,6 +799,12 @@ export const jobPage = {
     });
 
     el.addEventListener('input', (event) => {
+      if (event.target.matches('[data-resched="message"]')) {
+        state.resched.message = event.target.value;
+        const a = el.querySelector('[data-resched-sms]');
+        if (a?.href) a.href = a.href.replace(/body=.*$/, `body=${encodeURIComponent(state.resched.message)}`);
+        return;
+      }
       if (event.target.matches('[data-message]')) {
         state.message = event.target.value;
         // keep the Text and Email links in step with the edits
@@ -731,7 +827,13 @@ export const jobPage = {
 
     el.addEventListener('change', async (event) => {
       const target = event.target;
-      if (target.matches('[data-count]')) {
+      if (target.matches('[data-resched="day"], [data-resched="time"]')) {
+        const r = state.resched;
+        r[target.dataset.resched] = target.value;
+        r.movedTo = null;
+        r.message = reschedMessage(state.job, r, state.business, data.user);
+        draw();
+      } else if (target.matches('[data-count]')) {
         const n = Math.max(0, Math.round(Number(target.value) || 0));
         save({ materialsUsed: { ...state.job.materialsUsed, [target.dataset.count]: n } });
       } else if (target.matches('[data-job-field="assignedTo"]')) {
