@@ -3214,11 +3214,29 @@ fieldset.field {
 
 .cl-filters {
   display: flex;
-  flex-wrap: wrap;
   gap: var(--pl-space-8);
+  /* One line you swipe (or drag) sideways, running to the screen's edges. */
+  margin-inline: calc(-1 * var(--pl-gutter));
+  padding-inline: var(--pl-gutter);
+  scroll-padding-inline: var(--pl-gutter);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  cursor: grab;
+}
+
+.cl-filters::-webkit-scrollbar {
+  display: none;
+}
+
+.cl-filters.is-dragging {
+  cursor: grabbing;
+  user-select: none;
 }
 
 .cl-filter {
+  flex: none;
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -4612,6 +4630,10 @@ button.jd-slot {
 .jd-reasons {
   display: grid;
   grid-template-columns: 1fr 1fr;
+  margin-inline: 0;
+  padding-inline: 0;
+  overflow: visible;
+  cursor: auto;
 }
 
 .jd-reasons .cl-filter {

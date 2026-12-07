@@ -7,7 +7,7 @@
  *   One client  "#clients/customers/<id>": contact, vehicles, warranty, every job, notes.
  */
 import { getClients, saveClient, getBusiness } from '../data/records.js';
-import { esc, money, shortDay, longDay, dialable, ICONS, watchEdits, markSaved, showError, busy } from './ui.js';
+import { esc, money, shortDay, longDay, dialable, ICONS, watchEdits, markSaved, showError, busy, dragScroll } from './ui.js';
 
 const DAY = 86400000;
 const SOON_DAYS = 60;
@@ -144,7 +144,14 @@ function listPage(kind) {
         results.innerHTML = `<p class="error-box">${esc(error.message || 'Couldn’t load clients.')}</p>`;
         return;
       }
-      const draw = () => (results.innerHTML = listView(kind, clients, months, state));
+      // Redraws keep the filter row where it was scrolled to.
+      const draw = () => {
+        const left = results.querySelector('.cl-filters')?.scrollLeft ?? 0;
+        results.innerHTML = listView(kind, clients, months, state);
+        const row = results.querySelector('.cl-filters');
+        if (row) row.scrollLeft = left;
+      };
+      dragScroll(el, '.cl-filters');
       draw();
       el.querySelector('input').addEventListener('input', (e) => {
         state.query = e.target.value;
@@ -155,6 +162,7 @@ function listPage(kind) {
         if (!f) return;
         state.filter = f.dataset.filter;
         draw();
+        results.querySelector('.cl-filter[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
       });
     },
   };

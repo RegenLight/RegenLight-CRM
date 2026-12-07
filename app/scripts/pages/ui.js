@@ -191,3 +191,43 @@ export const ICONS = {
   pin: line('M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12zM12 6.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z'),
   search: line('M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4'),
 };
+
+/**
+ * Lets a mouse drag a sideways-scrolling row (fingers and trackpads already can). Delegated
+ * from root, so it keeps working after the row is redrawn. A drag doesn't count as a tap.
+ */
+export function dragScroll(root, selector) {
+  let row = null;
+  let startX = 0;
+  let startLeft = 0;
+  let moved = false;
+  root.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'mouse' || e.button !== 0) return;
+    row = e.target.closest(selector);
+    if (!row || row.scrollWidth <= row.clientWidth) return (row = null);
+    startX = e.clientX;
+    startLeft = row.scrollLeft;
+    moved = false;
+  });
+  root.addEventListener('pointermove', (e) => {
+    if (!row) return;
+    const dx = e.clientX - startX;
+    if (!moved && Math.abs(dx) < 5) return;
+    moved = true;
+    row.classList.add('is-dragging');
+    row.scrollLeft = startLeft - dx;
+  });
+  const end = () => {
+    row?.classList.remove('is-dragging');
+    row = null;
+  };
+  root.addEventListener('pointerup', end);
+  root.addEventListener('pointerleave', end);
+  root.addEventListener('click', (e) => {
+    if (moved && e.target.closest(selector)) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }
+    moved = false;
+  }, true);
+}
