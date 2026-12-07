@@ -62,17 +62,35 @@ img.is-mirrored {
   margin-inline: auto;
 }
 
+/* The same header as the CRM's top bar: same height, padding and logo size. */
 .r-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 20px max(var(--pl-gutter), env(safe-area-inset-left)) 28px;
+  gap: var(--pl-space-16);
+  min-height: var(--pl-size-topbar);
+  padding: var(--pl-space-10) max(var(--pl-gutter), env(safe-area-inset-left));
+  padding-top: max(var(--pl-space-10), env(safe-area-inset-top, 0px));
 }
 
 .r-top__logo {
-  width: clamp(150px, 40vw, 202px);
+  width: var(--pl-size-logo-w);
+  max-width: 100%;
   height: auto;
+  aspect-ratio: 202 / 44;
+}
+
+@media (max-width: 359px) {
+  .r-top__logo {
+    width: 160px;
+  }
+}
+
+/* Desktop: the CRM's side-bar logo size */
+@media (min-width: 1024px) {
+  .r-top__logo {
+    width: 176px;
+  }
 }
 
 .r-top__call {
@@ -329,13 +347,17 @@ img.is-mirrored {
   padding-inline: max(var(--pl-gutter), env(safe-area-inset-left));
 }
 
+/* Same as the CRM's toggles (.cl-filter) */
 .r-chip {
-  padding: 8px 12px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 12px;
   border: 1px solid var(--pl-color-border-neutral);
   font-family: var(--pl-font-label);
   font-weight: 700;
   font-size: 0.9375rem;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.02em;
   text-transform: uppercase;
   color: var(--pl-color-text-secondary);
 }
@@ -448,8 +470,9 @@ img.is-mirrored {
 .r-cta span {
   display: flex;
   align-items: center;
-  padding-inline: clamp(1rem, 0.8rem + 1vw, 1.5rem);
+  padding-inline: var(--pl-space-16); /* same as the CRM's buttons (.cta) */
   font-size: var(--pl-font-body-l);
+  line-height: 1.3;
 }
 
 .r-cta i {
