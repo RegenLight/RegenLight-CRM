@@ -230,7 +230,7 @@ function renderToday(data, now) {
       <h2 class="section__title" id="todo-title">To-Do List</h2>
       <ul class="todo-grid">
         ${todoCard(s.requests.length, s.requests.length === 1 ? 'Request' : 'Requests', 'Confirm the booking', '#jobs/needs-attention')}
-        ${todoCard(s.toClose.length, 'To Close', 'Over, not marked done', '#jobs/needs-attention')}
+        ${todoCard(s.confirmed.length, 'Confirmed', 'Booked and coming up', '#jobs/upcoming')}
         ${todoCard(s.unpaid.length, 'Unpaid', 'Done, not paid yet', '#jobs/needs-attention')}
       </ul>
     </section>

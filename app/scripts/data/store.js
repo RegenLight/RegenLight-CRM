@@ -179,6 +179,8 @@ export function schedule(data, now) {
   // Over, but never marked done (or still marked in progress).
   const toClose = active.filter((j) => OPEN.has(j.status) && j.end <= now);
   const unpaid = active.filter((j) => j.status === 'completed' && !j.paid);
+  // Booked and still coming up.
+  const confirmed = active.filter((j) => j.status === 'confirmed' && j.end > now);
   const coverage = active.filter((j) => j.needsCoverage && j.end > now);
   return {
     coverage,
@@ -189,6 +191,7 @@ export function schedule(data, now) {
     past: active.filter((j) => j.start < today).reverse(), // before today, latest first
     requests,
     toClose,
+    confirmed,
     unpaid,
     bookedTodayCents: sum(todayJobs),
     bookedWeekCents: sum(weekJobs),

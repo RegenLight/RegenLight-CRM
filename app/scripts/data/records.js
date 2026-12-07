@@ -119,6 +119,7 @@ const COLUMNS = {
   linkSentAt: 'link_sent_at', paidAt: 'paid_at', paidCents: 'paid_cents', paidMethod: 'paid_method',
   tipCents: 'tip_cents', notes: 'notes', materialsUsed: 'materials_used', extraSteps: 'extra_steps',
   start: 'starts_at', offeredTimes: 'offered_times', offeredAt: 'offered_at',
+  calloutTech: 'callout_tech', calloutReason: 'callout_reason', calloutAt: 'callout_at',
 };
 
 /* ---------- sample mode: the sample jobs, filled out ---------- */

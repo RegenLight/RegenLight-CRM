@@ -4221,6 +4221,21 @@ a.jd-rows__hint,
   border-color: var(--pl-color-border-accent-subtle);
 }
 
+/* Locked in: just the lock, in a lime square */
+.jd-tech__lock {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--pl-color-text-on-accent);
+  background: var(--pl-color-accent);
+}
+
+.jd-tech__lock .i {
+  width: 24px;
+  height: 24px;
+}
+
 .jd-ghost--danger {
   width: 100%;
   border-color: var(--pl-color-danger-border);
