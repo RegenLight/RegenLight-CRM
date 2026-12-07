@@ -2754,22 +2754,40 @@ fieldset.field {
   text-transform: uppercase;
 }
 
+/* Three stats spread across the card: left, centred, right. */
 .jd-stats {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: 1fr auto 1fr; /* the middle one sits at the true centre */
+  align-items: start;
   gap: var(--pl-space-12);
+}
+
+.jd-stats div:first-child {
+  align-items: flex-start;
 }
 
 .jd-stats div {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
+  min-width: 0;
+}
+
+.jd-stats div:nth-child(2) {
+  align-items: center;
+  text-align: center;
+}
+
+.jd-stats div:last-child {
+  align-items: flex-end;
+  justify-self: end;
+  text-align: right;
 }
 
 .jd-stats b {
   font-family: var(--pl-font-display);
   font-weight: 400;
-  font-size: var(--pl-font-display-m);
+  font-size: var(--pl-font-display-l); /* a step up, still well under the client's name */
   line-height: 1.05;
   text-transform: uppercase;
 }
