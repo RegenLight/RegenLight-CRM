@@ -4607,3 +4607,14 @@ button.jd-slot {
 .msg-reset {
   align-self: flex-start;
 }
+
+/* Reschedule reasons: two equal halves across the full width */
+.jd-reasons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.jd-reasons .cl-filter {
+  justify-content: center;
+  min-height: 48px;
+}

@@ -456,7 +456,7 @@ function offerPanel(job, o) {
   const tel = dialable(job.phone);
   const first = firstName(job.clientName);
   if (!o.slots) {
-    return `${o.resched ? reasons(o) : ''}<section class="jd-card jd-offer"><div class="jd-card__head">${o.resched ? '<span class="chip chip--accent">Reschedule</span>' : '<p class="eyebrow">Offer three times</p>'}</div><p class="jd-muted">Finding open times…</p></section>`;
+    return `${o.resched ? reasons(o) : ''}<section class="jd-card jd-offer">${o.resched ? '' : '<div class="jd-card__head"><p class="eyebrow">Offer three times</p></div>'}<p class="jd-muted">Finding open times…</p></section>`;
   }
   const ready = o.slots.every(Boolean);
   const body = encodeURIComponent(o.message);
@@ -464,7 +464,7 @@ function offerPanel(job, o) {
     ${o.resched ? reasons(o) : ''}
     <section class="jd-card jd-offer" aria-label="${o.resched ? 'Reschedule' : 'Offer three times'}">
       ${o.resched
-        ? '<div class="jd-card__head"><span class="chip chip--accent">Reschedule</span></div>'
+        ? ''
         : `<div class="jd-card__head"><p class="eyebrow">Offer three times</p><span class="jd-muted">They asked for ${esc(shortDay(job.start))}, ${esc(clock(job.start))}</span></div>`}
       <div class="jd-slots">
         ${o.slots.map((t, i) => `
