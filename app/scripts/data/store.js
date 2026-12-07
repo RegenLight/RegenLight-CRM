@@ -16,6 +16,7 @@ import { config } from '../../config.js';
 import { sampleData } from './sample-today.js';
 import { accessToken, currentUser, clearSession } from './auth.js';
 import { photoUrl, invoke } from './api.js';
+import { addressPlace } from './place.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 const READ_FROM_DAYS = 30; // how far back to read (unpaid and unfinished jobs)
@@ -40,15 +41,18 @@ async function supabaseGet(path, token) {
 }
 
 /** "284 Casper Pl, San Ramon, CA 94583" -> { line1, city, region, postalCode } */
-function parseAddress(text = '') {
-  const parts = text.split(',').map((p) => p.trim()).filter(Boolean);
-  const [region = '', postalCode = ''] = (parts.length > 2 ? parts[parts.length - 1] : '').split(/\s+/);
-  return {
-    line1: parts[0] ?? '',
-    city: parts.length > 2 ? parts[parts.length - 2] : parts[1] ?? '',
-    region,
-    postalCode,
-  };
+/** "284 Casper Pl, San Ramon, CA 94583" (or the same without commas) -> its parts. */
+export function parseAddress(text = '') {
+  const parts = String(text ?? '').split(',').map((p) => p.trim()).filter(Boolean);
+  const { city, region } = addressPlace(text);
+  const postalCode = String(text ?? '').match(/(\d{5})(-\d{4})?\s*(,?\s*(usa|united states))?\s*$/i)?.[1] ?? '';
+  let line1 = parts[0] ?? '';
+  // No commas: the street is everything before the city.
+  if (parts.length === 1 && city) {
+    const at = line1.toLowerCase().lastIndexOf(city.toLowerCase());
+    if (at > 0) line1 = line1.slice(0, at).trim();
+  }
+  return { line1, city, region, postalCode };
 }
 
 function fromRow(row) {

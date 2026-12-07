@@ -22,7 +22,9 @@ import {
 import { photoUrl } from '../data/api.js';
 import { fillTemplate } from '../data/templates.js';
 import { swipeUp } from '../swipeup.js';
-import { esc, money, clock, shortDay, longDay, dialable, mapsAttrs, ICONS, ROLE_LABELS } from './ui.js';
+import { esc, money, clock, shortDay, longDay, dialable, mapsAttrs, ICONS, ROLE_LABELS, baCompare, baPlace, compareSlider } from './ui.js';
+import { addressPlace } from '../data/place.js';
+import { parseAddress } from '../data/store.js';
 
 const STAGES = [
   ['request', 'Request'],
@@ -176,13 +178,15 @@ function head(job) {
 
 function contact(job) {
   const tel = dialable(job.phone);
-  const [street, ...rest] = job.address.split(',');
+  const a = parseAddress(job.address);
+  const street = a.line1 || job.address;
+  const cityLine = [[a.city, a.region].filter(Boolean).join(' '), a.postalCode].filter(Boolean).join(', ');
   return `
     <a class="address-link" ${mapsAttrs(job.address)} aria-label="Directions to ${esc(job.address)} (opens maps)">
       <span class="address-link__map"><img class="icon" src="assets/icons/map-01.svg" width="24" height="24" alt=""></span>
       <span class="address-link__text">
         <span class="address-link__street">${esc(street)}</span>
-        <span class="address-link__city">${esc(rest.join(',').trim() || 'Tap for directions')}</span>
+        <span class="address-link__city">${esc(cityLine || 'Tap for directions')}</span>
       </span>
       <span class="icon-box">${arrow(false)}</span>
     </a>
@@ -502,7 +506,8 @@ function photoSlot(job, side, kind) {
     return `
       <label class="jd-photo is-filled" for="${id}">
         <img src="${esc(photo.url)}" alt="${label}, ${esc(SIDES[side].toLowerCase())}"${photo.mirror ? ' class="is-mirrored"' : ''}>
-        <span class="jd-photo__cap">${label}${photo.takenAt ? ` · ${esc(clock(photo.takenAt))}` : ''} · Retake</span>
+        <span class="ba-tag ba-tag--${kind} ba-tag--sm">${label}</span>
+        <span class="jd-photo__cap">${photo.takenAt ? `${esc(clock(photo.takenAt))} · ` : ''}Retake</span>
         ${input}
       </label>`;
   }
@@ -632,7 +637,8 @@ function dayStage(job) {
 function wrapStage(job, business, state) {
   const paid = Boolean(job.paidAt);
   const until = warrantyEnd(job, business.warrantyMonths);
-  const cover = pairs(job)[0];
+  const allPairs = pairs(job);
+  const cover = allPairs.find((p) => p.side === state.baSide) ?? allPairs[0];
   const tel = dialable(job.phone);
   const message = state.message;
   const smsBody = encodeURIComponent(message);
@@ -648,10 +654,13 @@ function wrapStage(job, business, state) {
         <div><b>${business.warrantyMonths ? esc(until.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })) : '—'}</b><span>Warranty ends</span></div>
       </div>
     </section>
-    ${cover ? `<div class="jd-thumbs">
-      <figure>${`<img src="${esc(cover.before.url)}" alt="Before"${cover.before.mirror ? ' class="is-mirrored"' : ''}>`}<figcaption class="chip-tag chip-tag--sage">Before</figcaption></figure>
-      <figure>${`<img src="${esc(cover.after.url)}" alt="After"${cover.after.mirror ? ' class="is-mirrored"' : ''}>`}<figcaption class="chip-tag">After</figcaption></figure>
-    </div>` : ''}
+    ${cover ? `<section class="jd-ba">
+      ${baCompare(cover.before, cover.after, `Compare before and after, ${SIDES[cover.side].toLowerCase()}`)}
+      ${baPlace(job.vehicle, addressPlace(job.address))}
+      ${allPairs.length > 1 ? `<div class="cl-filters jd-ba__sides" role="group" aria-label="Which side">${allPairs
+        .map((p) => `<button class="cl-filter" type="button" data-job="ba-side" data-side="${p.side}" aria-pressed="${p === cover}">${esc(SIDES[p.side])}</button>`)
+        .join('')}</div>` : ''}
+    </section>` : ''}
     <section class="jd-block">
       <div class="jd-card__head"><h2 class="jd-h2">${paid ? 'Their results link' : 'Send the results'}</h2>${job.linkSentAt ? `<span class="jd-muted">Sent ${esc(shortDay(job.linkSentAt))}</span>` : ''}</div>
       <label class="field">
@@ -1043,11 +1052,18 @@ export const jobPage = {
       });
     }
 
+    compareSlider(el);
+
     el.addEventListener('click', async (event) => {
       const button = event.target.closest('[data-job]');
       if (!button) return;
       const job = state.job;
       const what = button.dataset.job;
+      if (what === 'ba-side') {
+        state.baSide = button.dataset.side;
+        draw();
+        return;
+      }
       if (what === 'fold-check') {
         checklistOpen = !checklistOpen;
         button.setAttribute('aria-expanded', String(checklistOpen));

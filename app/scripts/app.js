@@ -94,7 +94,8 @@ function intensityRamp(count) {
   return Array.from({ length: count }, (_, i) => (i === count - 1 ? 1 : ramp[i] ?? 1));
 }
 
-const mapsAddress = (a) => `${a.line1}, ${a.city}, ${a.region} ${a.postalCode}`;
+const mapsAddress = (a) => [a.line1, a.city, [a.region, a.postalCode].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+const cityLine = (a) => [[a.city, a.region].filter(Boolean).join(' '), a.postalCode].filter(Boolean).join(', ');
 
 const plusIcon = `<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false">
   <path d="M12 4v16M4 12h16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square"/></svg>`;
@@ -268,11 +269,11 @@ function nextUp(job, now) {
           <p class="next-up__price">${formatMoney(job.priceCents)}</p>
         </div>
         <a class="address-link" ${mapsAttrs(mapsAddress(a))}
-          aria-label="Directions to ${esc(`${a.line1}, ${a.city}`)} (opens maps)">
+          aria-label="Directions to ${esc(mapsAddress(a))} (opens maps)">
           <span class="address-link__map">${icon('map-01')}</span>
           <span class="address-link__text">
             <span class="address-link__street">${esc(a.line1)}</span>
-            <span class="address-link__city">${esc(`${a.city} ${a.region}, ${a.postalCode}`)}</span>
+            <span class="address-link__city">${esc(cityLine(a) || 'Tap for directions')}</span>
           </span>
           <span class="icon-box">${icon('arrow-up-right-light')}</span>
         </a>
@@ -306,7 +307,7 @@ function jobRow(job, now, { focusId = null, flags = false, swipe = false } = {})
         </span>
         <span class="job-row__info">
           <span class="job-row__client">${esc(job.clientName)}${flag ? ` <span class="job-flag job-flag--${flag.tone}">${esc(flag.text)}</span>` : ''}</span>
-          <span class="job-row__meta truncate">${esc(`${job.vehicle} · ${job.address.city}`)}</span>
+          <span class="job-row__meta truncate">${esc([job.vehicle, job.address.city].filter(Boolean).join(' · '))}</span>
           <span class="job-row__tag">
             <span class="truncate">${esc(`${serviceLabel(job)} · ${Number(h.toFixed(1))} ${h === 1 ? 'Hr' : 'Hrs'}`)}</span>
             <span class="job-row__bars" aria-hidden="true">${bars}</span>

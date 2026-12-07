@@ -3032,11 +3032,10 @@ fieldset.field {
   position: absolute;
   inset: auto 0 0 0;
   padding: 6px 8px;
-  font-family: var(--pl-font-label);
-  font-weight: 700;
+  font-family: var(--pl-font-body);
+  font-weight: 400;
   font-size: 0.8125rem;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
+  line-height: 1.3;
   background: rgba(1, 9, 2, 0.72);
 }
 
@@ -3058,11 +3057,165 @@ fieldset.field {
 }
 
 .jd-photo__empty b {
-  font-family: var(--pl-font-label);
-  font-size: 1.0625rem;
-  letter-spacing: 0.02em;
+  font-family: var(--pl-font-body);
+  font-weight: 700;
+  font-size: 1rem;
+  letter-spacing: -0.01em;
   text-transform: uppercase;
   color: var(--pl-color-text-primary);
+}
+
+/* ---------- before & after (the website's look; the client's results page uses the same) ---------- */
+
+.ba-tag {
+  position: absolute;
+  top: 0;
+  z-index: 1;
+  padding: 10px 16px 8px;
+  font-family: var(--pl-font-body);
+  font-weight: 700;
+  font-size: clamp(0.9375rem, 0.78rem + 0.9vw, 1.3125rem);
+  line-height: 1;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+
+.ba-tag--before {
+  left: 0;
+  background: var(--pl-palette-ink);
+  color: var(--pl-color-text-primary);
+}
+
+.ba-tag--after {
+  right: 0;
+  background: var(--pl-color-accent);
+  color: var(--pl-color-text-on-accent);
+}
+
+/* On the small job-day photos */
+.ba-tag--sm {
+  padding: 6px 10px 5px;
+  font-size: 0.8125rem;
+}
+
+.ba-compare {
+  position: relative;
+  aspect-ratio: 1;
+  width: 100%;
+  overflow: hidden;
+  background: var(--pl-color-bg-surface);
+  touch-action: pan-y;
+  cursor: ew-resize;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.ba-compare img,
+.ba-compare__after {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.ba-compare img {
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+
+.ba-compare .is-mirrored {
+  transform: scaleX(-1);
+}
+
+.ba-compare__after {
+  clip-path: inset(0 0 0 var(--pos, 50%));
+}
+
+.ba-compare__line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--pos, 50%);
+  width: 2px;
+  background: var(--pl-color-accent);
+  transform: translateX(-1px);
+  pointer-events: none;
+}
+
+.ba-compare__grip {
+  position: absolute;
+  top: 50%;
+  left: var(--pos, 50%);
+  z-index: 2;
+  width: 56px;
+  height: 56px;
+  transform: translate(-50%, -50%);
+  background: var(--pl-color-accent)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9.5 7l-5 5 5 5M14.5 7l5 5-5 5' fill='none' stroke='%23010902' stroke-width='2.4' stroke-linecap='square'/%3E%3C/svg%3E")
+    center / 28px no-repeat;
+  cursor: grab;
+  touch-action: none;
+}
+
+.ba-compare__grip::before {
+  content: '';
+  position: absolute;
+  inset: -14px;
+}
+
+.ba-compare.is-dragging,
+.ba-compare.is-dragging .ba-compare__grip {
+  cursor: grabbing;
+}
+
+.ba-compare__range {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.ba-compare:has(.ba-compare__range:focus-visible) .ba-compare__grip {
+  outline: 2px solid var(--pl-color-text-primary);
+  outline-offset: 3px;
+}
+
+/* "2012 PRIUS"  ·  "SAN RAMON, CA" */
+.ba-place {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  margin: 12px 0 0;
+  font-family: var(--pl-font-body);
+  font-weight: 400;
+  font-size: clamp(0.9375rem, 0.78rem + 0.9vw, 1.3125rem);
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+  color: var(--pl-color-text-primary);
+}
+
+.ba-place b {
+  font-weight: 700;
+}
+
+.ba-place > span:last-child:not(:first-child) {
+  text-align: right;
+}
+
+.jd-ba {
+  display: flex;
+  flex-direction: column;
+}
+
+.jd-ba__sides {
+  margin-top: var(--pl-space-12);
 }
 
 .jd-photo__empty span {

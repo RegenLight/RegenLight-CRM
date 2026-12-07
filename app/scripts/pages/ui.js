@@ -250,3 +250,72 @@ export const mapsAttrs = (address) => {
   const m = mapsLink(address);
   return `href="${esc(m.href)}"${m.newTab ? ' target="_blank"' : ''} rel="noopener"`;
 };
+
+/* ---------- before & after: the same look as the website and the client's results page ---------- */
+
+/**
+ * The before/after slider: before on the left with a black BEFORE tag, after on the right with
+ * a lime AFTER tag, the lime line and square between. Photos: { url, mirror }.
+ */
+export function baCompare(before, after, label = 'Compare before and after') {
+  const pic = (p, alt) => `<img src="${esc(p.url)}" alt="${esc(alt)}"${p.mirror ? ' class="is-mirrored"' : ''} draggable="false">`;
+  return `
+    <div class="ba-compare" style="--pos:50%">
+      ${pic(before, 'Before')}
+      <div class="ba-compare__after">${pic(after, 'After')}</div>
+      <span class="ba-tag ba-tag--before">Before</span>
+      <span class="ba-tag ba-tag--after">After</span>
+      <span class="ba-compare__line" aria-hidden="true"></span>
+      <span class="ba-compare__grip" aria-hidden="true"></span>
+      <input class="ba-compare__range" type="range" min="0" max="100" step="0.5" value="50" aria-label="${esc(label)}">
+    </div>`;
+}
+
+/** Under the slider: "2012 PRIUS" on the left, "SAN RAMON, CA" on the right. vehicle: { year, model }. */
+export function baPlace(vehicle = {}, place = {}) {
+  const car = `<span>${vehicle.year ? `<b>${esc(vehicle.year)}</b> ` : ''}${esc(vehicle.model ?? '')}</span>`;
+  const where = place.city ? `<span><b>${esc(place.city)}${place.region ? ',' : ''}</b>${place.region ? ` ${esc(place.region)}` : ''}</span>` : '';
+  return `<p class="ba-place">${car}${where}</p>`;
+}
+
+/** Makes every .ba-compare under root draggable (delegated, so it survives redraws). */
+export function compareSlider(root) {
+  const setPos = (box, pct) => {
+    const pos = Math.max(0, Math.min(100, pct));
+    box.style.setProperty('--pos', `${pos}%`);
+    const range = box.querySelector('.ba-compare__range');
+    if (range) range.value = String(pos);
+  };
+  let drag = null;
+  root.addEventListener('pointerdown', (e) => {
+    const box = e.target.closest('.ba-compare');
+    if (!box || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    const onGrip = Boolean(e.target.closest('.ba-compare__grip'));
+    drag = { box, rect: box.getBoundingClientRect(), id: e.pointerId, x: e.clientX, live: onGrip || e.pointerType === 'mouse' };
+    box.setPointerCapture?.(e.pointerId);
+    if (drag.live) {
+      e.preventDefault();
+      box.classList.add('is-dragging');
+      if (!onGrip) setPos(box, ((e.clientX - drag.rect.left) / drag.rect.width) * 100);
+    }
+  });
+  root.addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    if (!drag.live) {
+      if (Math.abs(e.clientX - drag.x) < 6) return; // up-down is left to the page
+      drag.live = true;
+      drag.box.classList.add('is-dragging');
+    }
+    setPos(drag.box, ((e.clientX - drag.rect.left) / drag.rect.width) * 100);
+  });
+  const end = (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    drag.box.classList.remove('is-dragging');
+    drag = null;
+  };
+  root.addEventListener('pointerup', end);
+  root.addEventListener('pointercancel', end);
+  root.addEventListener('input', (e) => {
+    if (e.target.matches('.ba-compare__range')) setPos(e.target.closest('.ba-compare'), Number(e.target.value));
+  });
+}
