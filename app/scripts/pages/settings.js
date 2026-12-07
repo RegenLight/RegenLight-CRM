@@ -579,6 +579,20 @@ const amount = (form, key, label) => {
   return n;
 };
 
+/** "amazon.com/dp/123" → "https://amazon.com/dp/123"; empty → null. */
+const buyLink = (form) => {
+  const raw = (form.buy_url?.value ?? '').trim();
+  if (!raw) return null;
+  const url = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+  let ok = false;
+  try {
+    const u = new URL(url);
+    ok = /^https?:$/.test(u.protocol) && u.hostname.includes('.') && !/\s/.test(url) && url.length <= 1000;
+  } catch {}
+  if (!ok) throw new Error('Enter the link to where you buy it, like amazon.com/…');
+  return url;
+};
+
 const serviceAreasPage = listPage({
   title: 'Service areas',
   table: 'service_areas',
@@ -628,6 +642,7 @@ const inventoryPage = listPage({
     { key: 'kind', label: 'On a job', type: 'select', default: 'item', options: [['item', 'Still has more / Finished it'], ['wear', 'Still good / Trashed'], ['count', 'Count how many (discs)']] },
     { key: 'price_cents', label: 'Price you pay', type: 'money', default: '0.00', hint: 'Per pack if counted, else each' },
     { key: 'per_pack', label: 'How many in a pack', type: 'number', min: 1, step: 1, inputmode: 'numeric', default: 1, hint: 'Counted materials only' },
+    { key: 'buy_url', label: 'Where to buy it', type: 'url', maxlength: 1000, wide: true, placeholder: 'amazon.com/…', hint: 'Adds a Reorder button to the running-low email' },
   ],
   show: (f, v) => (f.type === 'money' ? (Number(v) / 100).toFixed(2) : v),
   flag: (r) => Number(r.on_hand) <= Number(r.reorder_at),
@@ -640,6 +655,7 @@ const inventoryPage = listPage({
     kind: ['count', 'wear'].includes(form.kind.value) ? form.kind.value : 'item',
     price_cents: Math.round(amount(form, 'price_cents', 'the price') * 100),
     per_pack: Math.max(1, Math.round(amount(form, 'per_pack', 'how many in a pack') || 1)),
+    buy_url: buyLink(form),
   }),
   after: (ctx) => ctx.refresh(), // the Today page's low-stock alert
 });
@@ -651,8 +667,8 @@ const LOG_WAYS = [
   ['wear', 'Still good / Trashed'],
   ['count', 'Count how many (− / +)'],
 ];
-const NEW_ITEM = { name: '', kind: 'item', unit: '', price_cents: 0, per_pack: 1, est_cars: 20, on_hand: 0, reorder_at: 0 };
-const ITEM_COLS = 'id,name,unit,kind,price_cents,per_pack,est_cars,on_hand,reorder_at,cars_on_current,cars_per_unit,sort';
+const NEW_ITEM = { name: '', kind: 'item', unit: '', price_cents: 0, per_pack: 1, est_cars: 20, on_hand: 0, reorder_at: 0, buy_url: '' };
+const ITEM_COLS = 'id,name,unit,kind,price_cents,per_pack,est_cars,on_hand,reorder_at,buy_url,cars_on_current,cars_per_unit,sort';
 
 /** "Lasts about 24 cars · $0.58/car" from the real average once there is one. */
 function itemCostLine(m) {
@@ -688,6 +704,9 @@ function itemForm(m, locked, { isNew = false, forStep = null } = {}) {
           <input class="field__input" name="on_hand" type="number" inputmode="decimal" min="0" step="any" value="${Number(m.on_hand) || 0}"${dis}></label>
         <label class="field"><span class="field__label">Reorder at</span>
           <input class="field__input" name="reorder_at" type="number" inputmode="decimal" min="0" step="any" value="${Number(m.reorder_at) || 0}"${dis}></label>
+        <label class="field field--wide"><span class="field__label">Where to buy it</span>
+          <input class="field__input" name="buy_url" type="url" maxlength="1000" value="${esc(m.buy_url ?? '')}" placeholder="amazon.com/…" autocomplete="off" autocapitalize="off" spellcheck="false"${dis}>
+          <span class="field__hint">Adds a Reorder button to the running-low email</span></label>
       </div>
       ${formError()}
       ${locked ? '' : `<div class="form__actions">${isNew
@@ -714,6 +733,7 @@ function readItem(form) {
     est_cars: Math.max(1, Math.round(num('est_cars', 'cars one lasts', 1))),
     on_hand: num('on_hand', 'on hand'),
     reorder_at: num('reorder_at', 'reorder at'),
+    buy_url: buyLink(form),
   };
 }
 

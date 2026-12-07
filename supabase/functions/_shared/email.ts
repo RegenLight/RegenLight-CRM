@@ -1,23 +1,27 @@
-// The look of every automatic email: Regen Light's ink page, lime slant, Anton headlines,
-// Barlow Condensed labels and Clash Display text, the same as the CRM and the website.
+// The look of every automatic email, built like the "new booking request" one: logo and a
+// coloured label up top, a chip, the Anton headline, then a slant into a big coloured block
+// with the main fact (a day, a count), the details on a card, and one button.
 //
-//   page({ ... })   the whole email (header, headline, the big tone block, sections, button, footer)
+//   tone   lime   good news and everyday emails (confirmed, new request, invite, password)
+//          red    something is wrong with a job (a technician called off, a job with nobody on it)
+//          amber  supplies running low
+//
+//   page({ ... })   the whole email
 //   details(rows)   label / value rows on a card
+//   list(items)     rows with a chip on the right and an optional button (materials, jobs)
 //   para(text)      a paragraph
 //
-// Images live on the portal (app/email/), as PNG/JPG because most inboxes don't show SVG.
-// The brand fonts load where the inbox allows web fonts (Apple Mail, iOS); elsewhere the
-// fallbacks are picked to look as close as they can (Impact for Anton, Arial Narrow for Barlow).
+// The logo and the slant are sent inside the email (cid: images, see mail.ts), so they show
+// even where an inbox holds back pictures from the web. The brand fonts load where the inbox
+// allows web fonts (Apple Mail, iPhone Mail); Gmail never does, so each has a close fallback.
+// No letter spacing anywhere: the brand sets every font at 0.
 
-const ASSETS = 'https://portal.regenlights.com/email/';
 const FONTS = 'https://portal.regenlights.com/assets/fonts/';
-const V = '?v=1';
 
 export const C = {
   ink: '#010902',
   card: '#08170e',
   forest: '#0e241a',
-  field: '#0b1e14',
   line: '#1f3428',
   lime: '#d0fe38',
   cream: '#f8f7ef',
@@ -27,89 +31,103 @@ export const C = {
   amber: '#e28923',
 };
 
-const DISPLAY = "'Anton', Impact, Haettenschweiler, 'Arial Narrow Bold', 'Franklin Gothic Bold', sans-serif";
-const LABEL = "'Barlow Condensed', 'Arial Narrow', 'Roboto Condensed', 'Helvetica Neue', Arial, sans-serif";
+const DISPLAY = "'Anton', Impact, 'HelveticaNeue-CondensedBlack', 'Arial Narrow Bold', sans-serif-condensed, sans-serif";
+const LABEL = "'Barlow Condensed', 'HelveticaNeue-CondensedBold', 'Arial Narrow', 'Roboto Condensed', sans-serif-condensed, Arial, sans-serif";
 const BODY = "'Clash Display', 'Helvetica Neue', Helvetica, Arial, sans-serif";
 
 export type Tone = 'lime' | 'red' | 'amber';
-const TONE: Record<Tone, { bg: string; text: string; soft: string; slant: string }> = {
-  lime: { bg: C.lime, text: C.ink, soft: 'rgba(1,9,2,.72)', slant: 'slant-lime.png' },
-  red: { bg: C.red, text: C.cream, soft: 'rgba(248,247,239,.82)', slant: 'slant-red.png' },
-  amber: { bg: C.amber, text: C.ink, soft: 'rgba(1,9,2,.72)', slant: 'slant-amber.png' },
+type Look = { bg: string; text: string; soft: string; slant: string; accent: string; border: string };
+const TONE: Record<Tone, Look> = {
+  lime: { bg: C.lime, text: C.ink, soft: 'rgba(1,9,2,.7)', slant: 'rl-slant-lime', accent: C.lime, border: 'rgba(208,254,56,.24)' },
+  red: { bg: C.red, text: C.cream, soft: 'rgba(248,247,239,.8)', slant: 'rl-slant-red', accent: '#ff6b6e', border: 'rgba(210,50,53,.55)' },
+  amber: { bg: C.amber, text: C.ink, soft: 'rgba(1,9,2,.7)', slant: 'rl-slant-amber', accent: C.amber, border: 'rgba(226,137,35,.5)' },
 };
 
 export const esc = (s: unknown) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
-const label = (size = 13, color: string = C.sage, extra = '') =>
-  `font-family:${LABEL};font-weight:700;font-size:${size}px;line-height:1.2;letter-spacing:.08em;text-transform:uppercase;color:${color};${extra}`;
-const body = (size = 16, color: string = C.cream, extra = '') =>
-  `font-family:${BODY};font-weight:400;font-size:${size}px;line-height:1.5;color:${color};${extra}`;
-const display = (size: number, color: string = C.cream, extra = '') =>
-  `font-family:${DISPLAY};font-weight:400;font-size:${size}px;line-height:1.02;letter-spacing:.005em;text-transform:uppercase;color:${color};${extra}`;
+const label = (size: number, color: string, extra = '') =>
+  `font-family:${LABEL};font-weight:700;font-size:${size}px;line-height:1.15;letter-spacing:0;text-transform:uppercase;color:${color};${extra}`;
+const body = (size: number, color: string, extra = '') =>
+  `font-family:${BODY};font-weight:400;font-size:${size}px;line-height:1.5;letter-spacing:0;color:${color};${extra}`;
+const display = (size: number, color: string, extra = '') =>
+  `font-family:${DISPLAY};font-weight:400;font-size:${size}px;line-height:1;letter-spacing:0;text-transform:uppercase;color:${color};${extra}`;
 
-/** A small square chip, like the CRM's tags ("Confirmed", "Emergency"). */
-export const chip = (text: string, tone: Tone = 'lime') =>
-  `<span style="display:inline-block;padding:5px 9px;background:${TONE[tone].bg};${label(12, TONE[tone].text, 'letter-spacing:.1em')}">${esc(text)}</span>`;
+/** A small square chip, like the CRM's tags. 'quiet' is an outline for a softer note. */
+export const chip = (text: string, tone: Tone | 'quiet' = 'lime') =>
+  tone === 'quiet'
+    ? `<span style="display:inline-block;padding:5px 8px 4px;border:1px solid ${C.dim};${label(14, C.sage)}">${esc(text)}</span>`
+    : `<span style="display:inline-block;padding:6px 9px 5px;background:${TONE[tone].bg};${label(14, TONE[tone].text)}">${esc(text)}</span>`;
 
 /** A paragraph. Pass html=true when it already holds markup (links). */
 export const para = (text: string, { html = false, color = C.sage, size = 15 } = {}) =>
-  `<p style="margin:0 0 14px;${body(size, color)}">${html ? text : esc(text)}</p>`;
+  `<p style="margin:0;${body(size, color)}">${html ? text : esc(text)}</p>`;
 
 export const link = (text: string, href: string) =>
-  `<a href="${esc(href)}" style="color:${C.lime};text-decoration:underline;text-underline-offset:3px">${esc(text)}</a>`;
+  `<a href="${esc(href)}" style="color:${C.lime};text-decoration:underline">${esc(text)}</a>`;
 
 export type Row = { label: string; value: string; href?: string; strong?: boolean; note?: string };
 
+const card = (inner: string) =>
+  `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;background:${C.card};border:1px solid ${C.line}">${inner}</table>`;
+const rule = (i: number) => (i ? `border-top:1px solid ${C.line};` : '');
+
 /** Label / value rows on a card: what the CRM shows on the job. */
-export function details(rows: Row[], title = '') {
+export function details(rows: Row[]) {
   const shown = rows.filter((r) => r.value);
   if (!shown.length) return '';
-  return `
-  ${title ? `<p style="margin:0 0 10px;${label(14, C.lime)}">${esc(title)}</p>` : ''}
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;background:${C.card};border:1px solid rgba(208,254,56,.24)">
-    ${shown
+  return card(
+    shown
       .map(
         (r, i) => `
     <tr>
-      <td class="rl-k" style="padding:14px 12px 14px 18px;${i ? `border-top:1px solid ${C.line};` : ''}vertical-align:top;width:34%;${label(13, C.sage)}">${esc(r.label)}</td>
-      <td style="padding:13px 18px 13px 0;${i ? `border-top:1px solid ${C.line};` : ''}vertical-align:top;${r.strong ? display(26, C.lime, 'line-height:1.1') : body(16, C.cream, 'line-height:1.4')}">${
+      <td class="rl-k" width="32%" style="width:32%;padding:15px 12px 14px 18px;${rule(i)}vertical-align:top;${label(15, C.sage, 'line-height:20px')}">${esc(r.label)}</td>
+      <td style="padding:14px 18px 14px 0;${rule(i)}vertical-align:top;${r.strong ? display(28, C.lime, 'line-height:1') : body(16, C.cream, 'line-height:22px')}">${
         r.href ? `<a href="${esc(r.href)}" style="color:${r.strong ? C.lime : C.cream};text-decoration:none">${esc(r.value)}</a>` : esc(r.value)
-      }${r.note ? `<span style="display:block;margin-top:6px;${body(13, C.dim, 'text-transform:none;letter-spacing:0;line-height:1.4')}">${esc(r.note)}</span>` : ''}</td>
+      }${r.note ? `<span style="display:block;margin-top:6px;${body(13, C.dim, 'line-height:18px;text-transform:none')}">${esc(r.note)}</span>` : ''}</td>
     </tr>`,
       )
-      .join('')}
-  </table>`;
+      .join(''),
+  );
 }
 
-/** A list of items with a status on the right (materials, jobs). */
-export function list(items: { title: string; sub?: string; tag?: string; tone?: Tone; href?: string }[], title = '') {
+export type Item = {
+  title: string;
+  sub?: string;
+  tag?: string;
+  tagTone?: Tone | 'quiet';
+  href?: string;
+  /** A small button under the row, e.g. "Reorder" to where the product is bought. */
+  action?: { text: string; href: string; tone?: Tone };
+};
+
+/** Rows with a chip on the right (materials, jobs). */
+export function list(items: Item[]) {
   if (!items.length) return '';
-  return `
-  ${title ? `<p style="margin:0 0 10px;${label(14, C.lime)}">${esc(title)}</p>` : ''}
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;background:${C.card};border:1px solid rgba(208,254,56,.24)">
-    ${items
+  return card(
+    items
       .map(
         (it, i) => `
     <tr>
-      <td style="padding:14px 12px 14px 18px;${i ? `border-top:1px solid ${C.line};` : ''}vertical-align:middle">
-        <p style="margin:0;${body(16, C.cream, 'font-weight:700;line-height:1.3')}">${it.href ? `<a href="${esc(it.href)}" style="color:${C.cream};text-decoration:none">${esc(it.title)}</a>` : esc(it.title)}</p>
-        ${it.sub ? `<p style="margin:3px 0 0;${body(14, C.sage, 'line-height:1.4')}">${esc(it.sub)}</p>` : ''}
+      <td style="padding:16px 12px 16px 18px;${rule(i)}vertical-align:top">
+        <p style="margin:0;${body(16, C.cream, 'font-weight:700;line-height:22px')}">${it.href ? `<a href="${esc(it.href)}" style="color:${C.cream};text-decoration:none">${esc(it.title)}</a>` : esc(it.title)}</p>
+        ${it.sub ? `<p style="margin:4px 0 0;${body(14, C.sage, 'line-height:20px')}">${esc(it.sub)}</p>` : ''}
+        ${it.action ? `<div style="margin-top:12px">${button(it.action.text, it.action.href, it.action.tone ?? 'lime', true)}</div>` : ''}
       </td>
-      <td align="right" style="padding:14px 18px 14px 0;${i ? `border-top:1px solid ${C.line};` : ''}vertical-align:middle;white-space:nowrap">${it.tag ? chip(it.tag, it.tone ?? 'lime') : ''}</td>
+      <td align="right" style="padding:16px 18px 16px 0;${rule(i)}vertical-align:top;white-space:nowrap">${it.tag ? chip(it.tag, it.tagTone ?? 'lime') : ''}</td>
     </tr>`,
       )
-      .join('')}
-  </table>`;
+      .join(''),
+  );
 }
 
-/** A square lime button (a table, so Outlook draws it too). */
-export function button(text: string, href: string, tone: Tone = 'lime') {
+/** A square button (a table, so Outlook draws it too). small = the one inside a list row. */
+export function button(text: string, href: string, tone: Tone = 'lime', small = false) {
   const t = TONE[tone];
   return `
-  <table role="presentation" cellpadding="0" cellspacing="0" border="0" class="rl-btn" style="border-collapse:collapse">
+  <table role="presentation" cellpadding="0" cellspacing="0" border="0"${small ? '' : ' class="rl-btn"'} style="border-collapse:collapse">
     <tr><td bgcolor="${t.bg}" style="background:${t.bg}">
-      <a href="${esc(href)}" style="display:block;padding:17px 26px;${label(17, t.text, 'letter-spacing:.06em;text-decoration:none;line-height:1')}">${esc(text)}&nbsp;&nbsp;&rarr;</a>
+      <a href="${esc(href)}" style="display:block;padding:${small ? '9px 14px 8px' : '17px 24px 16px'};${label(small ? 15 : 19, t.text, 'line-height:1;text-decoration:none')}">${esc(text)}&nbsp;&nbsp;&rarr;</a>
     </td></tr>
   </table>`;
 }
@@ -120,13 +138,11 @@ export type Page = {
   /** Top right of the header, e.g. "Appointment confirmed". */
   eyebrow: string;
   tone?: Tone;
-  /** The car photo across the top (for the client's emails). */
-  hero?: boolean;
   tag?: string;
   heading: string;
   lead?: string;
-  /** The big coloured block under the slant: the main fact (a day and time, "Not covered"). */
-  block?: { big: string; small?: string; tag?: string };
+  /** The big coloured block under the slant: the main fact (a day and time, "3 items"). */
+  block: { big: string; small?: string; tag?: string; /** small as typed (an email address), not in capitals */ plain?: boolean };
   /** Body html, in order. */
   sections: string[];
   cta?: { text: string; href: string };
@@ -134,24 +150,14 @@ export type Page = {
 };
 
 export function page(o: Page) {
-  const tone = TONE[o.tone ?? 'lime'];
+  const tone = o.tone ?? 'lime';
+  const t = TONE[tone];
   const site = o.footer.website ? String(o.footer.website).replace(/^https?:\/\//, '').replace(/\/$/, '') : '';
   const siteHref = site ? (/^https?:/.test(o.footer.website!) ? o.footer.website! : `https://${site}`) : '';
   const phoneHref = o.footer.phone ? `tel:${String(o.footer.phone).replace(/[^\d+]/g, '')}` : '';
   const digits = String(o.footer.phone ?? '').replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '');
   const phone = digits.length === 10 ? `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}` : String(o.footer.phone ?? '');
-
-  const block = o.block
-    ? `
-    <tr><td style="padding:0;line-height:0;font-size:0">${
-      o.hero ? '' : `<img src="${ASSETS}${tone.slant}${V}" width="600" height="40" alt="" style="display:block;width:100%;max-width:600px;height:auto;border:0">`
-    }</td></tr>
-    <tr><td bgcolor="${tone.bg}" class="rl-pad" style="background:${tone.bg};padding:${o.hero ? '6px' : '4px'} 36px 30px">
-      ${o.block.tag ? `<p style="margin:0 0 10px;${label(13, tone.soft, 'letter-spacing:.12em')}">${esc(o.block.tag)}</p>` : ''}
-      <p class="rl-big" style="margin:0;${display(46, tone.text)}">${esc(o.block.big)}</p>
-      ${o.block.small ? `<p style="margin:10px 0 0;${label(18, tone.text, 'letter-spacing:.06em')}">${esc(o.block.small)}</p>` : ''}
-    </td></tr>`
-    : '';
+  const sections = o.sections.filter(Boolean);
 
   return `<!doctype html>
 <html lang="en" xmlns="http://www.w3.org/1999/xhtml">
@@ -159,9 +165,12 @@ export function page(o: Page) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="x-apple-disable-message-reformatting">
+<meta name="format-detection" content="telephone=no, date=no, address=no, email=no">
 <meta name="color-scheme" content="dark">
 <meta name="supported-color-schemes" content="dark">
 <title>${esc(o.heading)}</title>
+<link href="https://fonts.googleapis.com/css2?family=Anton&amp;family=Barlow+Condensed:wght@700&amp;display=swap" rel="stylesheet">
+<link href="https://api.fontshare.com/v2/css?f[]=clash-display@400,700&amp;display=swap" rel="stylesheet">
 <style>
   @font-face { font-family: 'Anton'; src: url('${FONTS}anton-400.woff2') format('woff2'); font-weight: 400; }
   @font-face { font-family: 'Barlow Condensed'; src: url('${FONTS}barlow-condensed-700.woff2') format('woff2'); font-weight: 700; }
@@ -172,9 +181,9 @@ export function page(o: Page) {
   a { color: ${C.lime}; }
   @media (max-width: 620px) {
     .rl-pad { padding-left: 22px !important; padding-right: 22px !important; }
-    .rl-h1 { font-size: 40px !important; }
-    .rl-big { font-size: 36px !important; }
-    .rl-k { width: 38% !important; }
+    .rl-h1 { font-size: 42px !important; }
+    .rl-big { font-size: 40px !important; }
+    .rl-k { width: 36% !important; }
     .rl-btn { width: 100% !important; }
     .rl-btn a { text-align: center !important; }
   }
@@ -183,44 +192,50 @@ export function page(o: Page) {
 <body style="margin:0;padding:0;background:${C.ink}">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all">${esc(o.preheader)}&#8203;&nbsp;&#8203;&nbsp;&#8203;&nbsp;&#8203;&nbsp;&#8203;&nbsp;&#8203;&nbsp;&#8203;&nbsp;&#8203;&nbsp;</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${C.ink}" style="background:${C.ink}">
-<tr><td align="center" style="padding:28px 12px 40px">
+<tr><td align="center" style="padding:24px 12px 40px">
   <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;border-collapse:collapse">
 
-    <tr><td style="padding:0 4px 22px">
+    <tr><td style="padding:0 2px 20px">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
-        <td valign="middle"><img src="${ASSETS}logo.png${V}" width="152" height="33" alt="${esc(o.footer.business)}" style="display:block;border:0;width:152px;height:auto"></td>
-        <td valign="middle" align="right" style="${label(13, o.tone === 'red' ? '#ff6b6e' : o.tone === 'amber' ? C.amber : C.lime, 'letter-spacing:.12em')}">${esc(o.eyebrow)}</td>
+        <td valign="middle"><img src="cid:rl-logo" width="150" height="33" alt="${esc(o.footer.business)}" style="display:block;border:0;width:150px;height:auto;${label(18, C.cream)}"></td>
+        <td valign="middle" align="right" style="${label(15, t.accent)}">${esc(o.eyebrow)}</td>
       </tr></table>
     </td></tr>
 
-    <tr><td bgcolor="${C.forest}" style="background:${C.forest};border:1px solid ${o.tone === 'red' ? 'rgba(210,50,53,.6)' : o.tone === 'amber' ? 'rgba(226,137,35,.5)' : 'rgba(208,254,56,.24)'}">
+    <tr><td bgcolor="${C.forest}" style="background:${C.forest};border:1px solid ${t.border}">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse">
-        ${o.hero ? `<tr><td style="padding:0;line-height:0;font-size:0"><img src="${ASSETS}hero.jpg${V}" width="598" height="299" alt="" style="display:block;width:100%;max-width:598px;height:auto;border:0"></td></tr>` : ''}
-        ${o.hero ? block : ''}
-        <tr><td class="rl-pad" style="padding:${o.hero ? 34 : 36}px 36px ${o.block && !o.hero ? 30 : 8}px">
-          ${o.tag ? `<p style="margin:0 0 16px">${chip(o.tag, o.tone ?? 'lime')}</p>` : ''}
-          <h1 class="rl-h1" style="margin:0;${display(50, C.cream)}">${esc(o.heading)}</h1>
-          ${o.lead ? `<p style="margin:14px 0 0;${body(18, C.sage, 'line-height:1.45')}">${esc(o.lead)}</p>` : ''}
+
+        <tr><td class="rl-pad" bgcolor="${C.forest}" style="background:${C.forest};padding:32px 32px 28px">
+          ${o.tag ? `<p style="margin:0 0 16px;line-height:1">${chip(o.tag, tone)}</p>` : ''}
+          <h1 class="rl-h1" style="margin:0;${display(52, C.cream)}">${esc(o.heading)}</h1>
+          ${o.lead ? `<p style="margin:14px 0 0;${body(17, C.sage)}">${esc(o.lead)}</p>` : ''}
         </td></tr>
-        ${o.hero ? '' : block}
-        <tr><td class="rl-pad" style="padding:30px 36px 6px">
-          ${o.sections.filter(Boolean).map((s) => `<div style="margin:0 0 24px">${s}</div>`).join('')}
-          ${o.cta ? `<div style="margin:4px 0 30px">${button(o.cta.text, o.cta.href)}</div>` : ''}
+
+        <tr><td style="padding:0;line-height:0;font-size:0"><img src="cid:${t.slant}" width="598" height="40" alt="" style="display:block;width:100%;max-width:598px;height:auto;border:0"></td></tr>
+        <tr><td bgcolor="${t.bg}" class="rl-pad" style="background:${t.bg};padding:12px 32px 28px">
+          ${o.block.tag ? `<p style="margin:0 0 8px;${label(15, t.soft)}">${esc(o.block.tag)}</p>` : ''}
+          <p class="rl-big" style="margin:0;${display(48, t.text)}">${esc(o.block.big).replace(/ (\S{1,3})$/, '&nbsp;$1')}</p>
+          ${o.block.small ? `<p style="margin:10px 0 0;${o.block.plain ? body(17, t.text, 'font-weight:700') : label(19, t.text)}">${esc(o.block.small)}</p>` : ''}
         </td></tr>
+
+        ${sections.length || o.cta ? `<tr><td class="rl-pad" style="padding:28px 32px 32px">
+          ${sections.map((s, i) => `<div style="margin:${i ? '20px' : '0'} 0 0">${s}</div>`).join('')}
+          ${o.cta ? `<div style="margin:${sections.length ? '24px' : '0'} 0 0">${button(o.cta.text, o.cta.href, tone)}</div>` : ''}
+        </td></tr>` : ''}
       </table>
     </td></tr>
 
-    <tr><td style="padding:26px 4px 0">
+    <tr><td style="padding:24px 2px 0">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
-        <td valign="top" style="${label(15, C.cream, 'letter-spacing:.1em')}">${esc(o.footer.business)}</td>
-        <td valign="top" align="right" style="${body(13, C.sage, 'line-height:1.6')}">
+        <td valign="top" style="${label(16, C.cream)}">${esc(o.footer.business)}</td>
+        <td valign="top" align="right" style="${body(13, C.sage, 'line-height:20px')}">
           ${o.footer.phone ? `<a href="${esc(phoneHref)}" style="color:${C.sage};text-decoration:none">${esc(phone)}</a>` : ''}
           ${o.footer.phone && site ? '<br>' : ''}
           ${site ? `<a href="${esc(siteHref)}" style="color:${C.sage};text-decoration:none">${esc(site)}</a>` : ''}
         </td>
       </tr></table>
-      <div style="height:1px;background:rgba(181,202,183,.18);margin:16px 0 14px;line-height:1px;font-size:0">&nbsp;</div>
-      <p style="margin:0;${body(12, C.dim, 'line-height:1.5')}">${esc(o.footer.reason)}</p>
+      <div style="height:1px;background:${C.line};margin:16px 0 14px;line-height:1px;font-size:0">&nbsp;</div>
+      <p style="margin:0;${body(12, C.dim, 'line-height:18px')}">${esc(o.footer.reason)}</p>
     </td></tr>
 
   </table>

@@ -3,7 +3,9 @@ Subject: Running low: 3 supplies to reorder
 These 3 hit their reorder point:
 
 • UV Clear Coat: 1 bottle left (reorder at 3 bottles)
+  Reorder: https://example.com/uv-clear-coat
 • 800 grit discs: out (reorder at 10 discs)
+  Reorder: https://example.com/800-grit
 • Masking Tape: 2 rolls left (reorder at 4 rolls)
 
 Update the counts once you restock: https://portal.regenlights.com/#app-settings/inventory

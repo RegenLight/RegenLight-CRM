@@ -61,10 +61,17 @@ Deno.serve(async (req) => {
     if (!items.length) return reply(200, { ok: true, nothing: true });
     const to = await recipients();
     if (!to.length) return reply(200, { ok: true, sent: 0 });
+    // Where each one is bought (Settings → Inventory), for a "Reorder" button.
+    const { data: links } = await admin.from('materials').select('id, buy_url').in('id', items.map((m) => m.id));
+    const buy = new Map<string, string>(((links ?? []) as { id: string; buy_url: string | null }[]).map((l) => [l.id, l.buy_url ?? '']));
+    const reorder = (id: string) => {
+      const url = buy.get(id) ?? '';
+      return /^https?:\/\/\S+$/i.test(url) ? url : undefined;
+    };
     const email = materialsLow({
       business,
       items: items
-        .map((m) => ({ name: m.name, onHand: Number(m.on_hand), reorderAt: Number(m.reorder_at), unit: m.unit ?? '' }))
+        .map((m) => ({ name: m.name, onHand: Number(m.on_hand), reorderAt: Number(m.reorder_at), unit: m.unit ?? '', buyUrl: reorder(m.id) }))
         .sort((a, b) => a.onHand - a.reorderAt - (b.onHand - b.reorderAt)),
     });
     const sent = await sendMail({

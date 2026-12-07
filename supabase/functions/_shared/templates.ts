@@ -76,7 +76,6 @@ export function bookingConfirmed(d: {
     html: page({
       preheader: `${d.tech} will see you ${d.day} at ${d.start}.`,
       eyebrow: 'Appointment confirmed',
-      hero: true,
       block: { tag: 'Your appointment', big: d.day, small: `${d.start} – ${d.end} · about ${d.hours} hrs` },
       tag: 'Confirmed',
       heading: `You're booked, ${name}`,
@@ -221,19 +220,19 @@ export function needsCoverage(d: {
     ]),
     html: page({
       preheader: one ? `${one.when} · ${one.clientName}. Pick who's going.` : `${n} jobs need a technician.`,
-      eyebrow: 'Coverage',
-      tone: 'amber',
-      tag: 'Heads up',
+      eyebrow: 'Not covered',
+      tone: 'red',
+      tag: 'No technician',
       heading: n === 1 ? 'Nobody’s on this job' : `Nobody’s on ${n} jobs`,
       lead: `${n === 1 ? 'It starts' : 'They start'} within the next day. Pick who’s going, or let the client know.`,
       block: { tag: 'Starting soon', big: one ? one.when : `${n} jobs`, small: one ? one.clientName : 'No technician yet' },
       sections: [
         list(
           d.jobs.map((j) => ({
-            title: `${j.when} · ${j.clientName}`,
-            sub: [j.car, j.area].filter(Boolean).join(' · '),
-            tag: j.confirmed ? 'No tech' : 'Not confirmed',
-            tone: j.confirmed ? 'red' : 'amber',
+            title: j.when,
+            sub: [j.clientName, j.car, j.area].filter(Boolean).join(' · '),
+            tag: j.confirmed ? 'No tech' : 'Request',
+            tagTone: j.confirmed ? 'red' : 'quiet',
             href: `${PORTAL}#jobs/upcoming/${j.id}`,
           })),
         ),
@@ -248,7 +247,7 @@ export function needsCoverage(d: {
 
 export function materialsLow(d: {
   business: Business;
-  items: { name: string; onHand: number; reorderAt: number; unit: string }[];
+  items: { name: string; onHand: number; reorderAt: number; unit: string; buyUrl?: string }[];
 }): Email {
   const n = d.items.length;
   const amount = (x: number, unit: string) => `${Number(x.toFixed(2))}${unit ? ` ${unit}${x === 1 || /s$/.test(unit) ? '' : 's'}` : ''}`;
@@ -259,7 +258,7 @@ export function materialsLow(d: {
     text: lines([
       n === 1 ? 'This hit its reorder point:' : `These ${n} hit their reorder point:`,
       '',
-      ...d.items.map((i) => `• ${i.name}: ${i.onHand <= 0 ? 'out' : `${amount(i.onHand, i.unit)} left`} (reorder at ${amount(i.reorderAt, i.unit)})`),
+      ...d.items.map((i) => `• ${i.name}: ${i.onHand <= 0 ? 'out' : `${amount(i.onHand, i.unit)} left`} (reorder at ${amount(i.reorderAt, i.unit)})${i.buyUrl ? `\n  Reorder: ${i.buyUrl}` : ''}`),
       '',
       `Update the counts once you restock: ${PORTAL}#app-settings/inventory`,
     ]),
@@ -279,11 +278,12 @@ export function materialsLow(d: {
             title: i.name,
             sub: `${i.onHand <= 0 ? 'None' : amount(i.onHand, i.unit)} left · reorder at ${amount(i.reorderAt, i.unit)}`,
             tag: i.onHand <= 0 ? 'Out' : 'Low',
-            tone: i.onHand <= 0 ? 'red' : 'amber',
+            tagTone: i.onHand <= 0 ? 'red' : 'amber',
+            action: i.buyUrl ? { text: 'Reorder', href: i.buyUrl, tone: 'amber' } : undefined,
           })),
         ),
       ],
-      cta: { text: 'Open materials', href: `${PORTAL}#app-settings/inventory` },
+      cta: { text: 'Update counts', href: `${PORTAL}#app-settings/inventory` },
       footer: foot(d.business, 'Sent to the owner, admins and managers when a supply drops to its reorder point. Change reorder points in Settings → Inventory.'),
     }),
   };
@@ -306,7 +306,6 @@ export function teamInvite(d: { business: Business; firstName: string; inviter: 
     html: page({
       preheader: `Set a password to get started with ${d.business.name}.`,
       eyebrow: 'Team invite',
-      hero: true,
       block: { tag: 'You’re joining', big: d.business.name, small: d.role ? `As ${d.role}` : 'The team' },
       tag: 'You’re in',
       heading: `Welcome, ${name}`,
@@ -318,7 +317,7 @@ export function teamInvite(d: { business: Business; firstName: string; inviter: 
   };
 }
 
-export function passwordReset(d: { business: Business; firstName: string; link: string }): Email {
+export function passwordReset(d: { business: Business; firstName: string; email?: string; link: string }): Email {
   return {
     subject: `Reset your ${d.business.name} password`,
     text: lines([
@@ -332,7 +331,9 @@ export function passwordReset(d: { business: Business; firstName: string; link: 
     html: page({
       preheader: 'Set a new password for the CRM.',
       eyebrow: 'Password reset',
+      tag: 'Your account',
       heading: 'Reset your password',
+      block: { tag: 'Signing in as', big: d.firstName || 'You', small: d.email || `${d.business.name} CRM`, plain: !!d.email },
       lead: `${d.firstName ? `Hi ${d.firstName}. ` : ''}Tap below to set a new password for the ${d.business.name} CRM.`,
       sections: [],
       cta: { text: 'Set a new password', href: d.link },

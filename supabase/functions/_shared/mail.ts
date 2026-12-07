@@ -10,6 +10,7 @@
 // Resend (only used when the Gmail secrets aren't there):
 //   RESEND_API_KEY, and BOOKING_FROM / ALERT_FROM on a domain verified in Resend.
 import nodemailer from 'npm:nodemailer@6.9.16';
+import { IMAGES } from './email-images.ts';
 
 export type Mail = {
   fromName: string;
@@ -33,7 +34,14 @@ export const mailReady = () => !!gmail() || !!Deno.env.get('RESEND_API_KEY');
 
 export const NOT_SET_UP = 'Add GMAIL_USER and GMAIL_APP_PASSWORD in Supabase → Edge Functions → Secrets.';
 
+/** The pictures this email shows by cid: (its logo and slant), sent inside it. */
+const inline = (html: string) =>
+  [...new Set([...html.matchAll(/cid:([a-z0-9-]+)/g)].map((x) => x[1]))]
+    .filter((cid) => IMAGES[cid])
+    .map((cid) => ({ cid, ...IMAGES[cid] }));
+
 export async function sendMail(m: Mail): Promise<{ ok: true } | { ok: false; message: string }> {
+  const images = inline(m.html);
   const g = gmail();
   if (g) {
     try {
@@ -51,6 +59,7 @@ export async function sendMail(m: Mail): Promise<{ ok: true } | { ok: false; mes
         subject: m.subject,
         text: m.text,
         html: m.html,
+        attachments: images.map((i) => ({ filename: i.file, content: i.data, encoding: 'base64', cid: i.cid, contentDisposition: 'inline' as const })),
       });
       return { ok: true };
     } catch (e) {
@@ -74,6 +83,7 @@ export async function sendMail(m: Mail): Promise<{ ok: true } | { ok: false; mes
       subject: m.subject,
       text: m.text,
       html: m.html,
+      attachments: images.length ? images.map((i) => ({ filename: i.file, content: i.data, content_id: i.cid })) : undefined,
     }),
   });
   if (res.ok) return { ok: true };

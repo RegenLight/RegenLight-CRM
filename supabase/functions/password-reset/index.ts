@@ -82,7 +82,7 @@ Deno.serve(async (req) => {
     fromName: business.name,
     resendFrom: Deno.env.get('BOOKING_FROM') || `${business.name} <team@regenlights.com>`,
     to: [email],
-    ...passwordReset({ business, firstName: member.first_name ?? '', link: made.properties.action_link }),
+    ...passwordReset({ business, firstName: member.first_name ?? '', email, link: made.properties.action_link }),
   });
   if (!sent.ok) return reply(502, { error: 'email_failed' });
   return reply(200, { ok: true });
