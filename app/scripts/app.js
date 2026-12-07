@@ -19,6 +19,7 @@ import { profilePage } from './pages/profile.js';
 import { jobPage } from './pages/job.js';
 import { CLIENT_PAGES, clientPage } from './pages/clients.js';
 import { avatar } from './pages/ui.js';
+import { swipeUp, wipe } from './swipeup.js';
 
 /* ---------- helpers ---------- */
 
@@ -585,9 +586,26 @@ document.getElementById('view').addEventListener('submit', async (event) => {
     return;
   }
   signInNotice = null;
-  await refresh();
-  window.scrollTo(0, 0);
+  // The lime swipe-up, with the app drawn underneath it.
+  await swipeUp({
+    ...welcomeWords(),
+    covered: async () => {
+      await refresh();
+      revealActiveTab();
+      window.scrollTo(0, 0);
+    },
+  });
 });
+
+/** The words on the swipe-up when you sign in or open the app. */
+function welcomeWords() {
+  const hour = new Date().getHours();
+  return {
+    tag: 'Regen Light',
+    big: hour < 12 ? 'Good<br>morning' : hour < 17 ? 'Good<br>afternoon' : 'Good<br>evening',
+    sub: new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }),
+  };
+}
 
 /* ---------- other tabs (not designed yet) ---------- */
 
@@ -985,12 +1003,17 @@ bookingSheet.addEventListener('close', () => {
 });
 
 window.addEventListener('hashchange', () => {
-  render();
-  revealActiveTab();
-  // A link to one job ("#jobs/upcoming/1042") shows that job; anything else starts at the top.
-  const focused = view.querySelector('.job-row.is-focused');
-  if (focused) focused.scrollIntoView({ block: 'center' });
-  else window.scrollTo(0, 0);
+  const show = () => {
+    render();
+    revealActiveTab();
+    // A link to one job ("#jobs/upcoming/1042") shows that job; anything else starts at the top.
+    const focused = view.querySelector('.job-row.is-focused');
+    if (focused) focused.scrollIntoView({ block: 'center' });
+    else window.scrollTo(0, 0);
+  };
+  // Moving between pages: the lime swipe-up, quick and without words (not on the sign-in screen).
+  if (document.body.classList.contains('is-locked')) show();
+  else wipe(show);
 });
 
 // A refresh always opens at the top of the page. Left to the browser, it puts back the old
@@ -999,11 +1022,14 @@ if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 
 // Read the data, then keep it current: every minute, and whenever the app comes back on screen.
 // Back from an email link (invite, password reset, email change)? Sign in with it first.
+// Opening the app while signed in: the swipe-up covers the screen while it loads.
+const firstLoad = () => (hasSavedSession() ? swipeUp({ ...welcomeWords(), covered: refresh }) : refresh());
+
 takeRedirect()
   .then((notice) => {
     if (notice) signInNotice = notice;
   })
-  .then(refresh)
+  .then(firstLoad)
   .then(() => {
     // A link that worked for someone already signed in: say so on the page they land on.
     if (signInNotice && currentData()?.mode === 'live') {
@@ -1019,3 +1045,11 @@ setInterval(refresh, 60 * 1000);
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') refresh();
 });
+
+function hasSavedSession() {
+  try {
+    return Boolean(localStorage.getItem('pl.session') || sessionStorage.getItem('pl.session'));
+  } catch {
+    return false;
+  }
+}

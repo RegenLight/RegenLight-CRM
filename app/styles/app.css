@@ -3177,49 +3177,6 @@ fieldset.field {
 }
 
 /* "Restoration complete" */
-.jd-celebrate {
-  position: fixed;
-  inset: 0;
-  z-index: 100;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  text-align: center;
-  background: var(--pl-color-accent);
-  color: var(--pl-color-text-on-accent);
-  animation: jd-celebrate 1.7s ease forwards;
-}
-
-.jd-celebrate__tag {
-  padding: 4px 10px;
-  font-family: var(--pl-font-label);
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  background: var(--pl-color-text-on-accent);
-  color: var(--pl-color-accent);
-}
-
-.jd-celebrate__big {
-  font-family: var(--pl-font-display);
-  font-size: clamp(3rem, 12vw, 6rem);
-  line-height: 0.95;
-  text-transform: uppercase;
-}
-
-.jd-celebrate__sub {
-  font-size: var(--pl-font-body-l);
-}
-
-@keyframes jd-celebrate {
-  0% { opacity: 0; transform: scale(1.04); }
-  12% { opacity: 1; transform: none; }
-  80% { opacity: 1; }
-  100% { opacity: 0; }
-}
-
 /* ---------- Clients ---------- */
 
 .cl {
@@ -3431,11 +3388,6 @@ fieldset.field {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .jd-celebrate {
-    display: none;
-  }
-}
 
 /* Details: Text / Call right on the phone row, and who's going */
 .jd-rows li > .jd-rows__text {
@@ -3990,5 +3942,66 @@ a.jd-rows__hint,
   .cs-icon:not(:disabled):hover {
     color: var(--pl-color-text-primary);
     border-color: var(--pl-color-border-accent);
+  }
+}
+
+/* ---------- The lime swipe-up (from the original artifact) ----------
+   Job complete, signing in, opening the app, and (without words) moving between pages.
+   Taller than the screen so the slanted top edge shows while it moves, never while it
+   covers. Moved by scripts/swipeup.js. */
+.swipeup {
+  position: fixed;
+  top: -14vh;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 12px;
+  padding: 14vh max(var(--pl-gutter), env(safe-area-inset-right, 0px)) 0 max(var(--pl-gutter), env(safe-area-inset-left, 0px));
+  color: var(--pl-color-text-on-accent);
+  background: var(--pl-color-accent);
+  clip-path: polygon(0 6%, 42% 12%, 100% 0, 100% 100%, 0 100%);
+  transform: translateY(100%);
+  will-change: transform;
+}
+
+.swipeup__tag {
+  padding: 3px 9px;
+  font-family: var(--pl-font-label);
+  font-weight: 700;
+  font-size: 0.875rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--pl-color-accent);
+  background: var(--pl-color-text-on-accent);
+}
+
+.swipeup__big {
+  font-family: var(--pl-font-display);
+  font-size: clamp(3.625rem, 9vw + 1rem, 7.5rem);
+  line-height: 0.92;
+  text-transform: uppercase;
+}
+
+.swipeup__sub {
+  font-weight: 500;
+  font-size: var(--pl-font-body-l);
+}
+
+@media (min-width: 1024px) {
+  .swipeup--words {
+    padding-left: max(var(--pl-gutter), 8vw);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .swipeup {
+    clip-path: none;
+    transform: none;
+    opacity: 0;
   }
 }

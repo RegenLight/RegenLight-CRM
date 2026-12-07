@@ -11,6 +11,7 @@
  * Reached at "#jobs/<section>/<id>". Everything is saved as you go.
  */
 import { getJob, saveJob, setJobPhoto, getBusiness, getTeam, getMaterials, applyMaterials, getCarHistory, DEFAULT_STEPS } from '../data/records.js';
+import { swipeUp } from '../swipeup.js';
 import { esc, money, clock, shortDay, longDay, dialable, ICONS, ROLE_LABELS } from './ui.js';
 
 const STAGES = [
@@ -626,11 +627,18 @@ export const jobPage = {
     const complete = async () => {
       const job = state.job;
       const now = new Date();
-      celebrate(firstName(job.clientName), shortVehicle(job.vehicle));
-      await save(
-        { status: 'completed', completedAt: now, workSeconds: elapsedSeconds(job, now.getTime()), timerStartedAt: null },
-        'Job complete. Send them their results.',
-      );
+      await swipeUp({
+        tag: 'Job complete',
+        big: 'Restoration<br>complete',
+        sub: `${job.clientName} · ${vehicleText(job.vehicle) || shortVehicle(job.vehicle)} · warranty starts today`,
+        covered: async () => {
+          await save(
+            { status: 'completed', completedAt: now, workSeconds: elapsedSeconds(job, now.getTime()), timerStartedAt: null },
+            'Job complete. Send them their results.',
+          );
+          window.scrollTo(0, 0);
+        },
+      });
       // Take what it used off inventory (once, even if the job is reopened and finished again).
       if (state.job.status === 'completed' && !state.job.materialsAppliedAt) {
         try {
@@ -856,14 +864,3 @@ export const jobPage = {
     }, 1000);
   },
 };
-
-/** The full-screen lime "Restoration complete" moment. */
-function celebrate(name, vehicle) {
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const el = document.createElement('div');
-  el.className = 'jd-celebrate';
-  el.setAttribute('aria-hidden', 'true');
-  el.innerHTML = `<span class="jd-celebrate__tag">Job complete</span><span class="jd-celebrate__big">Restoration<br>complete</span><span class="jd-celebrate__sub">${esc(name)}’s ${esc(vehicle)}</span>`;
-  document.body.append(el);
-  setTimeout(() => el.remove(), 1700);
-}
