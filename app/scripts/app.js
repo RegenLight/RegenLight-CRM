@@ -154,13 +154,17 @@ function dataNote(data) {
 
 /* ---------- Today tab ---------- */
 
+const COMING_MAX = 8; // booked jobs listed under Next up before "All upcoming"
+
 function renderToday(data, now) {
   const s = schedule(data, now);
   const weekTotal = s.weekJobs.length;
   const dateLabel = now.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
-  // The job on now, else the next one today, else the next one at all.
-  const next = s.todayJobs.find((j) => j.end > now) ?? s.upcoming[0];
-  const laterToday = s.todayJobs.filter((j) => j.end > now && j !== next);
+  // The booked job on now, else the next one; then everything booked after it.
+  const next = s.booked[0];
+  const coming = s.booked.slice(1, 1 + COMING_MAX);
+  const more = s.booked.length - 1 - coming.length;
+  const allToday = coming.every((j) => j.start.toDateString() === now.toDateString());
 
   return `
     <section class="today-hero" data-part="today-hero">
@@ -196,11 +200,6 @@ function renderToday(data, now) {
 
     ${next ? nextUp(next, now) : ''}
 
-    ${laterToday.length ? `
-    <section class="section" aria-labelledby="later-title">
-      <h2 class="section__title" id="later-title">Later Today</h2>
-      <ol class="job-list">${laterToday.map((job) => jobRow(job, now)).join('')}</ol>
-    </section>` : ''}
 
     ${s.coverage.length ? `
     <div class="section section--tight">
@@ -226,11 +225,18 @@ function renderToday(data, now) {
       </a>
     </div>` : ''}
 
+    ${coming.length ? `
+    <section class="section coming-head" aria-labelledby="coming-title">
+      <h2 class="section__title" id="coming-title">${allToday ? 'Later Today' : 'Coming Up'}</h2>
+    </section>
+    ${dayList(coming, now)}
+    ${more > 0 ? `<div class="section"><a class="btn coming-more" href="#jobs/upcoming">All upcoming · ${more} more</a></div>` : ''}` : ''}
+
     <section class="section section--last" aria-labelledby="todo-title">
       <h2 class="section__title" id="todo-title">To-Do List</h2>
       <ul class="todo-grid">
         ${todoCard(s.requests.length, s.requests.length === 1 ? 'Request' : 'Requests', 'Confirm the booking', '#jobs/needs-attention')}
-        ${todoCard(s.confirmed.length, 'Confirmed', 'Booked and coming up', '#jobs/upcoming')}
+        ${todoCard(s.confirmed.length, 'Confirmed', 'Booked, not done yet', '#jobs/upcoming')}
         ${todoCard(s.unpaid.length, 'Unpaid', 'Done, not paid yet', '#jobs/needs-attention')}
       </ul>
     </section>

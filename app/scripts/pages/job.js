@@ -17,7 +17,7 @@
  */
 import {
   getJob, saveJob, setJobPhoto, getBusiness, getTeam, getMaterials, applyMaterials, getCarHistory, DEFAULT_STEPS,
-  getStaffAvailability, suggestTimes, callOut, notifyCallout, notifyBooking,
+  getStaffAvailability, suggestTimes, notifyBooking,
 } from '../data/records.js';
 import { photoUrl } from '../data/api.js';
 import { swipeUp } from '../swipeup.js';
@@ -387,7 +387,7 @@ function techCard(job) {
         <span class="tp__text"><b>${esc(nameOf(id))}${id === job.me ? ' <i>(you)</i>' : ''}</b><span>Assigned</span></span>
         <span class="jd-tech__lock" aria-label="Locked in">${ICONS.lock}</span>
       </div>
-      <button class="jd-ghost jd-ghost--danger" type="button" data-job="callout">${ICONS.alert}<span>Called out</span></button>`;
+      ${cta('Need to reschedule', { action: 'resched', tone: 'danger', icon: ICONS.calendar })}`;
 }
 
 function bookedStage(job, state) {
@@ -399,8 +399,7 @@ function bookedStage(job, state) {
       <p class="jd-sub">${esc(blockText(job))}</p>
       ${techCard(job)}
     </section>
-    ${cta('Start job', { action: 'start', icon: ICONS.play })}
-    ${cta('Need to reschedule', { action: 'resched', tone: 'danger', icon: ICONS.calendar })}`;
+    ${cta('Start job', { action: 'start', icon: ICONS.play })}`;
 }
 
 /** Confirmed, but nobody's on it: someone called out (or it was never assigned). */
@@ -435,11 +434,18 @@ function timeSelect(value, attr) {
           </select>`;
 }
 
+/** Why a booked job has to move: the first line of the text. */
+const RESCHED_WHY = {
+  ours: ['Something came up', (when) => `Something came up on our end, so we need to move your ${when} appointment.`],
+  weather: ['Weather', (when) => `The weather isn't looking good for your ${when} appointment, so we need to move it.`],
+};
+
 function offerMessage(job, slots, business, user, resched = false) {
   const from = user.firstName ? `${user.firstName} with ${business.name}` : business.name;
   const list = slots.filter(Boolean).map((t, i) => `${i + 1}) ${shortDay(t.start)} at ${clock(t.start)}`).join('\n');
   if (resched) {
-    return `Hi ${firstName(job.clientName)}, it's ${from}. Something came up on our end, so we need to move your ${shortDay(job.start)} at ${clock(job.start)} appointment. Here are 3 new times:
+    const why = (RESCHED_WHY[resched] ?? RESCHED_WHY.ours)[1](`${shortDay(job.start)} at ${clock(job.start)}`);
+    return `Hi ${firstName(job.clientName)}, it's ${from}. ${why} Here are 3 new times:
 
 ${list}
 
@@ -456,13 +462,18 @@ function offerPanel(job, o) {
   const tel = dialable(job.phone);
   const first = firstName(job.clientName);
   if (!o.slots) {
-    return `<section class="jd-card jd-offer"><div class="jd-card__head"><p class="eyebrow">${o.resched ? 'Reschedule' : 'Offer three times'}</p></div><p class="jd-muted">Finding open times…</p></section>`;
+    return `<section class="jd-card jd-offer"><div class="jd-card__head">${o.resched ? '<span class="jd-resched-tag">Reschedule</span>' : '<p class="eyebrow">Offer three times</p>'}</div><p class="jd-muted">Finding open times…</p></section>`;
   }
   const ready = o.slots.every(Boolean);
   const body = encodeURIComponent(o.message);
   return `
     <section class="jd-card jd-offer" aria-label="${o.resched ? 'Reschedule' : 'Offer three times'}">
-      <div class="jd-card__head"><p class="eyebrow">${o.resched ? 'Reschedule · send 3 new times' : 'Offer three times'}</p><span class="jd-muted">${o.resched ? 'Now' : 'They asked for'} ${esc(shortDay(job.start))}, ${esc(clock(job.start))}</span></div>
+      ${o.resched
+        ? `<div class="jd-card__head"><span class="jd-resched-tag">Reschedule</span></div>
+      <div class="jc-two" role="group" aria-label="Reason">
+        ${Object.entries(RESCHED_WHY).map(([k, [label]]) => `<button type="button" data-job="resched-why" data-why="${k}" aria-pressed="${o.resched === k}">${esc(label)}</button>`).join('')}
+      </div>`
+        : `<div class="jd-card__head"><p class="eyebrow">Offer three times</p><span class="jd-muted">They asked for ${esc(shortDay(job.start))}, ${esc(clock(job.start))}</span></div>`}
       <div class="jd-slots">
         ${o.slots.map((t, i) => `
         <div class="jd-slot${t ? ' is-on' : ''}">
@@ -488,26 +499,6 @@ function offerPanel(job, o) {
         <a class="jd-square${job.email && ready ? '' : ' is-off'}" ${job.email && ready ? `href="mailto:${esc(job.email)}?subject=${encodeURIComponent(o.resched ? 'New times for your appointment' : 'A few times for your appointment')}&body=${body}"` : 'aria-disabled="true"'} data-job="offer-send" data-how="email" data-offer-link="mail">${ICONS.mail}<span>Email</span></a>
       </div>
       <button class="btn btn--quiet" type="button" data-job="offer-close">Never mind</button>
-    </section>`;
-}
-
-/* ---------- technician called out ---------- */
-
-function calloutPanel(job, c) {
-  const who = firstOf(job.assignedTo);
-  return `
-    <section class="jd-card jd-card--alert jd-callout" aria-label="Called out">
-      <div class="jd-card__head"><span class="jd-alert-tag">${ICONS.alert}Called out</span></div>
-      <p class="jd-big">${esc(shortDay(job.start))}</p>
-      <p class="jd-sub">${esc(blockText(job))}</p>
-      <div class="field"><span class="field__label">${esc(who)} is out for</span>
-        <div class="jc-two" role="group" aria-label="Out for">
-          <button type="button" data-job="co-whole" data-v="0" aria-pressed="${!c.whole}">Just this job</button>
-          <button type="button" data-job="co-whole" data-v="1" aria-pressed="${c.whole}">The whole day</button>
-        </div>
-      </div>
-      ${cta(`Mark ${who} out`, { action: 'co-save', tone: 'danger', icon: ICONS.alert })}
-      <button class="btn btn--quiet" type="button" data-job="co-close">Never mind</button>
     </section>`;
 }
 
@@ -631,9 +622,8 @@ function dayStage(job) {
         <span class="jd-timer__clock${running ? ' is-running' : ''}" data-clock>${hms(elapsedSeconds(job))}</span>
         <button class="btn${running ? '' : ' btn--primary'}" type="button" data-job="${running ? 'pause' : 'resume'}">${running ? 'Pause' : 'Resume'}</button>
       </div>
-      ${job.assignedTo ? techCard(job) : ''}
+      ${job.assignedTo ? techCard(job) : cta('Need to reschedule', { action: 'resched', tone: 'danger', icon: ICONS.calendar })}
     </section>
-    ${cta('Need to reschedule', { action: 'resched', tone: 'danger', icon: ICONS.calendar })}
     ${photosBlock(job)}
     ${checklistBlock(job)}
     ${slider('complete', 'Swipe to complete', { ready, lockedText: `Still needed: ${left.join(', ')}`, aria: 'Complete job' })}
@@ -788,9 +778,8 @@ function view(state, data) {
       ${stage === 'closed' ? '' : stepper(stage)}
       ${head(job)}
       ${state.offer ? offerPanel(job, state.offer) : ''}
-      ${state.callout ? calloutPanel(job, state.callout) : ''}
       ${stage === 'day' || stage === 'wrap' || stage === 'paid' ? '' : contact(job)}
-      ${state.offer || state.callout ? '' : body}
+      ${state.offer ? '' : body}
       ${stage === 'day' || stage === 'wrap' || stage === 'paid' ? `<div class="jd-after">${contact(job)}</div>` : ''}
       ${stage === 'wrap' || stage === 'paid' ? checklistBlock(job, true) : ''}
       <section class="jd-block"><h2 class="jd-h2">Details</h2>${details(job, team, state.carHistory)}</section>
@@ -900,7 +889,7 @@ export const jobPage = {
     /** Three open times to text them: for a new request, or to move a booked job. */
     const openOffer = async (resched) => {
       const o = { slots: null, pool: [], next: 3, editing: null, message: '', resched };
-      Object.assign(state, { offer: o, callout: null, pick: null });
+      Object.assign(state, { offer: o, pick: null });
       draw();
       window.scrollTo({ top: 0, behavior: 'smooth' });
       try {
@@ -1128,48 +1117,6 @@ export const jobPage = {
         if (state.other && !TIMES.includes(state.other.time)) state.other.time = '09:00';
         state.chosen = state.other ? at(state.other.day, state.other.time) : null;
         draw();
-      } else if (what === 'callout') {
-        state.callout = { whole: true };
-        draw();
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-      } else if (what === 'co-whole') {
-        state.callout.whole = button.dataset.v === '1';
-        draw();
-      } else if (what === 'co-close') {
-        state.callout = null;
-        draw();
-      } else if (what === 'co-save') {
-        const c = state.callout;
-        const who = firstOf(job.assignedTo);
-        button.disabled = true;
-        el.setAttribute('aria-busy', 'true');
-        try {
-          const res = await callOut(data, job, null, c.whole);
-          state.job = (await getJob(data, job.id)) ?? state.job;
-          availCache.clear();
-          Object.assign(state, { callout: null, pick: null });
-          draw();
-          window.scrollTo(0, 0);
-          ctx.refresh();
-          let mail;
-          try {
-            mail = await notifyCallout(data, state.job);
-          } catch (error) {
-            mail = { error: error.status === 503 ? 'not_configured' : 'failed', message: error.message };
-          }
-          const more = res?.otherJobs ? ` ${res.otherJobs} more job${res.otherJobs === 1 ? '' : 's'} that day need coverage too.` : '';
-          const note = mail?.ok
-            ? ` Emergency email sent to ${mail.sent} ${mail.sent === 1 ? 'person' : 'people'}.`
-            : mail?.error === 'sample' ? ' (Sample mode: no email sent.)'
-              : mail?.error === 'not_configured' ? ' The emergency email isn’t switched on yet.'
-                : ` The email didn’t send${mail?.message ? `: ${mail.message}` : ''}.`;
-          ctx.toast(`${who} is out. This job needs coverage.${more}${note}`);
-        } catch (error) {
-          button.disabled = false;
-          ctx.toast(error.message || 'Couldn’t save. Try again.');
-        } finally {
-          el.removeAttribute('aria-busy');
-        }
       } else if (what === 'decline') {
         if (confirm(`Decline ${firstName(job.clientName)}’s booking? It comes off the schedule.`)) save({ status: 'cancelled' }, 'Booking declined.');
       } else if (what === 'cancel') {
@@ -1219,7 +1166,11 @@ export const jobPage = {
         delete checklist[key];
         save({ extraSteps: job.extraSteps.filter((st) => st.key !== key), checklist }, 'Step removed.');
       } else if (what === 'resched') {
-        openOffer(true);
+        openOffer('ours');
+      } else if (what === 'resched-why') {
+        state.offer.resched = button.dataset.why;
+        refreshOffer();
+        draw();
       } else if (what === 'copy-message') {
         copy(state.message, 'Message copied. Paste it into a text or email.');
         if (!job.linkSentAt) save({ linkSentAt: now });

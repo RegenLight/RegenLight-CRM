@@ -4221,6 +4221,19 @@ a.jd-rows__hint,
   border-color: var(--pl-color-border-accent-subtle);
 }
 
+/* Reschedule: neon label, black text */
+.jd-resched-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 12px;
+  font-family: var(--pl-font-display);
+  font-size: 1.375rem;
+  line-height: 1;
+  text-transform: uppercase;
+  color: var(--pl-color-text-on-accent);
+  background: var(--pl-color-accent);
+}
+
 /* Locked in: just the lock, in a lime square */
 .jd-tech__lock {
   display: grid;
@@ -4572,4 +4585,14 @@ button.jd-slot {
   .who__row[aria-disabled='true'] .who__radio {
     display: none; /* the status rectangle already says why */
   }
+}
+
+/* Today: the booked jobs after Next up, under the alerts */
+.coming-head {
+  padding-bottom: 0;
+}
+
+.coming-more {
+  width: 100%;
+  justify-content: center;
 }
