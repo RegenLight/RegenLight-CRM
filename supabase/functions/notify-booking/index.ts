@@ -5,12 +5,11 @@
 //   → { ok: true }, { ok: false, error: 'no_email' | 'off' }, or { error: 'not_configured' } (503)
 //     until the email key is added.
 //
-// Sends through Resend (resend.com), like the call-out alert. Supabase → Edge Functions → Secrets:
-//   RESEND_API_KEY   the API key (never in the CRM's code)
-//   BOOKING_FROM     optional, e.g. "Regen Light <bookings@regenlights.com>"; the domain has to
-//                    be verified in Resend. Replies go to the business email in Settings.
+// Sends through Gmail (GMAIL_USER + GMAIL_APP_PASSWORD) or Resend: see ../_shared/mail.ts.
+// Replies go to the business email in Settings.
 // Runs with the project's service-role key, which only exists here on the server.
 import { createClient } from 'jsr:@supabase/supabase-js@2';
+import { mailReady, NOT_SET_UP, sendMail } from '../_shared/mail.ts';
 
 const PORTAL = 'https://portal.regenlights.com/';
 const ALLOWED_ORIGINS = new Set([
@@ -84,12 +83,8 @@ Deno.serve(async (req) => {
   const confirmBy = (settings?.communication as Record<string, unknown> | null)?.confirm_by;
   if (Array.isArray(confirmBy) && !confirmBy.includes('email')) return reply(200, { ok: false, error: 'off' });
 
-  const key = Deno.env.get('RESEND_API_KEY');
-  if (!key) {
-    return reply(503, {
-      error: 'not_configured',
-      message: 'Confirmation emails aren’t switched on yet. Add RESEND_API_KEY in Supabase → Edge Functions → Secrets.',
-    });
+  if (!mailReady()) {
+    return reply(503, { error: 'not_configured', message: `Confirmation emails aren’t switched on yet. ${NOT_SET_UP}` });
   }
 
   const { data: tech } = await admin.from('staff_members').select('name, first_name').eq('user_id', job.assigned_to).maybeSingle();
@@ -151,21 +146,15 @@ Deno.serve(async (req) => {
   <p style="max-width:560px;margin:12px auto 0;color:rgba(181,202,183,.52);font:12px Arial,sans-serif">${esc(business)}${settings?.website ? ` · ${esc(settings.website)}` : ''}</p>
 </body></html>`;
 
-  const res = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      from: Deno.env.get('BOOKING_FROM') || `${business} <bookings@regenlights.com>`,
-      to: [to],
-      reply_to: settings?.business_email || undefined,
-      subject,
-      text,
-      html,
-    }),
+  const sent = await sendMail({
+    fromName: business,
+    resendFrom: Deno.env.get('BOOKING_FROM') || `${business} <bookings@regenlights.com>`,
+    to: [to],
+    replyTo: settings?.business_email || undefined,
+    subject,
+    text,
+    html,
   });
-  if (!res.ok) {
-    const detail = await res.json().catch(() => ({}));
-    return reply(502, { error: 'email_failed', message: String((detail as Record<string, unknown>).message ?? `Email service answered ${res.status}`) });
-  }
+  if (!sent.ok) return reply(502, { error: 'email_failed', message: sent.message });
   return reply(200, { ok: true });
 });

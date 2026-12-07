@@ -4,12 +4,10 @@
 //   POST { job_id }   from the CRM, right after "Technician called out" is saved.
 //   → { ok: true, sent }   or { error: 'not_configured' } (503) until the email key is added.
 //
-// Sends through Resend (resend.com). Set these in Supabase → Edge Functions → Secrets:
-//   RESEND_API_KEY   the API key (never in the CRM's code)
-//   ALERT_FROM       optional, e.g. "Regen Light Alerts <alerts@regenlights.com>"; the
-//                    domain has to be verified in Resend.
+// Sends through Gmail (GMAIL_USER + GMAIL_APP_PASSWORD) or Resend: see ../_shared/mail.ts.
 // Runs with the project's service-role key, which only exists here on the server.
 import { createClient } from 'jsr:@supabase/supabase-js@2';
+import { mailReady, NOT_SET_UP, sendMail } from '../_shared/mail.ts';
 
 const PORTAL = 'https://portal.regenlights.com/';
 const ALLOWED_ORIGINS = new Set([
@@ -73,12 +71,8 @@ Deno.serve(async (req) => {
     return reply(409, { error: 'too_late', message: 'That call-out was a while ago; no new email sent.' });
   }
 
-  const key = Deno.env.get('RESEND_API_KEY');
-  if (!key) {
-    return reply(503, {
-      error: 'not_configured',
-      message: 'The emergency email isn’t switched on yet. Add RESEND_API_KEY in Supabase → Edge Functions → Secrets.',
-    });
+  if (!mailReady()) {
+    return reply(503, { error: 'not_configured', message: `The emergency email isn’t switched on yet. ${NOT_SET_UP}` });
   }
 
   const [{ data: settings }, { data: managers }, { data: tech }] = await Promise.all([
@@ -140,20 +134,14 @@ Deno.serve(async (req) => {
   <p style="max-width:560px;margin:12px auto 0;color:rgba(181,202,183,.52);font:12px Arial,sans-serif">${esc(business)} CRM · sent because a technician was marked out.</p>
 </body></html>`;
 
-  const res = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      from: Deno.env.get('ALERT_FROM') || `${business} Alerts <alerts@regenlights.com>`,
-      to: [...emails],
-      subject,
-      text,
-      html,
-    }),
+  const sent = await sendMail({
+    fromName: `${business} Alerts`,
+    resendFrom: Deno.env.get('ALERT_FROM') || `${business} Alerts <alerts@regenlights.com>`,
+    to: [...emails],
+    subject,
+    text,
+    html,
   });
-  if (!res.ok) {
-    const detail = await res.json().catch(() => ({}));
-    return reply(502, { error: 'email_failed', message: String((detail as Record<string, unknown>).message ?? `Email service answered ${res.status}`) });
-  }
+  if (!sent.ok) return reply(502, { error: 'email_failed', message: sent.message });
   return reply(200, { ok: true, sent: emails.size });
 });
