@@ -237,7 +237,7 @@ function whoRow(job, team) {
 /* ---------- who's going: the team picker ---------- */
 
 /** Status rectangle: words and colour for why someone can or can't go. */
-const STATUS = {
+export const STATUS = {
   available: ['Available', 'ok'],
   booked: ['Booked', 'amber'],
   sick: ['Sick', 'red'],
@@ -248,7 +248,7 @@ const STATUS = {
   called_out: ['Called out', 'red'],
 };
 const people = new Map(); // user_id -> { name, first_name, avatar_path }
-const faces = new Map(); // user_id -> photo URL
+export const faces = new Map(); // user_id -> photo URL
 const nameOf = (id) => people.get(id)?.name || people.get(id)?.first_name || 'Team member';
 const firstOf = (id) => people.get(id)?.first_name || firstName(nameOf(id));
 const initials = (name = '') => name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? '').join('') || '?';
@@ -263,7 +263,7 @@ const face = (id, name) => `<span class="tp__face">${faces.get(id) ? `<img src="
  * "Who's going?": everyone on the team, one row each (photo, name, their hours that day).
  * Anyone who can't go is greyed out with a lock and why; tap a free person to pick them.
  */
-function picker(rows, pick, me, hours) {
+export function picker(rows, pick, me, hours) {
   if (!rows) return '<p class="who__loading">Checking who’s free…</p>';
   const label = (r) => `${esc(r.name || r.first_name || 'Team member')}${r.user_id === me ? ' <i>(you)</i>' : ''}`;
   const why = (r) => (r.status === 'hours' ? `${r.detail} · job needs ${hours} hrs` : (r.detail || '').replace(' (Called out)', ''));
@@ -284,7 +284,7 @@ function picker(rows, pick, me, hours) {
 }
 
 /** Drag the thumb to the end to do it (book, reassign, complete). */
-function slider(action, label, { ready, lockedText, aria }) {
+export function slider(action, label, { ready, lockedText, aria }) {
   return `
     <div class="jd-swipe${ready ? '' : ' is-locked'}" data-swipe="${action}">
       <span class="jd-swipe__fill"></span>

@@ -16,9 +16,11 @@ import {
 import { SETTINGS_PAGES } from './pages/settings.js';
 import { teamPage } from './pages/team.js';
 import { profilePage } from './pages/profile.js';
-import { jobPage } from './pages/job.js';
+import { jobPage, picker, slider, STATUS, faces } from './pages/job.js';
+import { getStaffAvailability, notifyBooking } from './data/records.js';
+import { photoUrl } from './data/api.js';
 import { CLIENT_PAGES, clientPage } from './pages/clients.js';
-import { avatar, mapsAttrs, ICONS } from './pages/ui.js';
+import { avatar, mapsAttrs, ICONS, shortDay, clock } from './pages/ui.js';
 import { swipeUp, wipe } from './swipeup.js';
 
 /* ---------- helpers ---------- */
@@ -1084,6 +1086,7 @@ function loadBookingForm() {
         onBooked: (result) => {
           lastBooking = result;
         },
+        onReview: (info, send) => openWho(info, send),
       });
     })
     .catch(() => {
@@ -1093,6 +1096,206 @@ function loadBookingForm() {
     });
   return bookingLoad;
 }
+
+/* After the client's details: "Who's going?", then slide to book. Saved as a confirmed
+   appointment with that person on it (not a request), and the client gets their email. */
+const bookingWho = document.getElementById('booking-who');
+let review = null; // { info, send, rows, pick, busy }
+const firstOf = (r) => r?.first_name || (r?.name || '').trim().split(/\s+/)[0] || 'They';
+
+function showWho(on) {
+  bookingWho.hidden = !on;
+  bookingRoot.hidden = on;
+}
+
+function closeWho() {
+  review = null;
+  showWho(false);
+  bookingWho.textContent = '';
+}
+
+function loadWho() {
+  const r = review;
+  r.rows = null;
+  const d = currentData();
+  getStaffAvailability(d, new Date(r.info.slotStart), r.info.minutes)
+    .then((rows) => rows)
+    .catch(() => (d?.team ?? []).map((m) => ({ ...m, status: 'available', detail: 'Couldn’t check their schedule' })))
+    .then((rows) => {
+      if (review !== r) return;
+      r.rows = rows;
+      // Only one person free: they're picked already.
+      const free = rows.filter((x) => x.status === 'available');
+      if (!free.some((x) => x.user_id === r.pick)) r.pick = free.length === 1 ? free[0].user_id : null;
+      rows.forEach((m) => {
+        if (!m.avatar_path || faces.has(m.user_id)) return;
+        faces.set(m.user_id, null);
+        photoUrl(m.avatar_path)
+          .then((url) => {
+            if (!url) return;
+            faces.set(m.user_id, url);
+            if (review === r) drawWho();
+          })
+          .catch(() => {});
+      });
+      drawWho();
+    });
+}
+
+function openWho(info, send) {
+  review = { info, send, rows: null, pick: null, busy: false };
+  showWho(true);
+  drawWho();
+  bookingWho.scrollTop = 0;
+  loadWho();
+}
+
+function drawWho() {
+  const r = review;
+  if (!r) return;
+  const start = new Date(r.info.slotStart);
+  const hours = Math.round((r.info.minutes / 60) * 10) / 10;
+  const free = r.rows ? r.rows.filter((x) => x.status === 'available').length : null;
+  const pick = r.rows?.find((x) => x.user_id === r.pick && x.status === 'available') ?? null;
+  const nobody = r.rows && !free;
+  const locked = r.busy ? 'Booking…' : !r.rows ? 'Checking who’s free…' : nobody ? 'Nobody’s free then' : 'Pick who’s going first';
+  const focused = document.activeElement?.closest?.('.who__row')?.dataset.user;
+  bookingWho.innerHTML = `
+    <div class="booking-who__scroll">
+      <section class="jd-card">
+        <div class="jd-card__head"><p class="eyebrow">New appointment</p><span class="jd-muted">${hours}-hour block</span></div>
+        <p class="jd-big">${esc(shortDay(start))} · ${esc(clock(start))}</p>
+        <p class="jd-sub"><b>${esc(r.info.name)}</b>${r.info.vehicle ? ` · ${esc(r.info.vehicle)}` : ''}</p>
+      </section>
+      <section class="jd-who">
+        <div class="jd-card__head"><h2 class="jd-h2">Who’s going?</h2>${r.rows ? `<span class="jd-muted">${free} of ${r.rows.length} free</span>` : ''}</div>
+        ${picker(r.rows, pick, currentData()?.user?.id, hours)}
+        ${nobody ? `<p class="jd-warn">${ICONS.alert}<span>Nobody’s free for this block. Go back and pick another time.</span></p>` : ''}
+      </section>
+    </div>
+    <div class="booking-who__foot">
+      ${slider('book', 'Slide to book', { ready: Boolean(pick) && !r.busy, lockedText: locked, aria: `Book ${shortDay(start)} at ${clock(start)}` })}
+      <button class="jd-ghost" type="button" data-who="back"${r.busy ? ' disabled' : ''}>${ICONS.back}<span>Back</span></button>
+    </div>`;
+  if (focused) bookingWho.querySelector(`.who__row[data-user="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
+  bindWhoSwipe();
+}
+
+// Drag the thumb to the end to book (a keyboard press asks first), like the Open Job page.
+function bindWhoSwipe() {
+  const track = bookingWho.querySelector('[data-swipe]:not(.is-locked)');
+  if (!track) return;
+  const thumb = track.querySelector('.jd-swipe__thumb');
+  const fill = track.querySelector('.jd-swipe__fill');
+  let startX = null;
+  const max = () => track.clientWidth - thumb.offsetWidth;
+  const place = (x) => {
+    thumb.style.transform = `translateX(${x}px)`;
+    fill.style.width = `${x + thumb.offsetWidth}px`;
+  };
+  thumb.addEventListener('pointerdown', (e) => {
+    startX = e.clientX;
+    thumb.setPointerCapture(e.pointerId);
+  });
+  thumb.addEventListener('pointermove', (e) => {
+    if (startX === null) return;
+    place(Math.max(0, Math.min(max(), e.clientX - startX)));
+  });
+  const release = (e) => {
+    if (startX === null) return;
+    const x = Math.max(0, Math.min(max(), e.clientX - startX));
+    startX = null;
+    if (x >= max() * 0.85) {
+      place(max());
+      bookWho();
+    } else {
+      thumb.style.transition = fill.style.transition = 'transform .2s ease, width .2s ease';
+      place(0);
+      setTimeout(() => (thumb.style.transition = fill.style.transition = ''), 220);
+    }
+  };
+  thumb.addEventListener('pointerup', release);
+  thumb.addEventListener('pointercancel', release);
+  thumb.addEventListener('click', (e) => {
+    if (e.detail === 0 && confirm(`${thumb.getAttribute('aria-label')}?`)) bookWho(); // keyboard
+  });
+}
+
+async function bookWho() {
+  const r = review;
+  const pick = r?.rows?.find((x) => x.user_id === r.pick && x.status === 'available');
+  if (!r || r.busy || !pick) return;
+  r.busy = true;
+  drawWho();
+  let res;
+  try {
+    res = await r.send({ assignedTo: pick.user_id });
+  } catch {
+    res = { ok: false, error: 'failed' };
+  }
+  r.busy = false;
+  if (review !== r) return;
+  if (!res?.ok) {
+    if (res?.error === 'slot_taken') {
+      closeWho(); // the form is back on the times, with fresh ones
+      showToast('That time was just taken. Pick another time.', 'error');
+    } else if (res?.error === 'tech_unavailable') {
+      showToast(`${firstOf(pick)} isn’t free then anymore. Pick someone else.`, 'error');
+      r.pick = null;
+      drawWho();
+      loadWho();
+    } else {
+      drawWho();
+      showToast('Couldn’t save the booking. Check the connection and try again.', 'error');
+    }
+    return;
+  }
+  const info = r.info;
+  const start = new Date(info.slotStart);
+  const tech = firstOf(pick);
+  const client = (info.name || '').split(/\s+/)[0] || 'the client';
+  await swipeUp({
+    tag: 'Confirmed',
+    big: 'Appointment<br>booked',
+    sub: `${info.name} · ${shortDay(start)}, ${clock(start)} · ${tech} is going`,
+    covered: async () => {
+      lastBooking = null;
+      closeWho();
+      bookingSheet.close();
+      bookingForm?.reset();
+      await refresh(); // on Today and Jobs straight away
+    },
+  });
+  if (res.demo) return showToast('Demo only: add the CRM URL and key in app/config.js to save bookings.', 'error');
+  if (!info.email) return showToast(`Booked with ${tech}. No email on file for ${client}, so text them the time.`, 'error');
+  try {
+    const sent = await notifyBooking(currentData(), { id: res.id });
+    if (sent?.ok || sent?.error === 'sample' || sent?.error === 'off') return;
+    if (sent?.error === 'no_email') showToast(`Booked with ${tech}. No email on file for ${client}, so text them the time.`, 'error');
+    else showToast(`Booked with ${tech}. The confirmation email didn’t send: ${sent?.message || 'try again later'}`, 'error');
+  } catch (error) {
+    showToast(`Booked with ${tech}. The confirmation email didn’t send: ${error.message || 'try again later'}`, 'error');
+  }
+}
+
+bookingWho.addEventListener('click', (event) => {
+  const r = review;
+  if (!r || r.busy) return;
+  const button = event.target.closest('[data-job="tp-pick"], [data-who]');
+  if (!button) return;
+  if (button.dataset.who === 'back') {
+    closeWho();
+    return;
+  }
+  const row = r.rows?.find((x) => x.user_id === button.dataset.user);
+  if (!row) return;
+  if (row.status !== 'available') {
+    showToast(`${firstOf(row)}: ${STATUS[row.status]?.[0] ?? 'not available'}${row.detail ? ` · ${row.detail}` : ''}`, 'error');
+    return;
+  }
+  r.pick = row.user_id;
+  drawWho();
+});
 
 function openBooking() {
   bookingSheet.showModal();
@@ -1106,6 +1309,7 @@ bookingSheet.addEventListener('click', (event) => {
 });
 
 bookingSheet.addEventListener('close', () => {
+  if (review && !review.busy) closeWho();
   // After a booking, the next "+" starts a fresh form; otherwise a half-filled one is kept.
   if (!lastBooking) return;
   const { demo, status, when } = lastBooking;

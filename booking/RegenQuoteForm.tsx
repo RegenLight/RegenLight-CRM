@@ -514,9 +514,10 @@ function errorBox(color: string): React.CSSProperties {
 type BookingResult = {
     ok: boolean
     id?: string
-    status?: "scheduled" | "requested"
+    status?: "scheduled" | "requested" | "confirmed"
     startsAt?: string
-    error?: "slot_taken" | "rate_limited" | "failed"
+    /** slot_taken, rate_limited, tech_unavailable, failed… */
+    error?: string
     demo?: boolean
     when?: string
 }
@@ -753,6 +754,7 @@ export default function RegenQuoteForm(props: any) {
         scheduleLabelFont,
         source,
         authToken,
+        onReview,
         clearLabel,
         clearConfirmLabel,
     } = props
@@ -1293,6 +1295,29 @@ export default function RegenQuoteForm(props: any) {
             focusFirstInvalid()
             return
         }
+        // The CRM picks who's going before it saves (a slide bar books it as confirmed).
+        if (onReview) {
+            const picked = daySlots.find((x: any) => x.start === s.slot)
+            const dur = picked
+                ? Math.round((Date.parse(picked.end) - Date.parse(picked.start)) / 60000)
+                : 0
+            onReview(
+                {
+                    slotStart: s.slot,
+                    minutes:
+                        dur > 0
+                            ? dur
+                            : (tier === "premium" ? JOB_MINUTES.premium : JOB_MINUTES.standard) +
+                              (fog ? JOB_MINUTES.fog : 0),
+                    when: whenText,
+                    name: clean(s.name),
+                    email: clean(s.email),
+                    vehicle: vehicleLabel,
+                },
+                (extra: Record<string, unknown>) => submit(extra)
+            )
+            return
+        }
         busyRef.current = true
         try {
             await submit()
@@ -1394,7 +1419,8 @@ export default function RegenQuoteForm(props: any) {
         requestIdRef.current = ""
         setDone(true)
     }
-    async function submit() {
+    /** Sends the booking. Resolves to the result (the CRM's review step waits on it). */
+    async function submit(extra?: Record<string, unknown>): Promise<BookingResult> {
         setSending(true)
         setSendError("")
         setScheduleNotice("")
@@ -1443,6 +1469,7 @@ export default function RegenQuoteForm(props: any) {
                 address: clean(s.address),
                 preferred: s.contactMethod,
             },
+            ...(extra || {}),
         }
         // Flat copy for Google Sheets / Formspree / Zapier: one column per field.
         const payload: Record<string, string> = {
@@ -1472,8 +1499,9 @@ export default function RegenQuoteForm(props: any) {
         try {
             // A bot filled the hidden field: act as if it went through, send nothing.
             if (trapRef.current && trapRef.current.value) {
-                finishSend({ ok: true, status: fallbackStatus, demo: true })
-                return
+                const r: BookingResult = { ok: true, status: fallbackStatus, demo: true }
+                finishSend(r)
+                return r
             }
             // Nowhere to send it: only fine on the Framer canvas. On the site, say it failed
             // instead of showing "You're booked" for a booking nobody will see.
@@ -1494,7 +1522,11 @@ export default function RegenQuoteForm(props: any) {
                         setS((prev: any) => ({ ...prev, slot: "", step: 4 }))
                         setAvail((a) => ({ ...a, at: 0, state: "idle" }))
                         setAvailNonce((n) => n + 1)
-                        return
+                        return res
+                    }
+                    if (extra) {
+                        // The review step says what went wrong; the form stays as it was.
+                        return res
                     }
                     throw new Error(res.error || "failed")
                 }
@@ -1507,9 +1539,12 @@ export default function RegenQuoteForm(props: any) {
                     if (conn.kind === "none") throw e
                 }
             }
-            finishSend({ ...res, when: whenText })
+            const out = { ...res, when: whenText }
+            finishSend(out)
+            return out
         } catch (e) {
             setSendError(t.sendErrorMessage)
+            return { ok: false, error: "failed" }
         } finally {
             setSending(false)
         }
@@ -2093,7 +2128,7 @@ export default function RegenQuoteForm(props: any) {
     const totalText = step === 2 && !s.service ? `$${base}` : `$${total}`
     const buttonLabel = sending
         ? "Sending…"
-        : step === STEPS
+        : step === STEPS && !onReview
           ? conn.kind !== "none"
               ? st.bookLabel
               : t.submitLabel

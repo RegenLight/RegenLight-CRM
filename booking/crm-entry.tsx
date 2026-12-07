@@ -10,7 +10,7 @@ import RegenQuoteForm from "./RegenQuoteForm.tsx"
 export type BookingResult = {
     ok: boolean
     id?: string
-    status?: "scheduled" | "requested"
+    status?: "scheduled" | "requested" | "confirmed"
     startsAt?: string
     error?: string
     demo?: boolean
@@ -29,6 +29,14 @@ export type MountOptions = {
     /** Optional extra copy of each booking (e.g. the Google Sheet Apps Script URL). */
     submitUrl?: string
     onBooked?: (result: BookingResult) => void
+    /**
+     * Called instead of saving at the last step, with the picked time and client. The CRM asks
+     * who's going, then calls send({ assignedTo }) to save it as a confirmed appointment.
+     */
+    onReview?: (
+        info: { slotStart: string; minutes: number; when: string; name: string; email: string; vehicle: string },
+        send: (extra: Record<string, unknown>) => Promise<BookingResult>
+    ) => void
 }
 
 // Website palette (identical to the CRM tokens in app/styles/tokens.css). Every value below was
@@ -213,6 +221,7 @@ export function mountBookingForm(el: HTMLElement, opts: MountOptions = {}) {
                 clearLabel="Clear form"
                 clearConfirmLabel="Tap again to clear everything"
                 onSubmit={(r: BookingResult) => opts.onBooked && opts.onBooked(r)}
+                onReview={opts.onReview}
                 style={{ maxWidth: "100%" }}
             />
         )
