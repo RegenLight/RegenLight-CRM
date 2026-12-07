@@ -11,7 +11,7 @@
 import { rest } from '../data/api.js';
 import { forgetBusiness, sampleTemplates } from '../data/records.js';
 import { TEMPLATES, WORDS, templateText } from '../data/templates.js';
-import { esc, field, checkbox, panel, formError, saveButton, button, showError, busy, watchEdits, markSaved, readOnlyNote } from './ui.js';
+import { esc, field, checkbox, panel, formError, saveButton, button, showError, busy, watchEdits, markSaved, readOnlyNote, ask } from './ui.js';
 
 /* ---------- the landing page ---------- */
 
@@ -549,7 +549,7 @@ function listPage(spec) {
         });
         form.querySelector('[data-action="remove-row"]')?.addEventListener('click', async () => {
           const name = form.querySelector('[name="name"]')?.value || 'this';
-          if (!confirm(`Remove ${name}?`)) return;
+          if (!(await ask({ title: `Remove ${name}?`, yes: 'Remove', no: 'Keep it' }))) return;
           const done = busy(form, 'Removing…');
           try {
             await rest(`${spec.table}?id=eq.${id}`, { method: 'DELETE' });
@@ -843,7 +843,7 @@ const checklistPage = {
         draw();
         saveSteps(null);
       } else if (what === 'remove') {
-        if (!confirm(`Remove “${steps[i].label || 'this step'}”? Jobs already done keep their checklist.`)) return;
+        if (!(await ask({ title: 'Remove this step?', text: `“${steps[i].label || 'This step'}” comes off the checklist. Jobs already done keep theirs.`, yes: 'Remove', no: 'Keep it' }))) return;
         steps.splice(i, 1);
         newFor = null;
         draw();
@@ -867,7 +867,7 @@ const checklistPage = {
       } else if (what === 'remove-item') {
         const form = b.closest('form');
         const m = items.find((x) => x.id === form.dataset.item);
-        if (!confirm(`Remove ${m?.name ?? 'this item'}? It comes off every step and out of inventory.`)) return;
+        if (!(await ask({ title: `Remove ${m?.name ?? 'this item'}?`, text: 'It comes off every step and out of inventory.', yes: 'Remove', no: 'Keep it' }))) return;
         const done = busy(form, 'Removing…');
         try {
           await rest(`materials?id=eq.${m.id}`, { method: 'DELETE' });

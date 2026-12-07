@@ -2181,6 +2181,25 @@ fieldset.field {
   color: var(--pl-color-text-secondary);
 }
 
+/* ---------- client page: archive, restore, delete for good (the owner) ---------- */
+
+.cl-archive__note {
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  color: var(--pl-color-text-secondary);
+}
+
+.cl-archive__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pl-space-8);
+}
+
+.cl-archive__actions .btn {
+  flex: 1 1 160px;
+  letter-spacing: 0;
+}
+
 /* ---------- confirm dialog ---------- */
 
 .dialog {
@@ -2218,15 +2237,46 @@ fieldset.field {
 
 .dialog__button {
   flex: 1 1 0;
-  height: var(--pl-size-button);
+  min-height: var(--pl-size-button);
+  padding: 0 var(--pl-space-8);
   border: 1px solid var(--pl-color-border-neutral);
-  font-size: var(--pl-font-body-l);
+  background: transparent;
+  font-family: var(--pl-font-label);
+  font-weight: 700;
+  font-size: 1.0625rem;
+  line-height: 1.1;
+  letter-spacing: 0;
+  text-transform: uppercase;
+  color: var(--pl-color-text-primary);
+  cursor: pointer;
 }
 
 .dialog__button--danger {
   background: var(--pl-color-danger);
   border-color: var(--pl-color-danger);
   color: var(--pl-color-danger-text);
+}
+
+/* The plain version: a lime frame and a lime confirm button, for things that aren't risky */
+.dialog--plain {
+  border-color: var(--pl-color-border-accent);
+}
+
+.dialog__button--go {
+  background: var(--pl-color-accent);
+  border-color: var(--pl-color-accent);
+  color: var(--pl-color-text-on-accent);
+}
+
+.dialog__button:focus-visible {
+  outline: 2px solid var(--pl-color-focus-ring);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .dialog__button:not(.dialog__button--danger):not(.dialog__button--go):hover {
+    border-color: var(--pl-color-accent);
+  }
 }
 
 /* ---------- very small phones ---------- */

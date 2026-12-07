@@ -20,7 +20,7 @@ import { jobPage, picker, slider, STATUS, faces } from './pages/job.js';
 import { getStaffAvailability, notifyBooking } from './data/records.js';
 import { photoUrl } from './data/api.js';
 import { CLIENT_PAGES, clientPage } from './pages/clients.js';
-import { avatar, mapsAttrs, ICONS, shortDay, clock } from './pages/ui.js';
+import { avatar, mapsAttrs, ICONS, shortDay, clock, ask } from './pages/ui.js';
 import { swipeUp, wipe } from './swipeup.js';
 
 /* ---------- helpers ---------- */
@@ -938,7 +938,8 @@ function handleAction(event) {
   } else if (action === 'profile') {
     location.hash = '#profile';
   } else if (action === 'sign-out') {
-    if (currentData()?.mode !== 'live' || confirm('Sign out of the CRM on this device?')) signOutAndRefresh();
+    if (currentData()?.mode !== 'live') signOutAndRefresh();
+    else ask({ title: 'Sign out?', text: 'You’ll need your email and password to get back in on this device.', yes: 'Sign out', no: 'Stay signed in', tone: 'plain' }).then((yes) => yes && signOutAndRefresh());
   } else if (action === 'forgot-password') {
     resetEmail = view.querySelector('[name="email"]')?.value.trim() ?? '';
     signInView = 'reset';
@@ -1217,7 +1218,9 @@ function bindWhoSwipe() {
   thumb.addEventListener('pointerup', release);
   thumb.addEventListener('pointercancel', release);
   thumb.addEventListener('click', (e) => {
-    if (e.detail === 0 && confirm(`${thumb.getAttribute('aria-label')}?`)) bookWho(); // keyboard
+    if (e.detail !== 0) return; // keyboard: Enter or Space on the thumb asks instead of sliding
+    const label = thumb.getAttribute('aria-label');
+    ask({ title: `${label}?`, yes: label.split(' ')[0], no: 'Go back', tone: 'plain' }).then((yes) => yes && bookWho());
   });
 }
 

@@ -37,6 +37,7 @@ export const NAV = [
       { id: 'customers', label: 'Customers' },
       { id: 'leads', label: 'Leads' },
       { id: 'vehicles', label: 'Vehicles' },
+      { id: 'archived', label: 'Archived' },
     ],
   },
   {

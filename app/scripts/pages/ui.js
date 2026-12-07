@@ -319,3 +319,39 @@ export function compareSlider(root) {
     if (e.target.matches('.ba-compare__range')) setPos(e.target.closest('.ba-compare'), Number(e.target.value));
   });
 }
+
+/* ---------- confirm: the branded yes/no box (instead of the browser's own pop-up) ---------- */
+
+/**
+ * Asks before something that can't be taken back. Resolves true when they confirm,
+ * false when they keep it (the keep button, Escape, or a tap outside the box).
+ *
+ *   if (await ask({ title: 'Cancel this job?', text: 'It comes off the schedule.', yes: 'Cancel job', no: 'Keep job' })) …
+ *
+ * tone 'danger' (default): red frame and a red confirm button. 'plain': lime confirm button.
+ */
+export function ask({ title, text = '', yes = 'Confirm', no = 'Go back', tone = 'danger' }) {
+  return new Promise((resolve) => {
+    const box = document.createElement('dialog');
+    box.className = `dialog${tone === 'plain' ? ' dialog--plain' : ''}`;
+    box.setAttribute('aria-labelledby', 'ask-title');
+    box.innerHTML = `
+      <form method="dialog">
+        <h2 class="dialog__title" id="ask-title">${esc(title)}</h2>
+        ${text ? `<p class="dialog__text">${esc(text)}</p>` : ''}
+        <div class="dialog__actions">
+          <button class="dialog__button" value="no" autofocus>${esc(no)}</button>
+          <button class="dialog__button dialog__button--${tone === 'plain' ? 'go' : 'danger'}" value="yes">${esc(yes)}</button>
+        </div>
+      </form>`;
+    box.addEventListener('click', (event) => {
+      if (event.target === box) box.close('no'); // the dimmed area around the box
+    });
+    box.addEventListener('close', () => {
+      resolve(box.returnValue === 'yes');
+      box.remove();
+    });
+    document.body.append(box);
+    box.showModal();
+  });
+}

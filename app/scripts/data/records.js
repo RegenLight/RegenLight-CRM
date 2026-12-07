@@ -329,6 +329,7 @@ export async function getClients(data) {
           preferredContact: 'text',
           notes: '',
           createdAt: r.createdAt,
+          archivedAt: sampleArchived.get(r.customerId) ?? null,
           vehicles: [],
           jobs: [],
         });
@@ -338,10 +339,10 @@ export async function getClients(data) {
       if (!c.vehicles.length) c.vehicles.push({ id: vid, ...r.vehicle });
       c.jobs.push({ ...r, vehicleId: vid });
     });
-    return [...byId.values()];
+    return [...byId.values()].filter((c) => !sampleGone.has(c.id));
   }
   const [customers, vehicles, jobs] = await Promise.all([
-    rest('customers?select=id,name,phone_digits,email,address,preferred_contact,notes,created_at&order=name'),
+    rest('customers?select=id,name,phone_digits,email,address,preferred_contact,notes,created_at,archived_at&order=name'),
     rest('vehicles?select=id,customer_id,year,make,model,tier'),
     rest('appointments?select=id,status,service,price_cents,starts_at,duration_minutes,completed_at,paid_at,paid_cents,customer_id,vehicle_id,source,share_token&order=starts_at.desc'),
   ]);
@@ -354,6 +355,7 @@ export async function getClients(data) {
     preferredContact: c.preferred_contact ?? '',
     notes: c.notes ?? '',
     createdAt: date(c.created_at),
+    archivedAt: date(c.archived_at),
     vehicles: vehicles.filter((v) => v.customer_id === c.id),
     jobs: jobs
       .filter((j) => j.customer_id === c.id)
@@ -382,6 +384,43 @@ export async function saveClient(data, client, changes) {
   const [row] = await rest(`customers?id=eq.${client.id}`, { method: 'PATCH', body });
   if (!row) throw new Error('Couldn’t save.');
   return { ...client, ...changes };
+}
+
+/* ---------- archiving and deleting clients (the owner only) ---------- */
+
+const sampleArchived = new Map(); // sample mode: until the page reloads
+const sampleGone = new Set();
+
+/** Only the owner archives, restores and deletes clients (the database holds the same rule). */
+export const canArchiveClients = (data) => data?.user?.role === 'owner';
+
+/** Archives a client (hidden from the lists, jobs untouched), or restores one. */
+export async function archiveClient(data, client, archived = true) {
+  const archivedAt = archived ? new Date() : null;
+  if (data.mode !== 'live') {
+    if (archived) sampleArchived.set(client.id, archivedAt);
+    else sampleArchived.delete(client.id);
+    return { ...client, archivedAt };
+  }
+  const [row] = await rest(`customers?id=eq.${client.id}&select=archived_at`, {
+    method: 'PATCH',
+    body: { archived_at: archivedAt ? archivedAt.toISOString() : null },
+  });
+  if (!row) throw new Error('Couldn’t save. Only the owner can archive clients.');
+  return { ...client, archivedAt: date(row.archived_at) };
+}
+
+/** Deletes an archived client for good: their cars, every job and its photos (on the server). */
+export async function deleteClient(data, client) {
+  if (data.mode !== 'live') {
+    sampleGone.add(client.id);
+    return;
+  }
+  try {
+    await invoke('delete-client', { client_id: client.id });
+  } catch (error) {
+    if (error.status !== 404) throw error; // 404: already gone
+  }
 }
 
 /* ---------- scheduling: who can take a block, times to offer, call-outs ---------- */

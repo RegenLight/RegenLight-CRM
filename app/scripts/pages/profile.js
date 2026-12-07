@@ -4,7 +4,7 @@
  */
 import { rpc, uploadPhoto, removePhoto, squarePhoto } from '../data/api.js';
 import { changeEmail, passwordIsRight, setPassword, MIN_PASSWORD } from '../data/auth.js';
-import { esc, field, panel, formError, saveButton, button, showError, busy, watchEdits, markSaved, avatar, ROLE_LABELS, ROLE_HELP } from './ui.js';
+import { esc, field, panel, formError, saveButton, button, showError, busy, watchEdits, markSaved, avatar, ROLE_LABELS, ROLE_HELP, ask } from './ui.js';
 
 export const COLORS = [
   ['#d0fe38', 'Lime'],
@@ -108,7 +108,7 @@ export const profilePage = {
     });
     root.addEventListener('click', async (event) => {
       if (!event.target.closest('[data-action="remove-photo"]')) return;
-      if (!confirm('Remove your photo?')) return;
+      if (!(await ask({ title: 'Remove your photo?', text: 'Your initials show instead.', yes: 'Remove', no: 'Keep it' }))) return;
       const done = busy(photoForm);
       try {
         await rpc('update_my_profile', { p: { avatar_path: '' } });

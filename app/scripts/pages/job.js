@@ -22,7 +22,7 @@ import {
 import { photoUrl } from '../data/api.js';
 import { fillTemplate } from '../data/templates.js';
 import { swipeUp } from '../swipeup.js';
-import { esc, money, clock, shortDay, longDay, dialable, mapsAttrs, ICONS, ROLE_LABELS, baCompare, baPlace, compareSlider } from './ui.js';
+import { esc, money, clock, shortDay, longDay, dialable, mapsAttrs, ICONS, ROLE_LABELS, baCompare, baPlace, compareSlider, ask } from './ui.js';
 import { addressPlace } from '../data/place.js';
 import { parseAddress } from '../data/store.js';
 
@@ -1048,7 +1048,9 @@ export const jobPage = {
       thumb.addEventListener('pointerup', release);
       thumb.addEventListener('pointercancel', release);
       thumb.addEventListener('click', (e) => {
-        if (e.detail === 0 && confirm(`${thumb.getAttribute('aria-label')}?`)) act[track.dataset.swipe]?.(); // keyboard
+        if (e.detail !== 0) return; // keyboard: Enter or Space on the thumb asks instead of sliding
+        const label = thumb.getAttribute('aria-label');
+        ask({ title: `${label}?`, yes: label.split(' ')[0], no: 'Go back', tone: 'plain' }).then((yes) => yes && act[track.dataset.swipe]?.());
       });
     }
 
@@ -1151,14 +1153,14 @@ export const jobPage = {
         state.chosen = state.other ? at(state.other.day, state.other.time) : null;
         draw();
       } else if (what === 'decline') {
-        if (confirm(`Decline ${firstName(job.clientName)}’s booking? It comes off the schedule.`)) save({ status: 'cancelled' }, 'Booking declined.');
+        if (await ask({ title: 'Decline this booking?', text: `${firstName(job.clientName) || 'Their'}’s request comes off the schedule.`, yes: 'Decline', no: 'Keep it' })) save({ status: 'cancelled' }, 'Booking declined.');
       } else if (what === 'cancel') {
-        if (confirm('Cancel this job? It comes off the schedule.')) save({ status: 'cancelled' }, 'Job cancelled.');
+        if (await ask({ title: 'Cancel this job?', text: 'It comes off the schedule.', yes: 'Cancel job', no: 'Keep job' })) save({ status: 'cancelled' }, 'Job cancelled.');
       } else if (what === 'no-show') {
-        if (confirm(`Mark ${firstName(job.clientName)} as a no-show?`)) save({ status: 'no_show' }, 'Marked as a no-show.');
+        if (await ask({ title: 'Mark as a no-show?', text: `${firstName(job.clientName) || 'The client'} wasn’t there for the job.`, yes: 'No-show', no: 'Go back' })) save({ status: 'no_show' }, 'Marked as a no-show.');
       } else if (what === 'reopen') save({ status: 'confirmed' }, 'Back on the schedule.');
       else if (what === 'reopen-day') {
-        if (confirm('Move this job back to job day? Its payment and photos stay.')) save({ status: 'in_progress', completedAt: null, timerStartedAt: null });
+        if (await ask({ title: 'Back to job day?', text: 'Its payment and photos stay.', yes: 'Move back', no: 'Go back', tone: 'plain' })) save({ status: 'in_progress', completedAt: null, timerStartedAt: null });
       } else if (what === 'start') {
         save({ status: 'in_progress', startedAt: job.startedAt ?? now, timerStartedAt: now }, 'Timer started.');
         window.scrollTo(0, 0);
@@ -1194,7 +1196,7 @@ export const jobPage = {
       } else if (what === 'remove-step') {
         const key = button.dataset.key;
         const step = job.extraSteps.find((st) => st.key === key);
-        if (!confirm(`Remove “${step?.label ?? 'this step'}” from this job?`)) return;
+        if (!(await ask({ title: 'Remove this step?', text: `“${step?.label ?? 'This step'}” comes off this job.`, yes: 'Remove', no: 'Keep it' }))) return;
         const checklist = { ...job.checklist };
         delete checklist[key];
         save({ extraSteps: job.extraSteps.filter((st) => st.key !== key), checklist }, 'Step removed.');
@@ -1216,7 +1218,7 @@ export const jobPage = {
         copy(state.message);
         if (!job.linkSentAt) save({ linkSentAt: now });
       } else if (what === 'unpay') {
-        if (confirm('Undo this payment? The job goes back to unpaid.')) save({ paidAt: null, paidCents: null, paidMethod: null, tipCents: 0 }, 'Payment removed.');
+        if (await ask({ title: 'Undo this payment?', text: 'The job goes back to unpaid.', yes: 'Undo payment', no: 'Keep it' })) save({ paidAt: null, paidCents: null, paidMethod: null, tipCents: 0 }, 'Payment removed.');
       } else if (what === 'pay') {
         event.preventDefault();
         const form = button.closest('form');

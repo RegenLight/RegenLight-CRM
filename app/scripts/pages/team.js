@@ -7,7 +7,7 @@
  */
 import { rpc, invoke, photoUrl } from '../data/api.js';
 import { getSchedules, saveHours, addTimeOff, removeTimeOff } from '../data/records.js';
-import { esc, field, panel, formError, saveButton, button, showError, busy, watchEdits, markSaved, avatar, ROLE_LABELS, ROLE_HELP } from './ui.js';
+import { esc, field, panel, formError, saveButton, button, showError, busy, watchEdits, markSaved, avatar, ROLE_LABELS, ROLE_HELP, ask } from './ui.js';
 
 const day = (iso) => (iso ? new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '');
 
@@ -343,7 +343,7 @@ export const teamPage = {
       if (!btn) return;
       const m = team.find((t) => t.user_id === btn.dataset.user);
       const action = btn.dataset.action;
-      if (action === 'deactivate' && !confirm(`Turn off ${m.name}’s access? They lose access to the CRM right away. You can turn it back on later.`)) return;
+      if (action === 'deactivate' && !(await ask({ title: `Turn off ${m.name}’s access?`, text: 'They lose access to the CRM right away. You can turn it back on later.', yes: 'Turn off', no: 'Keep access' }))) return;
       memberError(btn, '');
       btn.disabled = true;
       try {
