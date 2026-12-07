@@ -22,6 +22,11 @@
 //                  Gmail leaves alone; borders are 1px fills for the same reason
 //   keep(html)     wraps text in two blend layers that flip Gmail's change back
 //                  (light text by default, keep(html, true) for dark text on lime or amber)
+// Gmail's flip isn't exact, so dark text on lime or amber also darkens what's behind it a
+// little. Each coloured shape (the block, a chip, a button) is therefore wrapped whole, with
+// its padding inside the layers, so the whole shape shifts together instead of showing a
+// darker box behind each line. Gmail gets the slant drawn as gradients under the same layers,
+// so it shifts with the block; every other inbox keeps the slant picture.
 // Coloured text (lime, accents) shows in cream in Gmail, since the flip can't bring a colour back.
 
 const FONTS = 'https://portal.regenlights.com/assets/fonts/';
@@ -55,11 +60,16 @@ const TONE: Record<Tone, Look> = {
 /** A background Gmail's dark mode can't recolour: the colour plus the same colour as an image. */
 const fill = (c: string) => `background-color:${c};background-image:linear-gradient(${c},${c})`;
 
-/** Text that keeps its colour in Gmail's dark mode. dark = dark text on a light colour. */
-const keep = (html: string, dark = false) =>
-  dark
-    ? `<span class="rl-gm" style="display:block"><span class="rl-gw" style="display:block">${html}</span></span>`
-    : `<span class="rl-gs" style="display:block"><span class="rl-gd" style="display:block">${html}</span></span>`;
+/**
+ * Text that keeps its colour in Gmail's dark mode. dark = dark text on a light colour.
+ * style / cls go on the inner layer: put a coloured shape's padding there so the layers
+ * cover all of it. div = block content (lines of their own) rather than text in a line.
+ */
+const keep = (html: string, dark = false, { style = '', cls = '', div = false } = {}) => {
+  const tag = div ? 'div' : 'span';
+  const [outer, inner] = dark ? ['rl-gm', 'rl-gw'] : ['rl-gs', 'rl-gd'];
+  return `<${tag} class="${outer}" style="display:block"><${tag} class="${inner}${cls ? ` ${cls}` : ''}" style="display:block;${style}">${html}</${tag}></${tag}>`;
+};
 
 export const esc = (s: unknown) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -75,7 +85,7 @@ const display = (size: number, color: string, extra = '') =>
 export const chip = (text: string, tone: Tone | 'quiet' = 'lime') =>
   tone === 'quiet'
     ? `<span style="display:inline-block;padding:5px 8px 4px;border:1px solid ${C.dim};${label(14, C.sage)}">${keep(esc(text))}</span>`
-    : `<span style="display:inline-block;padding:6px 9px 5px;${fill(TONE[tone].bg)};${label(14, TONE[tone].text)}">${keep(esc(text), TONE[tone].dark)}</span>`;
+    : `<span style="display:inline-block;${fill(TONE[tone].bg)};${label(14, TONE[tone].text)}">${keep(esc(text), TONE[tone].dark, { style: 'padding:6px 9px 5px' })}</span>`;
 
 /** A paragraph. Pass html=true when it already holds markup (links). */
 export const para = (text: string, { html = false, color = C.sage, size = 15 } = {}) =>
@@ -147,9 +157,28 @@ export function button(text: string, href: string, tone: Tone = 'lime', small = 
   return `
   <table role="presentation" cellpadding="0" cellspacing="0" border="0"${small ? '' : ' class="rl-btn"'} style="border-collapse:collapse">
     <tr><td bgcolor="${t.bg}" style="${fill(t.bg)}">
-      <a href="${esc(href)}" style="display:block;padding:${small ? '9px 14px 8px' : '17px 24px 16px'};${label(small ? 15 : 19, t.text, 'line-height:1;text-decoration:none')}">${keep(`${esc(text)}&nbsp;&nbsp;&rarr;`, t.dark)}</a>
+      <a href="${esc(href)}" style="display:block;${label(small ? 15 : 19, t.text, 'line-height:1;text-decoration:none')}">${keep(`${esc(text)}&nbsp;&nbsp;&rarr;`, t.dark, { style: `padding:${small ? '9px 14px 8px' : '17px 24px 16px'}` })}</a>
     </td></tr>
   </table>`;
+}
+
+/**
+ * Gmail's slant: the same shape as the picture (down from a third of the way at the left to
+ * the bottom at 42%, then up to the top right corner), drawn as gradients so it sits under the
+ * same blend layers as the block and shifts with it. Hidden everywhere but Gmail.
+ */
+function slant(t: Look) {
+  const f = C.forest;
+  const piece = (h: number, cls: string) =>
+    t.dark
+      ? keep('&nbsp;', true, { style: `height:${h}px;font-size:0;line-height:0`, cls, div: true })
+      : `<div class="${cls}" style="height:${h}px;font-size:0;line-height:0">&nbsp;</div>`;
+  return `<tr class="rl-gx" style="display:none;mso-hide:all"><td style="padding:0;line-height:0;font-size:0">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse"><tr>
+            <td width="42%" valign="top" style="width:42%;padding:0;${fill(f)}"><div class="rl-s1" style="height:14px;font-size:0;line-height:0">&nbsp;</div><div style="background-color:${f};background-image:linear-gradient(to top right, ${t.bg} 50%, ${f} 50%)">${piece(26, 'rl-s2')}</div></td>
+            <td valign="top" style="padding:0;background-color:${f};background-image:linear-gradient(to top left, ${t.bg} 50%, ${f} 50%)">${piece(40, 'rl-s3')}</td>
+          </tr></table>
+        </td></tr>`;
 }
 
 export type Page = {
@@ -212,6 +241,13 @@ export function page(o: Page) {
   u + .body .rl-gm { background: #000; mix-blend-mode: multiply; }
   u + .body .rl-gw { background: #fff; mix-blend-mode: difference; }
   u + .body .rl-acc { color: ${C.cream} !important; }
+  u + .body .rl-ng { display: none !important; }
+  u + .body .rl-gx { display: table-row !important; }
+  @media (max-width: 620px) {
+    .rl-s1 { height: 8px !important; }
+    .rl-s2 { height: 15px !important; }
+    .rl-s3 { height: 23px !important; }
+  }
 </style>
 </head>
 <body class="body" style="margin:0;padding:0;${fill(C.ink)}">
@@ -236,12 +272,15 @@ export function page(o: Page) {
           ${o.lead ? `<p style="margin:14px 0 0;${body(17, C.sage)}">${keep(esc(o.lead))}</p>` : ''}
         </td></tr>
 
-        <tr><td style="padding:0;line-height:0;font-size:0"><img src="cid:${t.slant}" width="598" height="40" alt="" style="display:block;width:100%;max-width:598px;height:auto;border:0"></td></tr>
-        <tr><td bgcolor="${t.bg}" class="rl-pad" style="${fill(t.bg)};padding:24px 32px 24px">
-          ${o.block.tag ? `<p style="margin:0 0 4px;${label(15, t.soft, 'line-height:1')}">${keep(esc(o.block.tag), t.dark)}</p>` : ''}
-          <p class="rl-big" style="margin:0;${display(48, t.text)}">${keep(esc(o.block.big).replace(/ (\S{1,3})$/, '&nbsp;$1'), t.dark)}</p>
-          ${o.block.small ? `<p style="margin:4px 0 0;${o.block.plain ? body(17, t.text, 'font-weight:700;line-height:1.2') : label(19, t.text, 'line-height:1')}">${keep(esc(o.block.small), t.dark)}</p>` : ''}
-        </td></tr>
+        <tr class="rl-ng"><td style="padding:0;line-height:0;font-size:0"><img src="cid:${t.slant}" width="598" height="40" alt="" style="display:block;width:100%;max-width:598px;height:auto;border:0"></td></tr>
+        ${slant(t)}
+        <tr><td bgcolor="${t.bg}" style="${fill(t.bg)};padding:0">${keep(
+          (o.block.tag ? `<div style="margin:0 0 4px;${label(15, t.soft, 'line-height:1')}">${esc(o.block.tag)}</div>` : '') +
+            `<div class="rl-big" style="margin:0;${display(48, t.text)}">${esc(o.block.big).replace(/ (\S{1,3})$/, '&nbsp;$1')}</div>` +
+            (o.block.small ? `<div style="margin:4px 0 0;${o.block.plain ? body(17, t.text, 'font-weight:700;line-height:1.2') : label(19, t.text, 'line-height:1')}">${esc(o.block.small)}</div>` : ''),
+          t.dark,
+          { style: 'padding:24px 32px 24px', cls: 'rl-pad', div: true },
+        )}</td></tr>
 
         ${sections.length || o.cta ? `<tr><td class="rl-pad" style="padding:28px 32px 32px">
           ${sections.map((s, i) => `<div style="margin:${i ? '20px' : '0'} 0 0">${s}</div>`).join('')}
