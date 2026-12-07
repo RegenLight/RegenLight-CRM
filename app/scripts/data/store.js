@@ -15,7 +15,7 @@
 import { config } from '../../config.js';
 import { sampleData } from './sample-today.js';
 import { accessToken, currentUser, clearSession } from './auth.js';
-import { photoUrl } from './api.js';
+import { photoUrl, invoke } from './api.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 const READ_FROM_DAYS = 30; // how far back to read (unpaid and unfinished jobs)
@@ -137,6 +137,7 @@ export async function load(now = new Date()) {
   let result;
   if (!config.crmUrl) {
     result = { mode: 'sample', ...sampleData(now) };
+    result.jobs = result.jobs.filter((j) => !sampleDeleted.has(j.id));
   } else if (!isSupabase()) {
     result = { mode: 'unsupported', jobs: [], materials: [] };
   } else {
@@ -159,6 +160,33 @@ export async function load(now = new Date()) {
 }
 
 export const data = () => current;
+
+/* ---------- deleting a job (Jobs list: swipe left, tap the bin) ---------- */
+
+const sampleDeleted = new Set(); // sample mode: gone until the page reloads
+
+/** Owners, admins and managers can delete jobs. */
+export const canDeleteJobs = (data) => ['owner', 'admin', 'manager'].includes(data?.user?.role);
+
+/**
+ * Deletes the job for good, with its photos, and the client's record if this was their only
+ * job (the delete-job function does it on the server). Returns { clientDeleted }.
+ */
+export async function deleteJob(id) {
+  let clientDeleted = true;
+  if (current?.mode === 'live') {
+    try {
+      const res = await invoke('delete-job', { job_id: id });
+      clientDeleted = Boolean(res?.client_deleted);
+    } catch (error) {
+      if (error.status !== 404) throw error; // 404: already gone
+    }
+  } else {
+    sampleDeleted.add(id);
+  }
+  if (current) current.jobs = current.jobs.filter((j) => j.id !== id);
+  return { clientDeleted };
+}
 
 /* ---------- what the screens show, all worked out from the same jobs ---------- */
 

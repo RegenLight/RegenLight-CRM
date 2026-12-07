@@ -589,6 +589,65 @@ img {
   transition: border-color 0.15s ease;
 }
 
+/* Jobs list: swipe a job left to show the red bin behind it */
+.job-swipe {
+  position: relative;
+}
+
+.job-swipe.is-open,
+.job-swipe.is-dragging {
+  overflow: hidden;
+}
+
+.job-swipe .job-row {
+  position: relative;
+  z-index: 1;
+  background: var(--pl-color-bg-card);
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  transition: transform 0.22s ease, border-color 0.15s ease;
+}
+
+.job-swipe.is-dragging .job-row {
+  transition: none;
+}
+
+.job-del {
+  position: absolute;
+  inset-block: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 88px;
+  padding: 0;
+  border: 0;
+  background: var(--pl-palette-red);
+  color: var(--pl-palette-cream);
+  cursor: pointer;
+  visibility: hidden;
+}
+
+.job-swipe.is-open .job-del,
+.job-swipe.is-dragging .job-del {
+  visibility: visible;
+}
+
+.job-del:focus-visible {
+  outline: 2px solid var(--pl-palette-cream);
+  outline-offset: -6px;
+}
+
+.job-swipe.is-deleting {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .job-swipe .job-row { transition: none; }
+}
+
 /*
  * The time box is sized from its own text (3.6em square), so it grows and shrinks with the
  * row instead of being a fixed 72px. Its text is capped by the row width (cqi).

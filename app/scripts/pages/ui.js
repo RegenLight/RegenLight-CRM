@@ -190,6 +190,7 @@ export const ICONS = {
   calendar: line('M4 6h16v14H4zM4 10h16M8 3v4M16 3v4'),
   pin: line('M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12zM12 6.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z'),
   search: line('M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4'),
+  trash: line('M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6', 26),
 };
 
 /**

@@ -1,6 +1,6 @@
 import { config } from '../config.js';
 import { NAV, routeFromHash } from './nav.js';
-import { load, data as currentData, schedule } from './data/store.js';
+import { load, data as currentData, schedule, canDeleteJobs, deleteJob } from './data/store.js';
 import {
   signIn,
   signOut,
@@ -18,7 +18,7 @@ import { teamPage } from './pages/team.js';
 import { profilePage } from './pages/profile.js';
 import { jobPage } from './pages/job.js';
 import { CLIENT_PAGES, clientPage } from './pages/clients.js';
-import { avatar, mapsAttrs } from './pages/ui.js';
+import { avatar, mapsAttrs, ICONS } from './pages/ui.js';
 import { swipeUp, wipe } from './swipeup.js';
 
 /* ---------- helpers ---------- */
@@ -284,16 +284,22 @@ function nextUp(job, now) {
     </section>`;
 }
 
-function jobRow(job, now, { focusId = null, flags = false } = {}) {
+function jobRow(job, now, { focusId = null, flags = false, swipe = false } = {}) {
   const { time, meridiem } = clockParts(job.start);
   const bars = intensityRamp(Math.min(5, Math.ceil(hours(job)) + 1))
     .map((o) => `<i style="opacity:${o}"></i>`)
     .join('');
   const h = hours(job);
   const flag = flags ? jobFlag(job, now) : null;
+  // Swipe left to show the bin (owners, admins and managers): see the Jobs list's swipe code.
+  const bin = swipe
+    ? `<button class="job-del" type="button" data-del="${esc(job.id)}" tabindex="-1" aria-hidden="true"
+        aria-label="Delete ${esc(job.clientName)}'s job and client info">${ICONS.trash}</button>`
+    : '';
   return `
-    <li>
-      <a class="job-row${job.id === focusId ? ' is-focused' : ''}" href="${jobHref(job, now)}" id="job-${esc(job.id)}">
+    <li${swipe ? ' class="job-swipe"' : ''}>
+      ${bin}
+      <a class="job-row${job.id === focusId ? ' is-focused' : ''}" href="${jobHref(job, now)}" id="job-${esc(job.id)}"${swipe ? ' draggable="false"' : ''}>
         <span class="time-box" aria-label="${time} ${meridiem}">
           <span class="time-box__time">${time}</span>
           <span class="time-box__meridiem">${meridiem}</span>
@@ -361,7 +367,7 @@ function renderUpcoming(data, now, route) {
   const summary = `${plural(s.weekJobs.length, 'job', 'jobs')} this week · ${formatMoney(s.bookedWeekCents)} booked${later.length ? ` · ${later.length} more after that` : ''}`;
   return `
     ${pageHead(data, { eyebrow: 'Jobs', title: 'Upcoming', summary })}
-    ${s.fromToday.length ? dayList(s.fromToday, now, { focusId: route.itemId, flags: true }) : emptyState('No jobs booked. New bookings land here as soon as they come in.')}`;
+    ${s.fromToday.length ? dayList(s.fromToday, now, { focusId: route.itemId, flags: true, swipe: canDeleteJobs(data) }) : emptyState('No jobs booked. New bookings land here as soon as they come in.')}`;
 }
 
 function renderNeedsAttention(data, now, route) {
@@ -379,7 +385,7 @@ function renderNeedsAttention(data, now, route) {
       ? groups.map(([title, hint, jobs]) => `
         <section class="section day-group">
           <h2 class="day-group__title">${esc(title)} <span class="day-group__total">${esc(hint)}</span></h2>
-          <ol class="job-list">${jobs.map((job) => jobRow(job, now, { focusId: route.itemId, flags: true })).join('')}</ol>
+          <ol class="job-list">${jobs.map((job) => jobRow(job, now, { focusId: route.itemId, flags: true, swipe: canDeleteJobs(data) })).join('')}</ol>
         </section>`).join('')
       : emptyState('Nothing needs you right now.')}`;
 }
@@ -390,7 +396,7 @@ function renderPast(data, now, route) {
   const summary = `${plural(done.length, 'job', 'jobs')} done in the 30 days before today · ${formatMoney(done.reduce((t, j) => t + j.priceCents, 0))}`;
   return `
     ${pageHead(data, { eyebrow: 'Jobs', title: 'Past jobs', summary })}
-    ${s.past.length ? dayList(s.past, now, { focusId: route.itemId, flags: true }) : emptyState('No jobs in the last 30 days.')}`;
+    ${s.past.length ? dayList(s.past, now, { focusId: route.itemId, flags: true, swipe: canDeleteJobs(data) }) : emptyState('No jobs in the last 30 days.')}`;
 }
 
 /* ---------- sign in (once the CRM is connected) ---------- */
@@ -935,6 +941,92 @@ function handleAction(event) {
   }
 }
 view.addEventListener('click', handleAction);
+
+/* ---------- Jobs list: swipe a job left to show the bin, tap the bin to delete it ---------- */
+
+const BIN = 88; // how far the row slides open (the bin's width)
+let swiping = null; // { li, row, x, y, from, dx, dragging }
+let swipedAt = 0; // a swipe ends in a click on the row: ignore it
+
+function setOpen(li, open) {
+  if (!li) return;
+  li.classList.toggle('is-open', open);
+  li.querySelector('.job-row').style.transform = open ? `translateX(-${BIN}px)` : '';
+  const bin = li.querySelector('.job-del');
+  bin.tabIndex = open ? 0 : -1;
+  bin.setAttribute('aria-hidden', String(!open));
+}
+const closeSwiped = (except) =>
+  view.querySelectorAll('.job-swipe.is-open').forEach((li) => li !== except && setOpen(li, false));
+
+view.addEventListener('pointerdown', (e) => {
+  const row = e.target.closest('.job-swipe .job-row');
+  if (!row || (e.pointerType === 'mouse' && e.button !== 0)) return;
+  const li = row.parentElement;
+  closeSwiped(li);
+  swiping = { li, row, x: e.clientX, y: e.clientY, from: li.classList.contains('is-open') ? -BIN : 0, dx: 0, dragging: false, id: e.pointerId };
+});
+view.addEventListener('pointermove', (e) => {
+  const s = swiping;
+  if (!s || e.pointerId !== s.id) return;
+  const dx = e.clientX - s.x;
+  const dy = e.clientY - s.y;
+  if (!s.dragging) {
+    if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { swiping = null; return; } // scrolling
+    if (Math.abs(dx) < 8) return;
+    s.dragging = true;
+    s.li.classList.add('is-dragging');
+    s.row.setPointerCapture?.(e.pointerId);
+  }
+  // Past the bin it gets heavy, so it doesn't fly off the screen.
+  let to = s.from + dx;
+  if (to < -BIN) to = -BIN + (to + BIN) / 3;
+  s.dx = Math.min(0, to);
+  s.row.style.transform = `translateX(${s.dx}px)`;
+});
+const endSwipe = (e) => {
+  const s = swiping;
+  if (!s || e.pointerId !== s.id) return;
+  swiping = null;
+  if (!s.dragging) return;
+  swipedAt = Date.now();
+  s.li.classList.remove('is-dragging');
+  setOpen(s.li, s.dx < -BIN / 2);
+};
+view.addEventListener('pointerup', endSwipe);
+view.addEventListener('pointercancel', endSwipe);
+
+view.addEventListener('click', async (e) => {
+  const row = e.target.closest('.job-swipe .job-row');
+  // A drag isn't a tap, and tapping an open row closes it instead of opening the job.
+  if (row && (Date.now() - swipedAt < 400 || row.parentElement.classList.contains('is-open'))) {
+    e.preventDefault();
+    if (Date.now() - swipedAt >= 400) setOpen(row.parentElement, false);
+    return;
+  }
+  const bin = e.target.closest('.job-del');
+  if (!bin) {
+    closeSwiped();
+    return;
+  }
+  const li = bin.closest('.job-swipe');
+  const job = currentData()?.jobs.find((j) => j.id === bin.dataset.del);
+  if (!job || li.classList.contains('is-deleting')) return;
+  li.classList.add('is-deleting');
+  try {
+    const { clientDeleted } = await deleteJob(job.id);
+    showToast(clientDeleted ? `${job.clientName}'s job and client info deleted.` : `Job deleted. ${job.clientName} has other jobs, so their client info stays.`);
+    render();
+  } catch (error) {
+    li.classList.remove('is-deleting');
+    setOpen(li, false);
+    showToast(error.message || 'Couldn’t delete the job. Try again.');
+  }
+});
+// Swiped open on a keyboard? Escape closes it.
+view.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closeSwiped();
+});
 
 async function signOutAndRefresh() {
   await signOut();
