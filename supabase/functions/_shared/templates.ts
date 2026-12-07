@@ -78,7 +78,7 @@ export function bookingConfirmed(d: {
       block: { tag: 'Your appointment', big: d.day, small: `${d.start} – ${d.end}` },
       tag: 'Confirmed',
       heading: `You're booked, ${name}`,
-      lead: `${d.tech} will come to you for your ${d.service.toLowerCase()}. Here's everything in one place.`,
+      lead: `${d.tech} will come to you for your ${d.service}. Here's everything in one place.`,
       sections: [
         details(rows),
         para(`We'll send a reminder before your appointment. ${change}`, { html: true }),

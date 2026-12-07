@@ -224,7 +224,7 @@ function detailView(client, business) {
           const v = client.vehicles.find((x) => x.id === j.vehicleId) ?? client.vehicles[0];
           return `<li class="cl-job">
             <a class="cl-job__main" href="${jobHref(j)}">
-              <span class="cl-job__text"><b>${esc(shortDay(j.start))}</b><span>${esc([vehicleText(v), j.service === 'headfog' ? 'Headlights + fog' : 'Headlights'].filter(Boolean).join(' · '))}</span></span>
+              <span class="cl-job__text"><b>${esc(shortDay(j.start))}</b><span>${esc([vehicleText(v), j.service === 'headfog' ? 'Headlights + Fog Lights' : 'Headlights'].filter(Boolean).join(' · '))}</span></span>
               <span class="cl-job__end"><span class="chip chip--${tone}">${label}</span><b>${money(j.priceCents)}</b></span>
             </a>
             ${j.status === 'completed' && j.shareToken ? `<a class="cl-job__link" href="r/${esc(j.shareToken)}" target="_blank" rel="noopener">${ICONS.link} Results page</a>` : ''}

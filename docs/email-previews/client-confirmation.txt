@@ -4,7 +4,7 @@ Hi Maya, you're booked!
 
 When: Tuesday, Dec 8, 9:00 AM to 11:00 AM
 Technician: Jo
-Service: Headlight restoration
+Service: Headlight Restoration
 Vehicle: 2018 Toyota Camry
 Where: 123 Strawberry Lane, San Ramon, CA 94582
 Total: $149.00

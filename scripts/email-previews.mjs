@@ -12,8 +12,8 @@ const withImages = (html) => html.replace(/cid:rl-([a-z-]+)/g, (m, name) => `dat
 const business = { name: 'Regen Light', phone: '9255550100', email: 'hello@regenlights.com', website: 'regenlights.com' };
 const id = '4d6d2a03-91eb-4c01-9982-2e07a23b64b6';
 const emails = {
-  'client-confirmation': t.bookingConfirmed({ business, clientName: 'Maya Chen', day: 'Tuesday, Dec 8', start: '9:00 AM', end: '11:00 AM', tech: 'Jo', service: 'Headlight restoration', car: '2018 Toyota Camry', address: '123 Strawberry Lane, San Ramon, CA 94582', total: '$149.00', warrantyMonths: 24 }),
-  'new-request': t.newRequest({ business, jobId: id, clientName: 'Maya Chen', phone: '9255550123', email: 'maya@example.com', prefers: 'Text', day: 'Tuesday, Dec 8', start: '9:00 AM', end: '11:00 AM', car: '2018 Toyota Camry', service: 'Headlight restoration', condition: 'Cloudy or yellowed', address: '123 Strawberry Lane, San Ramon, CA 94582', price: '$149' }),
+  'client-confirmation': t.bookingConfirmed({ business, clientName: 'Maya Chen', day: 'Tuesday, Dec 8', start: '9:00 AM', end: '11:00 AM', tech: 'Jo', service: 'Headlight Restoration', car: '2018 Toyota Camry', address: '123 Strawberry Lane, San Ramon, CA 94582', total: '$149.00', warrantyMonths: 24 }),
+  'new-request': t.newRequest({ business, jobId: id, clientName: 'Maya Chen', phone: '9255550123', email: 'maya@example.com', prefers: 'Text', day: 'Tuesday, Dec 8', start: '9:00 AM', end: '11:00 AM', car: '2018 Toyota Camry', service: 'Headlight Restoration', condition: 'Cloudy or yellowed', address: '123 Strawberry Lane, San Ramon, CA 94582', price: '$149' }),
   'called-off': t.calledOff({ business, jobId: id, tech: 'Sam Rivera', reason: 'Sick', clientName: 'Maya Chen', clientPhone: '9255550123', day: 'Tuesday, Dec 8', start: '9:00 AM', end: '11:00 AM', car: '2018 Toyota Camry', address: '123 Strawberry Lane, San Ramon, CA 94582' }),
   'needs-coverage': t.needsCoverage({ business, jobs: [
     { id, when: 'Tue, Dec 8 · 9:00 AM', day: 'Tuesday, Dec 8', time: '9:00 AM', clientName: 'Maya Chen', car: '2018 Toyota Camry', area: 'San Ramon', confirmed: true },

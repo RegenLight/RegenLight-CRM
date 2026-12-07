@@ -16,7 +16,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 
-const SERVICE: Record<string, string> = { head: 'Headlight restoration', headfog: 'Headlights + fog lights' };
+const SERVICE: Record<string, string> = { head: 'Headlight Restoration', headfog: 'Headlights + Fog Lights' };
 const CONDITION: Record<string, string> = { hazy: 'Light haze', cloudy: 'Cloudy or yellowed', severe: 'Severe' };
 const CONTACT: Record<string, string> = { text: 'Text', call: 'Call', email: 'Email' };
 

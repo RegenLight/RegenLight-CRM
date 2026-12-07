@@ -8,7 +8,7 @@ Phone: (925) 555-0123
 Email: maya@example.com
 Prefers: Text
 Vehicle: 2018 Toyota Camry
-Service: Headlight restoration (Cloudy or yellowed)
+Service: Headlight Restoration (Cloudy or yellowed)
 Where: 123 Strawberry Lane, San Ramon, CA 94582
 Price: $149
 

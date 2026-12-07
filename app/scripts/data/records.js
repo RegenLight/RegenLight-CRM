@@ -22,7 +22,7 @@ export const DEFAULT_STEPS = [
   { key: 'sand', label: 'Multi-stage sanding', fog: false, materials: [] },
   { key: 'polish', label: '2-step compound & polish', fog: false, materials: [] },
   { key: 'seal', label: 'UV-protective sealant', fog: false, materials: [] },
-  { key: 'fog', label: 'Fog lights', fog: true, materials: [] },
+  { key: 'fog', label: 'Fog Lights', fog: true, materials: [] },
 ];
 
 const grit = (g, price, per, onHand, low, sort) => ({
@@ -48,7 +48,7 @@ const SAMPLE_STEPS = [
   { key: 'sand', label: 'Multi-stage sanding', fog: false, materials: ['s-220', 's-320', 's-500', 's-800', 's-1500', 's-3000'] },
   { key: 'polish', label: '2-step compound & polish', fog: false, materials: ['s-plastx', 's-wool', 's-3m'] },
   { key: 'seal', label: 'UV-protective sealant', fog: false, materials: ['s-coat'] },
-  { key: 'fog', label: 'Fog lights', fog: true, materials: [] },
+  { key: 'fog', label: 'Fog Lights', fog: true, materials: [] },
 ];
 const sampleUsage = () => ({ 's-towel': 'keep', 's-ipa': 'keep', 's-tape': 'keep', 's-320': 2, 's-500': 4, 's-800': 3, 's-1500': 3, 's-3000': 2, 's-plastx': 'keep', 's-wool': 'keep', 's-3m': 'keep', 's-coat': 'keep' });
 

@@ -96,7 +96,7 @@ Deno.serve(async (req) => {
   const car = [v.year, v.make, v.model].filter(Boolean).join(' ');
   const techName = String(tech?.first_name || String(tech?.name ?? '').split(/\s+/)[0] || 'Your technician');
   const business = settings?.business_name || 'Regen Light';
-  const service = job.service === 'headfog' ? 'Headlight + fog light restoration' : 'Headlight restoration';
+  const service = job.service === 'headfog' ? 'Headlights + Fog Lights' : 'Headlight Restoration';
   const total = `$${(Number(job.price_cents ?? 0) / 100).toFixed(2)}`;
   const phone = settings?.business_phone ?? '';
   const warranty = Number(settings?.warranty_months ?? 0);

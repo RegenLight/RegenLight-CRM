@@ -206,8 +206,8 @@ function lines() {
   const j = job.job;
   const fog = j.fog_cents || 0;
   return `<dl class="r-kv">
-    <dt>Headlight restoration</dt><dd>${money(j.price_cents - fog)}</dd>
-    ${fog ? `<dt>Fog lights</dt><dd>${money(fog)}</dd>` : ''}
+    <dt>Headlight Restoration</dt><dd>${money(j.price_cents - fog)}</dd>
+    ${fog ? `<dt>Fog Lights</dt><dd>${money(fog)}</dd>` : ''}
   </dl>`;
 }
 
@@ -265,7 +265,7 @@ function payCard() {
     </section>`;
   }
   const fog = j.fog_cents || 0;
-  const parts = [`Restoration ${money(j.price_cents - fog)}`, fog && `fog lights ${money(fog)}`, tipCents() && `tip ${money(tipCents())}`].filter(Boolean);
+  const parts = [`Restoration ${money(j.price_cents - fog)}`, fog && `Fog Lights ${money(fog)}`, tipCents() && `tip ${money(tipCents())}`].filter(Boolean);
   return `<section class="r-card r-pay" aria-label="Secure checkout">
     <div class="r-card__head"><p class="r-eyebrow">Secure checkout</p>${back}</div>
     <div class="r-pay__amount"><b>${money(total)}</b><span>${esc(parts.join(' + '))}</span></div>

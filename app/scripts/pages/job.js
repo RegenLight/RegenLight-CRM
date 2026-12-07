@@ -165,7 +165,7 @@ function stepper(stage) {
 }
 
 function head(job) {
-  const fog = job.service === 'headfog' ? ' + fog lights' : '';
+  const fog = job.service === 'headfog' ? ' + Fog Lights' : '';
   return `
     <div class="jd-head">
       <div class="jd-head__who">

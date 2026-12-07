@@ -126,13 +126,13 @@ Deno.serve(async (req) => {
       collection_method: 'charge_automatically',
       auto_advance: false,
       pending_invoice_items_behavior: 'exclude',
-      description: `${settings?.business_name ?? 'Regen Light'}: headlight restoration${vehicle ? `, ${vehicle}` : ''}`,
+      description: `${settings?.business_name ?? 'Regen Light'}: Headlight Restoration${vehicle ? `, ${vehicle}` : ''}`,
       metadata: { appointment_id: job.id, tip_cents: String(tip) },
       payment_settings: { payment_method_types: ['card'] },
     });
     const lines = [
-      { amount: job.price_cents - fog, description: `Headlight restoration${vehicle ? ` · ${vehicle}` : ''}` },
-      fog > 0 && { amount: fog, description: 'Fog light restoration' },
+      { amount: job.price_cents - fog, description: `Headlight Restoration${vehicle ? ` · ${vehicle}` : ''}` },
+      fog > 0 && { amount: fog, description: 'Fog Light Restoration' },
       tip > 0 && { amount: tip, description: 'Tip' },
     ].filter(Boolean) as { amount: number; description: string }[];
     for (const line of lines) {

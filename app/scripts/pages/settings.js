@@ -111,10 +111,10 @@ const FORMS = {
         ],
       },
       {
-        title: 'Fog lights add-on',
+        title: 'Fog Lights add-on',
         fields: [
           { key: 'fog_price_cents', label: 'Price', type: 'money' },
-          { key: 'fog_minutes', label: 'Extra time (minutes)', type: 'number', min: 0, max: 300, step: 5, hint: '0 keeps fog-light jobs inside the 2- or 4-hour block.' },
+          { key: 'fog_minutes', label: 'Extra time (minutes)', type: 'number', min: 0, max: 300, step: 5, hint: '0 keeps Fog Lights jobs inside the 2- or 4-hour block.' },
         ],
       },
       {
@@ -799,9 +799,9 @@ const checklistPage = {
           ${locked ? '' : button('+ Add a step', { action: 'add-step', extra: ' data-fog="0"' })}
         </section>
         <section class="section cs-group">
-          <div class="cs-group__head"><h2 class="panel__title">Fog light add-on</h2><span class="field__hint">Only on jobs where fog lights were booked.</span></div>
-          <div class="cs-steps">${fog.map((i) => stepCard(steps[i], i, fog)).join('') || '<p class="empty-state">No fog light steps.</p>'}</div>
-          ${locked ? '' : button('+ Add a fog light step', { action: 'add-step', extra: ' data-fog="1"' })}
+          <div class="cs-group__head"><h2 class="panel__title">Fog Lights add-on</h2><span class="field__hint">Only on jobs where Fog Lights were booked.</span></div>
+          <div class="cs-steps">${fog.map((i) => stepCard(steps[i], i, fog)).join('') || '<p class="empty-state">No Fog Lights steps.</p>'}</div>
+          ${locked ? '' : button('+ Add a Fog Lights step', { action: 'add-step', extra: ' data-fog="1"' })}
         </section>
         <section class="section cs-group">
           <div class="cs-group__head"><h2 class="panel__title">Items</h2><span class="field__hint">What steps log, what you pay, and how far it goes.</span></div>
