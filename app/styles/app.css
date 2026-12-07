@@ -2797,69 +2797,124 @@ fieldset.field {
   text-transform: uppercase;
 }
 
-/* Collapsible section (Checklist): the whole heading row is the button, the arrow sits on the far right */
+/*
+ * Collapsible section (Checklist): the title on the left; on the right, its own group of the
+ * count and the arrow (8px apart). The steps fold up by animating the row height (0fr ↔ 1fr).
+ */
+.jd-fold {
+  gap: 0;
+}
+
+.jd-fold__title {
+  margin: 0;
+}
+
 .jd-fold__head {
   display: flex;
   align-items: center;
-  gap: var(--pl-space-12);
+  justify-content: space-between;
+  gap: var(--pl-space-16);
   width: 100%;
   min-height: 44px;
+  margin: 0;
   padding: 0;
   border: 0;
+  border-radius: 0;
   background: none;
-  color: inherit;
-  font: inherit;
-  text-transform: inherit;
+  color: var(--pl-color-text-primary);
   text-align: left;
   cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
-.jd-fold__head .jd-muted {
-  margin-left: auto;
+.jd-fold__name {
+  font-family: var(--pl-font-display);
+  font-weight: 400;
+  font-size: var(--pl-font-display-m);
+  line-height: 1.1;
+  letter-spacing: normal;
+  text-transform: uppercase;
+}
+
+.jd-fold__info {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+.jd-fold__meta {
   font-family: var(--pl-font-body);
+  font-weight: 400;
   font-size: 0.9375rem;
   line-height: 1.3;
+  letter-spacing: normal;
   text-transform: none;
+  color: var(--pl-color-text-tertiary);
+  white-space: nowrap;
 }
 
 .jd-fold__icon {
   display: inline-grid;
   place-items: center;
-  flex: none;
-  width: 32px;
-  height: 32px;
-  border: 1px solid var(--pl-color-border-neutral);
+  width: 24px;
+  height: 24px;
   color: var(--pl-color-text-primary);
-  transition: transform 0.2s ease;
+  transform: rotate(180deg); /* open: points up */
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .jd-fold__icon svg {
-  width: 18px;
-  height: 18px;
-  transform: rotate(90deg);
+  width: 22px;
+  height: 22px;
 }
 
-.jd-fold__head[aria-expanded="true"] .jd-fold__icon {
-  transform: rotate(180deg);
+.jd-fold.is-folded .jd-fold__icon {
+  transform: rotate(0deg); /* folded: points down */
 }
 
 .jd-fold__head:focus-visible {
-  outline: 2px solid var(--pl-color-border-accent, #d0fe38);
+  outline: 2px solid var(--pl-color-accent);
   outline-offset: 4px;
 }
 
 .jd-fold__body {
+  display: grid;
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition:
+    grid-template-rows 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.3s ease;
+}
+
+.jd-fold.is-folded .jd-fold__body {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+
+.jd-fold__inner {
   display: flex;
   flex-direction: column;
   gap: var(--pl-space-12);
+  min-height: 0;
 }
 
-.jd-fold__body[hidden] {
-  display: none;
+/* Space under the heading, inside the part that folds, so folded leaves no gap. */
+.jd-fold__inner > :first-child {
+  margin-top: var(--pl-space-12);
+}
+
+/* Clipped only while folded or moving, so focus rings show when it's open. */
+.jd-fold.is-folded .jd-fold__inner,
+.jd-fold.is-moving .jd-fold__inner {
+  overflow: hidden;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .jd-fold__icon { transition: none; }
+  .jd-fold__icon,
+  .jd-fold__body { transition: none; }
 }
 
 /* Timer */

@@ -581,11 +581,12 @@ function checklistBlock(job, locked = false) {
   const extraKeys = new Set((job.extraSteps ?? []).map((x) => x.key));
   const done = steps.filter((s) => stepDone(job, s)).length;
   return `
-    <section class="jd-block jd-fold">
-      <h2 class="jd-h2"><button class="jd-fold__head" type="button" data-job="fold-check" aria-expanded="${checklistOpen}" aria-controls="jc-body">
-        <span>Checklist</span><span class="jd-muted">${done} of ${steps.length} · materials ${money(cost)}</span><span class="jd-fold__icon">${ICONS.chevron}</span>
+    <section class="jd-block jd-fold${checklistOpen ? '' : ' is-folded'}">
+      <h2 class="jd-fold__title"><button class="jd-fold__head" type="button" data-job="fold-check" aria-expanded="${checklistOpen}" aria-controls="jc-body">
+        <span class="jd-fold__name">Checklist</span>
+        <span class="jd-fold__info"><span class="jd-fold__meta">${done} of ${steps.length} · materials ${money(cost)}</span><span class="jd-fold__icon">${ICONS.down}</span></span>
       </button></h2>
-      <div class="jd-fold__body" id="jc-body"${checklistOpen ? '' : ' hidden'}>
+      <div class="jd-fold__body" id="jc-body"${checklistOpen ? '' : ' inert'}><div class="jd-fold__inner">
       <div class="jc-list">${steps.map((s) => {
         const on = Boolean(job.checklist[s.key]);
         const logs = stepMaterials(s).length > 0;
@@ -605,7 +606,7 @@ function checklistBlock(job, locked = false) {
       }).join('')}
       </div>
       ${locked ? '' : '<p class="jd-note">Change the steps and items in <a class="jd-rows__hint" href="#app-settings/checklist">Settings → Job checklist</a></p>'}
-      </div>
+      </div></div>
     </section>`;
 }
 
@@ -1050,7 +1051,18 @@ export const jobPage = {
       if (what === 'fold-check') {
         checklistOpen = !checklistOpen;
         button.setAttribute('aria-expanded', String(checklistOpen));
-        el.querySelector('#jc-body').hidden = !checklistOpen;
+        const fold = button.closest('.jd-fold');
+        const body = el.querySelector('#jc-body');
+        fold.classList.add('is-moving');
+        const settle = (e) => {
+          if (e && e.propertyName !== 'grid-template-rows') return;
+          fold.classList.remove('is-moving');
+          body.removeEventListener('transitionend', settle);
+        };
+        body.addEventListener('transitionend', settle);
+        setTimeout(settle, 600); // no transition (reduced motion): don't stay clipped
+        fold.classList.toggle('is-folded', !checklistOpen);
+        el.querySelector('#jc-body').inert = !checklistOpen;
         return;
       }
       const now = new Date();
