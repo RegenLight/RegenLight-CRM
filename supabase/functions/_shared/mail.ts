@@ -10,7 +10,6 @@
 // Resend (only used when the Gmail secrets aren't there):
 //   RESEND_API_KEY, and BOOKING_FROM / ALERT_FROM on a domain verified in Resend.
 import nodemailer from 'npm:nodemailer@6.9.16';
-import { IMAGES } from './email-images.ts';
 
 export type Mail = {
   fromName: string;
@@ -34,14 +33,45 @@ export const mailReady = () => !!gmail() || !!Deno.env.get('RESEND_API_KEY');
 
 export const NOT_SET_UP = 'Add GMAIL_USER and GMAIL_APP_PASSWORD in Supabase → Edge Functions → Secrets.';
 
-/** The pictures this email shows by cid: (its logo and slant), sent inside it. */
-const inline = (html: string) =>
-  [...new Set([...html.matchAll(/cid:([a-z0-9-]+)/g)].map((x) => x[1]))]
-    .filter((cid) => IMAGES[cid])
-    .map((cid) => ({ cid, ...IMAGES[cid] }));
+// The email's pictures (the logo and the slant, see email.ts) are sent inside it as cid:
+// attachments, so they show even where an inbox holds back pictures from the web. They're
+// fetched from the portal (app/email/) when sending; one that can't be fetched is linked instead.
+const ASSETS = 'https://portal.regenlights.com/email/';
+const FILES: Record<string, string> = {
+  'rl-logo': 'logo.png',
+  'rl-slant-lime': 'slant-lime.png',
+  'rl-slant-red': 'slant-red.png',
+  'rl-slant-amber': 'slant-amber.png',
+};
+const cache = new Map<string, string>();
+
+async function inline(html: string) {
+  const cids = [...new Set([...html.matchAll(/cid:(rl-[a-z-]+)/g)].map((x) => x[1]))].filter((c) => FILES[c]);
+  const images: { cid: string; file: string; data: string }[] = [];
+  for (const cid of cids) {
+    let data = cache.get(cid);
+    if (!data) {
+      try {
+        const res = await fetch(`${ASSETS}${FILES[cid]}`, { signal: AbortSignal.timeout(5000) });
+        if (res.ok) {
+          const bytes = new Uint8Array(await res.arrayBuffer());
+          let bin = '';
+          for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+          data = btoa(bin);
+          cache.set(cid, data);
+        }
+      } catch {
+        // linked instead, below
+      }
+    }
+    if (data) images.push({ cid, file: FILES[cid], data });
+    else html = html.replaceAll(`cid:${cid}`, `${ASSETS}${FILES[cid]}`);
+  }
+  return { html, images };
+}
 
 export async function sendMail(m: Mail): Promise<{ ok: true } | { ok: false; message: string }> {
-  const images = inline(m.html);
+  const { html, images } = await inline(m.html);
   const g = gmail();
   if (g) {
     try {
@@ -58,7 +88,7 @@ export async function sendMail(m: Mail): Promise<{ ok: true } | { ok: false; mes
         replyTo: m.replyTo || undefined,
         subject: m.subject,
         text: m.text,
-        html: m.html,
+        html,
         attachments: images.map((i) => ({ filename: i.file, content: i.data, encoding: 'base64', cid: i.cid, contentDisposition: 'inline' as const })),
       });
       return { ok: true };
@@ -82,7 +112,7 @@ export async function sendMail(m: Mail): Promise<{ ok: true } | { ok: false; mes
       reply_to: m.replyTo || undefined,
       subject: m.subject,
       text: m.text,
-      html: m.html,
+      html,
       attachments: images.length ? images.map((i) => ({ filename: i.file, content: i.data, content_id: i.cid })) : undefined,
     }),
   });

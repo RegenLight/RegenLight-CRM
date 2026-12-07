@@ -2,14 +2,12 @@
 //   node scripts/email-previews.mjs
 // Uses esbuild (already a dev dependency) to load the Deno templates in Node.
 import { build } from 'esbuild';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 const out = await build({ entryPoints: ['supabase/functions/_shared/templates.ts'], bundle: true, format: 'esm', platform: 'node', write: false });
 const t = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString('base64')}`);
-const imgs = await build({ entryPoints: ['supabase/functions/_shared/email-images.ts'], bundle: true, format: 'esm', platform: 'node', write: false });
-const { IMAGES } = await import(`data:text/javascript;base64,${Buffer.from(imgs.outputFiles[0].text).toString('base64')}`);
-// In a real email the pictures travel inside it (cid:); a preview file shows them inline instead.
-const withImages = (html) => html.replace(/cid:([a-z0-9-]+)/g, (m, cid) => (IMAGES[cid] ? `data:image/png;base64,${IMAGES[cid].data}` : m));
+// In a real email the pictures travel inside it (cid:rl-logo → app/email/logo.png); a preview shows them inline.
+const withImages = (html) => html.replace(/cid:rl-([a-z-]+)/g, (m, name) => `data:image/png;base64,${readFileSync(`app/email/${name}.png`).toString('base64')}`);
 
 const business = { name: 'Regen Light', phone: '9255550100', email: 'hello@regenlights.com', website: 'regenlights.com' };
 const id = '4d6d2a03-91eb-4c01-9982-2e07a23b64b6';
