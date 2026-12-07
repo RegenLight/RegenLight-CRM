@@ -248,7 +248,7 @@ let settingsAt = 0;
 
 export async function getBusiness(data) {
   if (data.mode !== 'live') {
-    return { name: 'Regen Light', fogCents: 3000, warrantyMonths: 24, reviewUrl: '', methods: ['card', 'cash', 'zelle'], phone: '', jobSteps: SAMPLE_STEPS };
+    return { name: 'Regen Light', fogCents: 3000, warrantyMonths: 24, reviewUrl: '', methods: ['card', 'cash', 'zelle'], phone: '', jobSteps: SAMPLE_STEPS, templates: sampleTemplates };
   }
   // Kept for a short while: a change in Settings shows up on the next job you open.
   if (Date.now() - settingsAt > 15000) settingsCache = null;
@@ -262,6 +262,7 @@ export async function getBusiness(data) {
       reviewUrl: s.review_url || '',
       methods: s.payments?.methods ?? ['card', 'cash'],
       senderName: s.communication?.sender_name || '',
+      templates: s.communication?.templates ?? {},
       jobSteps: Array.isArray(s.job_steps) && s.job_steps.length ? s.job_steps : DEFAULT_STEPS,
     }))
     .catch((error) => {
@@ -270,6 +271,9 @@ export async function getBusiness(data) {
     });
   return settingsCache;
 }
+
+/** Sample mode keeps Settings → Messages edits here until the page reloads. */
+export const sampleTemplates = {};
 
 /** Forget the cached settings (after Settings → Job checklist is saved). */
 export function forgetBusiness() {

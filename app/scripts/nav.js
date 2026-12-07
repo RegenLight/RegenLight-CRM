@@ -67,6 +67,7 @@ export const NAV = [
       { id: 'booking', label: 'Booking site' },
       { id: 'inventory', label: 'Inventory' },
       { id: 'checklist', label: 'Job checklist' },
+      { id: 'messages', label: 'Messages' },
       { id: 'branding', label: 'Branding' },
     ],
   },

@@ -20,6 +20,7 @@ import {
   getStaffAvailability, suggestTimes, notifyBooking,
 } from '../data/records.js';
 import { photoUrl } from '../data/api.js';
+import { fillTemplate } from '../data/templates.js';
 import { swipeUp } from '../swipeup.js';
 import { esc, money, clock, shortDay, longDay, dialable, ICONS, ROLE_LABELS } from './ui.js';
 
@@ -144,12 +145,10 @@ function warrantyEnd(job, months) {
 }
 
 function wrapMessage(job, business, user) {
-  const sender = user.firstName ? `${user.firstName}, ${business.name}` : business.name;
-  return `Hi ${firstName(job.clientName)}, we just finished your ${shortVehicle(job.vehicle)}! You can pay online, or pay cash since we're right outside and happy to show you the results. If you're happy with them, a quick review would mean a lot. Thank you!
-– ${sender}
-
-Your before & after photos, payment and review are all here:
-${resultsUrl(job)}`;
+  const me = user.firstName ? `${user.firstName} with ${business.name}` : business.name;
+  return fillTemplate(business.templates, 'results', {
+    first_name: firstName(job.clientName), me, vehicle: shortVehicle(job.vehicle), link: resultsUrl(job),
+  });
 }
 
 /* ---------- pieces ---------- */
@@ -435,44 +434,37 @@ function timeSelect(value, attr) {
 }
 
 /** Why a booked job has to move: the first line of the text. */
-const RESCHED_WHY = {
-  ours: ['Something came up', (when) => `Something came up on our end, so we need to move your ${when} appointment.`],
-  weather: ['Weather', (when) => `The weather isn't looking good for your ${when} appointment, so we need to move it.`],
-};
+/** Why a booked job has to move: picks the Reschedule text (Settings → Messages). */
+const RESCHED_WHY = { ours: 'Something came up', weather: 'Weather' };
 
 function offerMessage(job, slots, business, user, resched = false) {
-  const from = user.firstName ? `${user.firstName} with ${business.name}` : business.name;
-  const list = slots.filter(Boolean).map((t, i) => `${i + 1}) ${shortDay(t.start)} at ${clock(t.start)}`).join('\n');
-  if (resched) {
-    const why = (RESCHED_WHY[resched] ?? RESCHED_WHY.ours)[1](`${shortDay(job.start)} at ${clock(job.start)}`);
-    return `Hi ${firstName(job.clientName)}, it's ${from}. ${why} Here are 3 new times:
-
-${list}
-
-Just reply 1, 2 or 3 and we'll lock it in. Sorry about that!`;
-  }
-  return `Hi ${firstName(job.clientName)}, it's ${from}. Thanks for booking! ${shortDay(job.start)} at ${clock(job.start)} doesn't work on our end. Would one of these work for your ${shortVehicle(job.vehicle)} instead?
-
-${list}
-
-Just reply 1, 2 or 3, or send me a time that works better.`;
+  const me = user.firstName ? `${user.firstName} with ${business.name}` : business.name;
+  const times = slots.filter(Boolean).map((t, i) => `${i + 1}) ${shortDay(t.start)} at ${clock(t.start)}`).join('\n');
+  const key = resched ? `resched_${RESCHED_WHY[resched] ? resched : 'ours'}` : 'offer';
+  return fillTemplate(business.templates, key, {
+    first_name: firstName(job.clientName), me, when: `${shortDay(job.start)} at ${clock(job.start)}`, vehicle: shortVehicle(job.vehicle), times,
+  });
 }
+
+/** Something came up / Weather: the same filter buttons as the Clients tab, above the card. */
+const reasons = (o) => `
+    <div class="cl-filters jd-reasons" role="group" aria-label="Reason">
+      ${Object.entries(RESCHED_WHY).map(([k, label]) => `<button class="cl-filter" type="button" data-job="resched-why" data-why="${k}" aria-pressed="${o.resched === k}">${esc(label)}</button>`).join('')}
+    </div>`;
 
 function offerPanel(job, o) {
   const tel = dialable(job.phone);
   const first = firstName(job.clientName);
   if (!o.slots) {
-    return `<section class="jd-card jd-offer"><div class="jd-card__head">${o.resched ? '<span class="jd-resched-tag">Reschedule</span>' : '<p class="eyebrow">Offer three times</p>'}</div><p class="jd-muted">Finding open times…</p></section>`;
+    return `${o.resched ? reasons(o) : ''}<section class="jd-card jd-offer"><div class="jd-card__head">${o.resched ? '<span class="chip chip--accent">Reschedule</span>' : '<p class="eyebrow">Offer three times</p>'}</div><p class="jd-muted">Finding open times…</p></section>`;
   }
   const ready = o.slots.every(Boolean);
   const body = encodeURIComponent(o.message);
   return `
+    ${o.resched ? reasons(o) : ''}
     <section class="jd-card jd-offer" aria-label="${o.resched ? 'Reschedule' : 'Offer three times'}">
       ${o.resched
-        ? `<div class="jd-card__head"><span class="jd-resched-tag">Reschedule</span></div>
-      <div class="jc-two" role="group" aria-label="Reason">
-        ${Object.entries(RESCHED_WHY).map(([k, [label]]) => `<button type="button" data-job="resched-why" data-why="${k}" aria-pressed="${o.resched === k}">${esc(label)}</button>`).join('')}
-      </div>`
+        ? '<div class="jd-card__head"><span class="chip chip--accent">Reschedule</span></div>'
         : `<div class="jd-card__head"><p class="eyebrow">Offer three times</p><span class="jd-muted">They asked for ${esc(shortDay(job.start))}, ${esc(clock(job.start))}</span></div>`}
       <div class="jd-slots">
         ${o.slots.map((t, i) => `

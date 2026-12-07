@@ -9,7 +9,8 @@
  * security). Inventory is open to the whole team, since workers use up the materials.
  */
 import { rest } from '../data/api.js';
-import { forgetBusiness } from '../data/records.js';
+import { forgetBusiness, sampleTemplates } from '../data/records.js';
+import { TEMPLATES, WORDS, templateText } from '../data/templates.js';
 import { esc, field, checkbox, panel, formError, saveButton, button, showError, busy, watchEdits, markSaved, readOnlyNote } from './ui.js';
 
 /* ---------- the landing page ---------- */
@@ -23,6 +24,7 @@ export const SECTIONS = [
   { id: 'team', label: 'Team & workers', text: 'Invite people, set roles, turn access off.', live: true },
   { id: 'inventory', label: 'Inventory', text: 'Materials on hand, prices and when to reorder.', live: true },
   { id: 'checklist', label: 'Job checklist', text: 'Steps, the items each one logs, prices and how far they go.', live: true },
+  { id: 'messages', label: 'Messages', text: 'The texts the CRM fills in: offering times, rescheduling, results.', live: true },
   { id: 'service-areas', label: 'Service areas', text: 'The cities and ZIP codes you cover.' },
   { id: 'payments', label: 'Payments', text: 'Deposits, payment methods, tips and receipts.' },
   { id: 'communication', label: 'Communication', text: 'Who hears about bookings, reminders, quiet hours.' },
@@ -923,6 +925,93 @@ const checklistPage = {
   },
 };
 
+/* ---------- Messages: the default texts the job page fills in ---------- */
+
+const messagesPage = {
+  head: () => ({
+    eyebrow: 'Settings',
+    title: 'Messages',
+    summary: 'The texts the CRM writes for you. Words in {braces} are filled in for each client. You can still edit a text before you send it.',
+  }),
+  async mount(root, data, ctx) {
+    root.innerHTML = loading('Loading…');
+    let row;
+    try {
+      row = data.mode === 'live' ? await loadSettings() : { communication: { templates: sampleTemplates } };
+    } catch (error) {
+      root.innerHTML = failed(error);
+      return;
+    }
+    const locked = !data.user.isAdmin;
+    const saved = row.communication?.templates ?? {};
+    root.innerHTML = `
+      ${locked ? `<div class="section">${readOnlyNote(data)}</div>` : ''}
+      <form class="form" data-form="messages" novalidate>
+        ${TEMPLATES.map((t) => panel(t.label, `
+          <label class="field field--wide"><span class="visually-hidden">${esc(t.label)}</span>
+            <textarea class="field__input field__textarea" rows="10" maxlength="1200" name="${t.key}"${locked ? ' disabled' : ''}>${esc(templateText(saved, t.key))}</textarea></label>
+          <div class="msg-words">${t.words.map((w) => `<code title="${esc(WORDS[w])}"${locked ? '' : ` role="button" tabindex="0" data-word="${w}" data-for="${t.key}"`}>{${w}}</code>`).join('')}</div>
+          ${locked ? '' : button('Back to the default', { action: 'reset', tone: 'quiet', extra: ` data-for="${t.key}"` }).replace('class="btn', 'class="btn msg-reset')}`,
+        { hint: esc(t.hint) })).join('')}
+        ${locked ? '' : `<section class="section">${formError()}<div class="form__actions">${saveButton()}</div></section>`}
+      </form>
+      <section class="section"><p class="field__hint">${Object.entries(WORDS).map(([w, what]) => `<b>{${w}}</b> ${esc(what)}`).join(' · ')}</p></section>`;
+    watchEdits(root);
+    const form = root.querySelector('[data-form="messages"]');
+    const insert = (key, word) => {
+      const box = form[key];
+      const at = box.selectionStart ?? box.value.length;
+      box.value = `${box.value.slice(0, at)}{${word}}${box.value.slice(box.selectionEnd ?? at)}`;
+      box.focus();
+      box.selectionStart = box.selectionEnd = at + word.length + 2;
+      form.setAttribute('data-dirty', '');
+    };
+    form.addEventListener('click', (event) => {
+      const word = event.target.closest('[data-word]');
+      if (word) return insert(word.dataset.for, word.dataset.word);
+      const reset = event.target.closest('[data-action="reset"]');
+      if (reset) {
+        form[reset.dataset.for].value = TEMPLATES.find((t) => t.key === reset.dataset.for).text;
+        form.setAttribute('data-dirty', '');
+      }
+    });
+    form.addEventListener('keydown', (event) => {
+      const word = event.target.closest('[data-word]');
+      if (word && (event.key === 'Enter' || event.key === ' ')) {
+        event.preventDefault();
+        insert(word.dataset.for, word.dataset.word);
+      }
+    });
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      // Only texts that differ from the default are kept, so a later default change reaches the rest.
+      const templates = {};
+      for (const t of TEMPLATES) {
+        const v = form[t.key].value.trim();
+        if (v && v !== t.text.trim()) templates[t.key] = v;
+      }
+      showError(form, '');
+      const done = busy(form);
+      try {
+        if (data.mode === 'live') {
+          const [fresh] = await rest('business_settings?select=communication&id=eq.true');
+          const [savedRow] = await rest('business_settings?id=eq.true', { method: 'PATCH', body: { communication: { ...(fresh?.communication ?? {}), templates } } });
+          if (!savedRow) throw new Error('Only the owner and admins can change this.');
+        } else {
+          Object.keys(sampleTemplates).forEach((k) => delete sampleTemplates[k]);
+          Object.assign(sampleTemplates, templates);
+        }
+        forgetBusiness();
+        markSaved(form);
+        ctx.toast('Messages saved. New texts use them right away.');
+      } catch (error) {
+        showError(form, error.message);
+      }
+      done();
+    });
+  },
+};
+
 export const SETTINGS_PAGES = {
   'app-settings': settingsHome,
   'app-settings/business': formPage('business'),
@@ -935,4 +1024,5 @@ export const SETTINGS_PAGES = {
   'app-settings/service-areas': serviceAreasPage,
   'app-settings/inventory': inventoryPage,
   'app-settings/checklist': checklistPage,
+  'app-settings/messages': messagesPage,
 };
