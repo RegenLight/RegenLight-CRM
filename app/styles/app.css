@@ -2058,7 +2058,8 @@ fieldset.field {
   .sheet {
     /* the website's 560px card, plus the body padding */
     width: min(calc(100% - 2 * var(--pl-gutter)), calc(560px + 2 * var(--pl-space-24) + 2px));
-    height: auto;
+    /* A set height, so the booking form inside can size itself to it */
+    height: min(calc(100% - 2 * var(--pl-space-24)), 1100px);
     max-height: min(calc(100% - 2 * var(--pl-space-24)), 1100px);
     margin: auto;
     border: 1px solid var(--pl-color-border-accent-subtle);
@@ -2113,6 +2114,26 @@ fieldset.field {
 @media (min-width: 740px) {
   .sheet__body {
     padding: var(--pl-space-24);
+  }
+}
+
+/* The booking form fits the sheet: its steps, price and button stay in view and only the
+   middle of a long step scrolls. */
+.sheet__body {
+  --rq-max-h: 100%;
+}
+
+/* Short laptop screens: less frame around the sheet, more room for the step itself */
+@media (min-width: 740px) and (max-height: 820px) {
+  .sheet {
+    height: calc(100% - 2 * var(--pl-space-12));
+    max-height: calc(100% - 2 * var(--pl-space-12));
+  }
+  .sheet__bar {
+    padding-block: var(--pl-space-8);
+  }
+  .sheet__body {
+    padding: var(--pl-space-12);
   }
 }
 

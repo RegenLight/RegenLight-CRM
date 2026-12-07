@@ -963,6 +963,51 @@ export default function RegenQuoteForm(props: any) {
     const step = previewStep ? Math.min(previewStep, STEPS) : s.step
     const showDone = onCanvas ? pickedStep === "done" : done
 
+    // ── fit the screen: the card is never taller than the window (minus the site header) ──
+    const fitScreen = b.fitScreen ?? DEFAULT_BEHAVIOR.fitScreen
+    const maxH = Math.max(360, Number(b.maxHeight ?? DEFAULT_BEHAVIOR.maxHeight) || DEFAULT_BEHAVIOR.maxHeight)
+    const screenGap = Math.max(0, Number(b.scrollOffset ?? DEFAULT_BEHAVIOR.scrollOffset) || 0) + 24
+    const capFor = (vh: string) =>
+        `max(${Math.min(440, maxH)}px, min(${maxH}px, calc(${vh} - ${screenGap}px)))`
+    // --rq-max-h lets a page that holds the form (the CRM's sheet) set the height itself.
+    const fitCss = !fitScreen
+        ? ""
+        : onCanvas
+          ? `.${scope} { max-height: var(--rq-max-h, ${maxH}px); }`
+          : `.${scope} { max-height: var(--rq-max-h, ${capFor("100vh")}); }
+             @supports (height: 100svh) { .${scope} { max-height: var(--rq-max-h, ${capFor("100svh")}); } }`
+    const bodyRef = React.useRef<HTMLDivElement | null>(null)
+    // The step on screen; its content scrolls when it's taller than the card.
+    const stepNow = React.useRef(step)
+    stepNow.current = step
+    const activeLayer = () => stepRefs.current[stepNow.current] || null
+    // A soft fade at the bottom while there's more of the step below.
+    const checkBodyMore = () => {
+        const box = bodyRef.current
+        if (!box) return
+        for (const el of Array.from(box.children) as HTMLElement[]) {
+            const more = el === activeLayer() && el.scrollHeight - el.scrollTop - el.clientHeight > 4
+            if ((el.dataset.more === "true") !== more) el.dataset.more = more ? "true" : "false"
+        }
+    }
+    // Each step starts at its top.
+    React.useEffect(() => {
+        const el = activeLayer()
+        if (el) el.scrollTop = 0
+        checkBodyMore()
+    }, [step, showDone])
+    React.useEffect(() => {
+        const el = bodyRef.current
+        if (!el || typeof ResizeObserver === "undefined") return
+        const ro = new ResizeObserver(() => checkBodyMore())
+        ro.observe(el)
+        for (const layerEl of Array.from(el.children)) {
+            ro.observe(layerEl)
+            for (const part of Array.from(layerEl.children)) ro.observe(part)
+        }
+        return () => ro.disconnect()
+    }, [])
+
     // ── scheduling (step 4) ──
     // Live times need a connected backend. Until then, start times come from the panel's hours.
     const daysAhead = Math.max(3, Math.min(60, Math.round(Number(sc.daysAhead) || 21)))
@@ -1089,6 +1134,15 @@ export default function RegenQuoteForm(props: any) {
     const dropdownPreview = onCanvas && !!(previewDropdown ?? b.previewDropdown)
     const sugg = dropdownPreview ? previewSugg : suggState
     const showSugg = dropdownPreview || (addrOpen && sugg.length > 0)
+    // Address suggestions open under the field: bring them into the form's scroll view.
+    React.useEffect(() => {
+        if (!showSugg || onCanvas) return
+        const box = activeLayer()
+        const list = box?.querySelector('[role="listbox"]') as HTMLElement | null
+        if (!list || !box) return
+        const over = list.getBoundingClientRect().bottom - box.getBoundingClientRect().bottom
+        if (over > 0) box.scrollBy({ top: over + 8, behavior: "smooth" })
+    }, [showSugg, sugg.length])
     React.useEffect(
         () => () => {
             if (debounceRef.current) clearTimeout(debounceRef.current)
@@ -1553,6 +1607,13 @@ export default function RegenQuoteForm(props: any) {
         flexDirection: "column",
         gap,
         minWidth: 0,
+        // Each step scrolls on its own when the card is capped to the screen. The 3px padding
+        // keeps focus rings from being cut off, without moving anything.
+        minHeight: 0,
+        overflowY: show ? "auto" : "hidden",
+        overflowX: "hidden",
+        padding: 3,
+        margin: -3,
     })
 
     const fLabel = font(
@@ -2137,11 +2198,13 @@ export default function RegenQuoteForm(props: any) {
     return (
         <div
             ref={rootRef}
-            className={scope}
+            className={`${scope} rq-form`}
             style={{
                 width: "100%",
                 boxSizing: "border-box",
                 position: "relative",
+                display: "flex",
+                flexDirection: "column",
                 background: c.background,
                 border: `${z.cardBorderWidth}px solid ${c.cardBorder}`,
                 borderRadius: z.radius,
@@ -2163,6 +2226,12 @@ export default function RegenQuoteForm(props: any) {
                 .${scope} .rq-drop:focus-within { border-color: ${c.focusBorder} !important; }
                 .${scope} .rq-strip::-webkit-scrollbar { display: none; }
                 .${scope} button:disabled { pointer-events: none; }
+                ${fitCss}
+                .${scope} .rq-body > * { scrollbar-width: thin; scrollbar-color: ${c.divider} transparent; }
+                .${scope} .rq-body > * > * { flex-shrink: 0; }
+                .${scope} .rq-body > *::-webkit-scrollbar { width: 6px; }
+                .${scope} .rq-body > *::-webkit-scrollbar-thumb { background: ${c.divider}; border-radius: 3px; }
+                .${scope} .rq-body > [data-more="true"] { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent); }
             `}</style>
 
             {/* A real <form> lets browsers autofill name, phone, email and address. */}
@@ -2175,7 +2244,14 @@ export default function RegenQuoteForm(props: any) {
                     e.preventDefault()
                     next()
                 }}
-                style={{ display: "grid", margin: 0 }}
+                style={{
+                    display: "grid",
+                    gridTemplateRows: "minmax(0, 1fr)",
+                    gridTemplateColumns: "minmax(0, 1fr)",
+                    flex: "1 1 auto",
+                    minHeight: 0,
+                    margin: 0,
+                }}
             >
                 {/* Spam trap: people never see or fill this; bots do. Its name is one autofill won't touch. */}
                 <input
@@ -2204,11 +2280,12 @@ export default function RegenQuoteForm(props: any) {
                         flexDirection: "column",
                         gap: z.sectionGap,
                         minWidth: 0,
+                        minHeight: 0,
                     }}
                     aria-hidden={showDone}
                 >
                     {/* Stepper */}
-                    <div style={{ display: "flex", alignItems: "center" }}>
+                    <div style={{ display: "flex", alignItems: "center", flex: "none" }}>
                         {[1, 2, 3, 4, 5].map((n) => {
                             const isActive = n === step,
                                 isDone = n < step,
@@ -2297,6 +2374,7 @@ export default function RegenQuoteForm(props: any) {
                             display: "flex",
                             flexDirection: "column",
                             gap: z.headerGap,
+                            flex: "none",
                         }}
                     >
                         <div
@@ -2366,11 +2444,20 @@ export default function RegenQuoteForm(props: any) {
                         </div>
                     </div>
 
-                    {/* Body: all steps share one cell, so the card is always as tall as the tallest step */}
+                    {/* Body: all steps share one cell, so the card is always as tall as the tallest step.
+                        When the card is capped to the screen, only this part scrolls: the steps,
+                        title, price and Continue stay in view. At its end, the page scrolls on. */}
                     <div
+                        ref={bodyRef}
+                        className="rq-body"
+                        onScrollCapture={checkBodyMore}
                         style={{
                             display: "grid",
+                            gridTemplateRows: "minmax(0, 1fr)",
+                            gridTemplateColumns: "minmax(0, 1fr)",
                             minWidth: 0,
+                            flex: "1 1 auto",
+                            minHeight: 0,
                             marginTop: z.headerGap - z.sectionGap,
                         }}
                     >
@@ -3390,6 +3477,7 @@ export default function RegenQuoteForm(props: any) {
                     <div
                         style={{
                             display: "flex",
+                            flex: "none",
                             flexDirection: "column",
                             gap: z.footerGap,
                             paddingTop: z.footerPaddingTop,
@@ -3398,7 +3486,9 @@ export default function RegenQuoteForm(props: any) {
                     >
                         <div
                             style={{
-                                display: "flex",
+                                // With the card fitted to the screen, step 1 gives the
+                                // price's empty row to its fields instead.
+                                display: fitScreen && !showTotal ? "none" : "flex",
                                 alignItems: "center",
                                 justifyContent: "space-between",
                                 gap: 12,
@@ -3573,7 +3663,9 @@ export default function RegenQuoteForm(props: any) {
                         display: "flex",
                         flexDirection: "column",
                         alignItems: "center",
-                        justifyContent: "center",
+                        justifyContent: "safe center",
+                        minHeight: 0,
+                        overflowY: "auto",
                         textAlign: "center",
                         gap: 16,
                     }}
@@ -4139,6 +4231,8 @@ const DEFAULT_BEHAVIOR = {
     showAsterisk: true,
     rememberProgress: true,
     scrollOffset: 96,
+    fitScreen: true,
+    maxHeight: 760,
     biasLat: 37.7799,
     biasLng: -121.978,
 }
@@ -5246,6 +5340,24 @@ addPropertyControls(RegenQuoteForm, {
                 displayStepper: true,
                 description:
                     "Each Continue scrolls back to the top of the form, leaving this much room above it (the height of a fixed site header).",
+            },
+            fitScreen: {
+                type: ControlType.Boolean,
+                title: "Fit Screen",
+                defaultValue: true,
+                description:
+                    "Keeps the form within the window (minus Scroll Gap). A long step scrolls inside the form; Continue stays in view.",
+            },
+            maxHeight: {
+                type: ControlType.Number,
+                title: "Max Height",
+                defaultValue: DEFAULT_BEHAVIOR.maxHeight,
+                min: 440,
+                max: 1400,
+                step: 10,
+                unit: "px",
+                displayStepper: true,
+                hidden: (p: any) => p.fitScreen === false,
             },
             biasLat: {
                 type: ControlType.Number,
