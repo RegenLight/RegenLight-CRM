@@ -2190,14 +2190,31 @@ fieldset.field {
 }
 
 .cl-archive__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--pl-space-8);
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+  margin-top: var(--pl-space-8);
 }
 
 .cl-archive__actions .btn {
-  flex: 1 1 160px;
+  width: 100%;
+  min-width: 0;
+  padding: 0 var(--pl-space-12);
   letter-spacing: 0;
+}
+
+.cl-archive__actions .btn--go {
+  color: var(--pl-color-accent);
+  background: rgba(208, 254, 56, 0.12);
+  border-color: var(--pl-color-border-accent);
+}
+
+@media (hover: hover) {
+  .cl-archive__actions .btn--go:not(:disabled):hover {
+    background: rgba(208, 254, 56, 0.2);
+    border-color: var(--pl-color-accent);
+  }
 }
 
 /* ---------- confirm dialog ---------- */

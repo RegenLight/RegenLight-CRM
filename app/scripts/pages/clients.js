@@ -200,7 +200,7 @@ function archiveBlock(client, owner) {
         <p class="cl-archive__note">Archived ${esc(longDay(client.archivedAt))}. Hidden from your client lists${owner ? '. Restore them, or delete them and everything they had for good.' : ' by the owner.'}</p>
         ${owner ? `<p class="error-box" role="alert" data-archive-error hidden></p>
         <div class="cl-archive__actions">
-          <button class="btn" type="button" data-client="restore">Restore client</button>
+          <button class="btn btn--go" type="button" data-client="restore">Restore client</button>
           <button class="btn btn--danger" type="button" data-client="delete">Delete for good</button>
         </div>` : ''}
       </section>`;
