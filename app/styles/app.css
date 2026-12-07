@@ -2738,6 +2738,71 @@ fieldset.field {
   text-transform: uppercase;
 }
 
+/* Collapsible section (Checklist): the whole heading row is the button, the arrow sits on the far right */
+.jd-fold__head {
+  display: flex;
+  align-items: center;
+  gap: var(--pl-space-12);
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-transform: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.jd-fold__head .jd-muted {
+  margin-left: auto;
+  font-family: var(--pl-font-body);
+  font-size: 0.9375rem;
+  line-height: 1.3;
+  text-transform: none;
+}
+
+.jd-fold__icon {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--pl-color-border-neutral);
+  color: var(--pl-color-text-primary);
+  transition: transform 0.2s ease;
+}
+
+.jd-fold__icon svg {
+  width: 18px;
+  height: 18px;
+  transform: rotate(90deg);
+}
+
+.jd-fold__head[aria-expanded="true"] .jd-fold__icon {
+  transform: rotate(180deg);
+}
+
+.jd-fold__head:focus-visible {
+  outline: 2px solid var(--pl-color-border-accent, #d0fe38);
+  outline-offset: 4px;
+}
+
+.jd-fold__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-12);
+}
+
+.jd-fold__body[hidden] {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jd-fold__icon { transition: none; }
+}
+
 /* Timer */
 .jd-timer {
   display: flex;

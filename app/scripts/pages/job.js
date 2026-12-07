@@ -571,6 +571,9 @@ function materialPanel(job, step, locked) {
   return `<div class="jc-mat">${countBlock}${itemBlock}</div>`;
 }
 
+/** Whether the checklist is open. Kept while the job page is open, so redraws don't fold it back. */
+let checklistOpen = true;
+
 function checklistBlock(job, locked = false) {
   const steps = stepsFor(job);
   const applied = Boolean(job.materialsAppliedAt) && job.materialsCostCents != null;
@@ -578,8 +581,11 @@ function checklistBlock(job, locked = false) {
   const extraKeys = new Set((job.extraSteps ?? []).map((x) => x.key));
   const done = steps.filter((s) => stepDone(job, s)).length;
   return `
-    <section class="jd-block">
-      <div class="jd-card__head"><h2 class="jd-h2">Checklist</h2><span class="jd-muted">${done} of ${steps.length} · materials ${money(cost)}</span></div>
+    <section class="jd-block jd-fold">
+      <h2 class="jd-h2"><button class="jd-fold__head" type="button" data-job="fold-check" aria-expanded="${checklistOpen}" aria-controls="jc-body">
+        <span>Checklist</span><span class="jd-muted">${done} of ${steps.length} · materials ${money(cost)}</span><span class="jd-fold__icon">${ICONS.chevron}</span>
+      </button></h2>
+      <div class="jd-fold__body" id="jc-body"${checklistOpen ? '' : ' hidden'}>
       <div class="jc-list">${steps.map((s) => {
         const on = Boolean(job.checklist[s.key]);
         const logs = stepMaterials(s).length > 0;
@@ -599,6 +605,7 @@ function checklistBlock(job, locked = false) {
       }).join('')}
       </div>
       ${locked ? '' : '<p class="jd-note">Change the steps and items in <a class="jd-rows__hint" href="#app-settings/checklist">Settings → Job checklist</a></p>'}
+      </div>
     </section>`;
 }
 
@@ -786,6 +793,7 @@ export const jobPage = {
     const id = ctx.route.itemId;
     const section = ctx.route.section?.id ?? 'upcoming';
     const state = { section, sectionLabel: ctx.route.section?.label ?? 'Jobs', message: '' };
+    checklistOpen = true;
     el.innerHTML = '<section class="section"><p class="jd-muted">Opening the job…</p></section>';
     try {
       const [job, team, business, materials] = await Promise.all([
@@ -1039,6 +1047,12 @@ export const jobPage = {
       if (!button) return;
       const job = state.job;
       const what = button.dataset.job;
+      if (what === 'fold-check') {
+        checklistOpen = !checklistOpen;
+        button.setAttribute('aria-expanded', String(checklistOpen));
+        el.querySelector('#jc-body').hidden = !checklistOpen;
+        return;
+      }
       const now = new Date();
       const first = firstName(job.clientName);
       if (what === 'tp-pick') {
