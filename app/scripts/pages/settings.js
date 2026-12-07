@@ -98,21 +98,21 @@ const FORMS = {
         title: 'Cars & SUVs (Standard)',
         fields: [
           { key: 'standard_price_cents', label: 'Price', type: 'money' },
-          { key: 'standard_minutes', label: 'Job length (minutes)', type: 'number', min: 15, max: 600, step: 15 },
+          { key: 'standard_minutes', label: 'Time block (hours)', type: 'hours', min: 0.5, max: 10, step: 0.5, hint: 'The job plus the drive to the next one. Who’s going is checked against this block.' },
         ],
       },
       {
         title: 'Trucks & Lux (Premium)',
         fields: [
           { key: 'premium_price_cents', label: 'Price', type: 'money' },
-          { key: 'premium_minutes', label: 'Job length (minutes)', type: 'number', min: 15, max: 600, step: 15 },
+          { key: 'premium_minutes', label: 'Time block (hours)', type: 'hours', min: 0.5, max: 10, step: 0.5, hint: 'Trucks, luxury and performance cars.' },
         ],
       },
       {
         title: 'Fog lights add-on',
         fields: [
           { key: 'fog_price_cents', label: 'Price', type: 'money' },
-          { key: 'fog_minutes', label: 'Extra time (minutes)', type: 'number', min: 0, max: 300, step: 5 },
+          { key: 'fog_minutes', label: 'Extra time (minutes)', type: 'number', min: 0, max: 300, step: 5, hint: '0 keeps fog-light jobs inside the 2- or 4-hour block.' },
         ],
       },
       {

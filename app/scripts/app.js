@@ -113,7 +113,8 @@ const jobHref = (job, now) =>
 
 /** What needs saying about a job beyond its time and price, if anything. */
 function jobFlag(job, now) {
-  if (job.status === 'scheduled' && job.end > now) return { text: 'Request', tone: 'accent' };
+  if (job.needsCoverage && job.end > now) return { text: 'Needs coverage', tone: 'danger' };
+  if (job.status === 'scheduled' && job.end > now) return job.timesSent ? { text: 'Times sent', tone: 'muted' } : { text: 'Request', tone: 'accent' };
   if (job.status === 'in_progress' && job.end > now) return { text: 'On now', tone: 'accent' };
   if (job.status !== 'completed' && job.end <= now) return { text: 'Not closed', tone: 'warning' };
   if (job.status === 'completed') return job.paid ? { text: 'Done', tone: 'muted' } : { text: 'Unpaid', tone: 'warning' };
@@ -200,6 +201,18 @@ function renderToday(data, now) {
       <h2 class="section__title" id="later-title">Later Today</h2>
       <ol class="job-list">${laterToday.map((job) => jobRow(job, now)).join('')}</ol>
     </section>` : ''}
+
+    ${s.coverage.length ? `
+    <div class="section section--tight">
+      <a class="alert-card alert-card--danger" href="${s.coverage.length === 1 ? jobHref(s.coverage[0], now) : '#jobs/needs-attention'}" data-part="coverage-alert">
+        <span class="icon-box">${icon('alert-triangle-amber', 'Emergency')}</span>
+        <span class="alert-card__body">
+          <span class="alert-card__title truncate">[${s.coverage.length}] Needs coverage</span>
+          <span class="alert-card__text">A technician called out: ${esc(s.coverage.map((j) => `${j.clientName}, ${shortTime(j.start)}`).join(' · '))}. Reassign or reschedule.</span>
+        </span>
+        <span class="icon-box">${icon('chevron-right')}</span>
+      </a>
+    </div>` : ''}
 
     ${s.lowMaterials.length ? `
     <div class="section section--tight">
@@ -349,11 +362,12 @@ function renderUpcoming(data, now, route) {
 function renderNeedsAttention(data, now, route) {
   const s = schedule(data, now);
   const groups = [
-    ['Confirm these bookings', 'Booked on the website, not confirmed yet.', s.requests],
+    ['Needs coverage', 'The technician called out. Reassign or reschedule.', s.coverage],
+    ['Confirm these bookings', 'Pick who’s going and confirm, or offer other times.', s.requests],
     ['Mark these done', 'Their time is over, but they’re still open.', s.toClose],
     ['Collect payment', 'Done, but no payment recorded.', s.unpaid],
   ].filter(([, , jobs]) => jobs.length);
-  const count = s.requests.length + s.toClose.length + s.unpaid.length;
+  const count = s.coverage.length + s.requests.length + s.toClose.length + s.unpaid.length;
   return `
     ${pageHead(data, { eyebrow: 'Jobs', title: 'Needs attention', summary: count ? plural(count, 'thing', 'things') + ' to sort out' : '' })}
     ${groups.length

@@ -6,7 +6,7 @@
  * Connected (data.mode 'live'): Supabase tables, as the signed-in person.
  * Sample mode: the sample jobs, kept in memory for this visit only.
  */
-import { rest, rpc, uploadFile, removeFiles, fileUrl, squarePhoto } from './api.js';
+import { rest, rpc, invoke, uploadFile, removeFiles, fileUrl, squarePhoto } from './api.js';
 
 const SAMPLE_PHOTOS = {
   'Luis Ortega': 'f150',
@@ -58,6 +58,7 @@ const JOB_FIELDS = [
   'notes', 'paid_at', 'paid_cents', 'paid_method', 'tip_cents', 'assigned_to', 'started_at', 'completed_at',
   'work_seconds', 'timer_started_at', 'checklist', 'cover_side', 'share_token', 'link_sent_at', 'created_at',
   'customer_id', 'materials_used', 'extra_steps', 'materials_applied_at', 'materials_cost_cents',
+  'offered_times', 'offered_at', 'callout_tech', 'callout_reason', 'callout_at',
   'vehicle:vehicles(id,year,make,model,tier)',
 ].join(',');
 
@@ -101,6 +102,11 @@ function fromRow(row, photos = []) {
     extraSteps: row.extra_steps ?? [],
     materialsAppliedAt: date(row.materials_applied_at),
     materialsCostCents: row.materials_cost_cents,
+    offeredTimes: (row.offered_times ?? []).map((t) => new Date(t)),
+    offeredAt: date(row.offered_at),
+    calloutTech: row.callout_tech ?? null,
+    calloutReason: row.callout_reason ?? '',
+    calloutAt: date(row.callout_at),
     vehicle: row.vehicle ?? {},
     photos,
   };
@@ -112,7 +118,7 @@ const COLUMNS = {
   workSeconds: 'work_seconds', timerStartedAt: 'timer_started_at', checklist: 'checklist', coverSide: 'cover_side',
   linkSentAt: 'link_sent_at', paidAt: 'paid_at', paidCents: 'paid_cents', paidMethod: 'paid_method',
   tipCents: 'tip_cents', notes: 'notes', materialsUsed: 'materials_used', extraSteps: 'extra_steps',
-  start: 'starts_at',
+  start: 'starts_at', offeredTimes: 'offered_times', offeredAt: 'offered_at',
 };
 
 /* ---------- sample mode: the sample jobs, filled out ---------- */
@@ -152,7 +158,7 @@ function sampleRecords(data) {
       paidCents: job.paid ? job.priceCents : null,
       paidMethod: job.paid ? 'card' : null,
       tipCents: 0,
-      assignedTo: 'sample',
+      assignedTo: job.status === 'scheduled' ? null : 'sample',
       startedAt: done || job.status === 'in_progress' ? job.start : null,
       completedAt: done ? job.end : null,
       workSeconds: done ? job.durationMinutes * 60 - 840 : 0,
@@ -167,6 +173,11 @@ function sampleRecords(data) {
       extraSteps: [],
       materialsAppliedAt: done ? job.end : null,
       materialsCostCents: done ? 1290 : null,
+      offeredTimes: [],
+      offeredAt: null,
+      calloutTech: null,
+      calloutReason: '',
+      calloutAt: null,
       vehicle: { year: Number(year), make, model: model.join(' '), tier: job.tier },
       photos,
     });
@@ -366,4 +377,135 @@ export async function saveClient(data, client, changes) {
   const [row] = await rest(`customers?id=eq.${client.id}`, { method: 'PATCH', body });
   if (!row) throw new Error('Couldn’t save.');
   return { ...client, ...changes };
+}
+
+/* ---------- scheduling: who can take a block, times to offer, call-outs ---------- */
+
+/** Example technicians, so the picker can be tried in sample mode. */
+const SAMPLE_CREW = [
+  { user_id: 'ex-sam', name: 'Sam Patel', first_name: 'Sam', role: 'manager' },
+  { user_id: 'ex-marcus', name: 'Marcus Lee', first_name: 'Marcus', role: 'worker' },
+  { user_id: 'ex-dana', name: 'Dana Ortiz', first_name: 'Dana', role: 'worker' },
+  { user_id: 'ex-jo', name: 'Jo Rivera', first_name: 'Jo', role: 'worker' },
+];
+const sampleOut = new Map(); // user_id -> { day: 'YYYY-MM-DD', reason }
+const dayKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const shortClock = (d) => d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).replace(':00', '').toLowerCase();
+
+/**
+ * Everyone on the team and whether they can take a block starting at `start`:
+ * [{ user_id, name, first_name, role, avatar_path, status, detail }], status one of
+ * available | booked | sick | vacation | time_off | day_off | hours | called_out.
+ */
+export async function getStaffAvailability(data, start, minutes, job = null) {
+  if (data.mode !== 'live') {
+    const end = new Date(start.getTime() + minutes * 60000);
+    const free = `Free ${shortClock(start)}–${shortClock(end)}`;
+    const sunday = start.getDay() === 0;
+    const h = start.getHours();
+    const row = (m, status, detail) => ({ ...m, avatar_path: null, status, detail });
+    const out = (m) => {
+      const o = sampleOut.get(m.user_id);
+      if (!o || o.day !== dayKey(start)) return null;
+      return /^sick/i.test(o.reason) ? row(m, 'sick', 'Out sick') : row(m, 'time_off', `Day off · ${o.reason}`);
+    };
+    const me = { user_id: 'sample', name: data.user.name, first_name: data.user.firstName, role: 'owner' };
+    const all = [me, ...SAMPLE_CREW];
+    return all.map((m) => {
+      if (job?.calloutTech === m.user_id) return row(m, 'called_out', `Called out of this job (${job.calloutReason || 'Sick'})`);
+      if (sunday) return row(m, 'day_off', 'Closed Sundays');
+      const sick = out(m);
+      if (sick) return sick;
+      if (m.user_id === 'ex-marcus' && h < 13) return row(m, 'booked', 'Booked 9–11 am · Toyota Tacoma');
+      if (m.user_id === 'ex-dana') return row(m, 'vacation', 'On vacation Dec 14–Jan 2');
+      if (m.user_id === 'ex-sam' && h < 13) return row(m, 'hours', 'Works 1–6 pm');
+      if (m.user_id === 'ex-jo' && start.getDay() === 6) return row(m, 'day_off', 'Doesn’t work Saturdays');
+      return row(m, 'available', free);
+    });
+  }
+  return rpc('staff_availability', { p_start: start.toISOString(), p_minutes: minutes, p_job: job?.id ?? null });
+}
+
+/** Open starts someone can take, soonest first, a different day each where possible. */
+export async function suggestTimes(data, job, count = 12) {
+  if (data.mode !== 'live') {
+    const out = [];
+    const d = new Date();
+    d.setHours(0, 0, 0, 0);
+    for (let i = 1; out.length < count && i < 40; i += 1) {
+      const day = new Date(d.getFullYear(), d.getMonth(), d.getDate() + i);
+      if (day.getDay() === 0) continue;
+      const start = new Date(day);
+      start.setHours([9, 13, 11, 14][i % 4], 0, 0, 0);
+      out.push({ start, end: new Date(start.getTime() + job.durationMinutes * 60000), free: 1 + (i % 3) });
+    }
+    return out;
+  }
+  const rows = await rpc('suggest_times', { p_job: job.id, p_count: count });
+  return rows.map((r) => ({ start: new Date(r.start), end: new Date(r.end), free: r.free }));
+}
+
+/**
+ * The technician on a booked job can't make it: they come off it (and, with wholeDay,
+ * off their other jobs that day), and it shows "Needs coverage" until someone's reassigned.
+ */
+export async function callOut(data, job, reason, wholeDay = true) {
+  if (data.mode !== 'live') {
+    const saved = sampleRecords(data).get(job.id);
+    if (wholeDay) sampleOut.set(saved.assignedTo, { day: dayKey(saved.start), reason });
+    Object.assign(saved, { calloutTech: saved.assignedTo, calloutReason: reason, calloutAt: new Date(), assignedTo: null });
+    if (saved.status === 'in_progress') Object.assign(saved, { status: 'confirmed', timerStartedAt: null });
+    return { ok: true, otherJobs: 0 };
+  }
+  return rpc('call_out', { p_job: job.id, p_reason: reason, p_whole_day: wholeDay });
+}
+
+/** Emails the owner and managers that a job lost its technician. */
+export async function notifyCallout(data, job) {
+  if (data.mode !== 'live') return { ok: false, error: 'sample' };
+  return invoke('notify-callout', { job_id: job.id });
+}
+
+/* ---------- Settings → Team: working hours and time off ---------- */
+
+let sampleHours = [];
+let sampleTimeOff = [];
+
+/** { hours: [{ user_id, weekday, starts, ends }], timeOff: [{ id, user_id, starts_on, ends_on, kind, note }] } */
+export async function getSchedules(data) {
+  if (data.mode !== 'live') return { hours: [...sampleHours], timeOff: [...sampleTimeOff] };
+  const today = dayKey(new Date());
+  const [hours, timeOff] = await Promise.all([
+    rest('staff_hours?select=user_id,weekday,starts,ends&order=weekday'),
+    rest(`staff_time_off?select=id,user_id,starts_on,ends_on,kind,note&ends_on=gte.${today}&order=starts_on`),
+  ]);
+  return { hours, timeOff };
+}
+
+/** Replaces one person's working week. rows: [{ weekday, starts: 'HH:MM', ends: 'HH:MM' }]; [] = business hours. */
+export async function saveHours(data, userId, rows) {
+  if (data.mode !== 'live') {
+    sampleHours = [...sampleHours.filter((h) => h.user_id !== userId), ...rows.map((r) => ({ ...r, user_id: userId }))];
+    return;
+  }
+  await rest(`staff_hours?user_id=eq.${encodeURIComponent(userId)}`, { method: 'DELETE' });
+  if (rows.length) await rest('staff_hours', { method: 'POST', body: rows.map((r) => ({ ...r, user_id: userId })) });
+}
+
+export async function addTimeOff(data, row) {
+  if (data.mode !== 'live') {
+    const saved = { ...row, id: `t-${Date.now()}` };
+    sampleTimeOff.push(saved);
+    return saved;
+  }
+  const [saved] = await rest('staff_time_off?select=id,user_id,starts_on,ends_on,kind,note', { method: 'POST', body: row });
+  return saved;
+}
+
+export async function removeTimeOff(data, id) {
+  if (data.mode !== 'live') {
+    sampleTimeOff = sampleTimeOff.filter((t) => t.id !== id);
+    return;
+  }
+  await rest(`staff_time_off?id=eq.${encodeURIComponent(id)}`, { method: 'DELETE' });
 }

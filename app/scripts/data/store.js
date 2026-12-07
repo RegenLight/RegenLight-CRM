@@ -66,6 +66,10 @@ function fromRow(row) {
     clientName: row.contact_name,
     customerId: row.customer_id,
     assignedTo: row.assigned_to ?? null,
+    // Three times were sent and they haven't picked one yet.
+    timesSent: row.status === 'scheduled' && Boolean(row.offered_at),
+    // Booked, but the technician called out and nobody has taken it over.
+    needsCoverage: ['scheduled', 'confirmed', 'in_progress'].includes(row.status) && !row.assigned_to && Boolean(row.callout_at),
     vehicle: [v.year, v.make, v.model].filter(Boolean).join(' '),
     tier: v.tier ?? 'standard',
     addOns: row.service === 'headfog' ? ['Fog Lights'] : [],
@@ -106,7 +110,8 @@ async function loadLive(now) {
   const to = new Date(now.getTime() + READ_TO_DAYS * DAY).toISOString();
   const fields = [
     'id', 'status', 'source', 'service', 'price_cents', 'paid_at', 'duration_minutes', 'starts_at',
-    'contact_name', 'service_address', 'customer_id', 'assigned_to', 'vehicle:vehicles(year,make,model,tier)',
+    'contact_name', 'service_address', 'customer_id', 'assigned_to', 'offered_at', 'callout_at',
+    'vehicle:vehicles(year,make,model,tier)',
   ].join(',');
   const [rows, materials] = await Promise.all([
     supabaseGet(`appointments?select=${fields}&starts_at=gte.${from}&starts_at=lt.${to}&order=starts_at`, token),
@@ -174,7 +179,9 @@ export function schedule(data, now) {
   // Over, but never marked done (or still marked in progress).
   const toClose = active.filter((j) => OPEN.has(j.status) && j.end <= now);
   const unpaid = active.filter((j) => j.status === 'completed' && !j.paid);
+  const coverage = active.filter((j) => j.needsCoverage && j.end > now);
   return {
+    coverage,
     todayJobs,
     weekJobs,
     upcoming: active.filter((j) => j.end > now), // not over yet
