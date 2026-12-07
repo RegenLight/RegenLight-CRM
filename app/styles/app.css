@@ -3779,16 +3779,14 @@ a.jd-rows__hint,
   color: var(--pl-palette-amber);
 }
 
-.jc-add {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: end;
-  gap: var(--pl-space-8);
-  margin-top: var(--pl-space-8);
-}
-
-.jc-add .btn {
-  min-height: 52px;
+/* the address, call / text and details sit apart from the job's work above */
+.jd-after {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-16);
+  margin-top: var(--pl-space-32);
+  padding-top: var(--pl-space-32);
+  border-top: 1px solid var(--pl-color-border-neutral);
 }
 
 /* Reschedule */

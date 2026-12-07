@@ -351,13 +351,7 @@ function checklistBlock(job, locked = false) {
         </div>`;
       }).join('')}
       </div>
-      ${locked ? '' : `
-      <form class="jc-add" data-add-step>
-        <label class="field"><span class="field__label">Add a step to this job</span>
-          <input class="field__input" name="label" maxlength="80" placeholder="e.g. Final wipe-down" autocomplete="off"></label>
-        <button class="btn" type="submit">Add step</button>
-      </form>
-      <p class="jd-note">Steps and the items they log for every job: <a class="jd-rows__hint" href="#app-settings/checklist">Settings → Job checklist</a></p>`}
+      ${locked ? '' : '<p class="jd-note">Change the steps and items in <a class="jd-rows__hint" href="#app-settings/checklist">Settings → Job checklist</a></p>'}
     </section>`;
 }
 
@@ -569,7 +563,7 @@ function view(state, data) {
       ${state.resched ? reschedPanel(job, state.resched) : ''}
       ${stage === 'day' || stage === 'wrap' || stage === 'paid' ? '' : contact(job)}
       ${state.resched ? '' : body}
-      ${stage === 'day' || stage === 'wrap' || stage === 'paid' ? contact(job) : ''}
+      ${stage === 'day' || stage === 'wrap' || stage === 'paid' ? `<div class="jd-after">${contact(job)}</div>` : ''}
       ${stage === 'wrap' || stage === 'paid' ? checklistBlock(job, true) : ''}
       <section class="jd-block"><h2 class="jd-h2">Details</h2>${details(job, team, state.carHistory)}</section>
       ${endActions(stage)}
@@ -813,16 +807,6 @@ export const jobPage = {
           if (a.href) a.href = a.href.replace(/body=.*$/, `body=${body}`);
         });
       }
-    });
-
-    el.addEventListener('submit', (event) => {
-      const form = event.target.closest('[data-add-step]');
-      if (!form) return;
-      event.preventDefault();
-      const label = form.label.value.trim();
-      if (!label) return form.label.focus();
-      const key = `x-${Date.now().toString(36)}`;
-      save({ extraSteps: [...state.job.extraSteps, { key, label, materials: [] }] }, 'Step added.');
     });
 
     el.addEventListener('change', async (event) => {
