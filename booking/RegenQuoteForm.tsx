@@ -756,7 +756,7 @@ export default function RegenQuoteForm(props: any) {
         clearConfirmLabel,
     } = props
     const conn = React.useMemo(
-        () => resolveConnection({ ...DEFAULT_CRM, ...(crm || {}) }),
+        () => resolveConnection(crmSettings(crm)),
         [crm?.url, crm?.key, crm?.mode]
     )
     const sc = { ...DEFAULT_SCHEDULING, ...(scheduling || {}) }
@@ -1420,6 +1420,10 @@ export default function RegenQuoteForm(props: any) {
                 finishSend({ ok: true, status: fallbackStatus, demo: true })
                 return
             }
+            // Nowhere to send it: only fine on the Framer canvas. On the site, say it failed
+            // instead of showing "You're booked" for a booking nobody will see.
+            if (conn.kind === "none" && !submitUrl && !onCanvas)
+                throw new Error("not_connected")
             let res: BookingResult = {
                 ok: true,
                 status: fallbackStatus,
@@ -3988,10 +3992,24 @@ const DEFAULT_SCHEDULING = {
     interval: 60,
     noticeHours: 2,
 }
+// Regen Light's CRM. Built in, so the form books into the CRM even when the panel fields are
+// empty (Framer keeps the old empty values on a form that was already on the page).
+// The key is the public (publishable) one: it can only read open times and make bookings.
 const DEFAULT_CRM = {
-    url: "",
-    key: "",
+    url: "https://wlnpjbceqkczpovbhmhz.supabase.co",
+    key: "sb_publishable_VQmuQwMC18q0PijamBpvhg_xejOktOD",
     mode: "auto",
+}
+/** Panel values win only when filled in; an empty field means "use the built-in CRM". */
+function crmSettings(crm: any) {
+    const url = String(crm?.url || "").trim()
+    const key = String(crm?.key || "").trim()
+    if (!url) return { ...DEFAULT_CRM, key: key || DEFAULT_CRM.key }
+    return {
+        url,
+        key: key || (url.replace(/\/+$/, "") === DEFAULT_CRM.url ? DEFAULT_CRM.key : ""),
+        mode: crm?.mode || "auto",
+    }
 }
 const DEFAULT_DONE_SUMMARY = {
     show: true,
@@ -5172,7 +5190,7 @@ addPropertyControls(RegenQuoteForm, {
         type: ControlType.Object,
         title: "CRM Connection",
         description:
-            "Where open times come from and bookings go. Supabase: paste the project URL and its publishable (anon) key. Your own server: paste its base URL (see booking/README.md). Never paste a secret or service-role key.",
+            "Where open times come from and bookings go. Leave both empty to use Regen Light's CRM (built in). Supabase: paste the project URL and its publishable (anon) key. Your own server: paste its base URL (see booking/README.md). Never paste a secret or service-role key.",
         controls: {
             // Regen Light's CRM (Supabase project RegenCRM); the key is the public one.
             url: {
@@ -5251,7 +5269,7 @@ addPropertyControls(RegenQuoteForm, {
         defaultValue: "",
         placeholder: "https://script.google.com/macros/s/…/exec",
         description:
-            "Optional extra copy of every request (Google Sheet + Gmail: the Apps Script web app's /exec URL; Formspree, Zapier and Make work too). Works with or without the CRM connection. Leave both empty to test (nothing is sent).",
+            "Optional extra copy of every request (Google Sheet + Gmail: the Apps Script web app's /exec URL; Formspree, Zapier and Make work too). Works alongside the CRM connection.",
     },
     googleApiKey: {
         type: ControlType.String,
