@@ -33,7 +33,7 @@ export const C = {
 
 const DISPLAY = "'Anton', Impact, 'HelveticaNeue-CondensedBlack', 'Arial Narrow Bold', sans-serif-condensed, sans-serif";
 const LABEL = "'Barlow Condensed', 'HelveticaNeue-CondensedBold', 'Arial Narrow', 'Roboto Condensed', sans-serif-condensed, Arial, sans-serif";
-const BODY = "'Clash Display', 'Helvetica Neue', Helvetica, Arial, sans-serif";
+const BODY = "'Clash Display', 'Avenir Next', Avenir, 'Segoe UI', Roboto, 'Helvetica Neue', Helvetica, Arial, sans-serif";
 
 export type Tone = 'lime' | 'red' | 'amber';
 type Look = { bg: string; text: string; soft: string; slant: string; accent: string; border: string };
