@@ -466,6 +466,12 @@ export async function notifyCallout(data, job) {
   return invoke('notify-callout', { job_id: job.id });
 }
 
+/** The client's "you're booked" email: time, who's coming, the time frame and total. */
+export async function notifyBooking(data, job) {
+  if (data.mode !== 'live') return { ok: false, error: 'sample' };
+  return invoke('notify-booking', { job_id: job.id });
+}
+
 /* ---------- Settings → Team: working hours and time off ---------- */
 
 let sampleHours = [];

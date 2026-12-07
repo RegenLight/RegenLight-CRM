@@ -1917,6 +1917,7 @@ fieldset.field {
   color: var(--pl-color-text-on-accent);
   font-size: var(--pl-font-body-l);
   line-height: 1.3;
+  pointer-events: none; /* never blocks the slide bar or buttons under it */
 }
 
 .toast[hidden] {
@@ -4012,55 +4013,86 @@ a.jd-rows__hint,
 
 /* The team picker: a branded dropdown. Everyone is listed; who can't go is greyed out
    with a status rectangle saying why. */
-.tp {
-  position: relative;
+/* Who's going: everyone on the team, one row each (as in the original artifact) */
+.who {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
-.tp__loading {
+.who__loading {
   padding: 14px 12px;
   font-size: 0.9375rem;
   color: var(--pl-color-text-tertiary);
-  background: var(--pl-color-bg-field);
-  border: 1px solid var(--pl-color-border-field);
+  border: 1px solid var(--pl-color-border-neutral);
 }
 
-.tp__btn,
-.tp__opt,
+.who__row,
 .jd-tech {
   display: grid;
   grid-template-columns: 44px minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 12px;
   width: 100%;
+  min-height: 64px;
   padding: 10px 12px;
   text-align: left;
   color: var(--pl-color-text-primary);
-  background: var(--pl-color-bg-field);
-  border: 1px solid var(--pl-color-border-field);
+  background: transparent;
+  border: 1px solid var(--pl-color-border-neutral);
 }
 
-.tp__btn {
-  min-height: 68px;
-  border-color: var(--pl-color-border-accent);
+.who__row {
   cursor: pointer;
 }
 
-.tp.is-open .tp__btn,
-.tp__btn:hover {
+.who__row:hover:not([aria-disabled='true']),
+.who__row:focus-visible {
+  border-color: var(--pl-color-border-accent);
+}
+
+.who__row[aria-checked='true'] {
+  background: var(--pl-color-bg-surface);
   border-color: var(--pl-color-accent);
 }
 
-.tp__caret {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  color: var(--pl-color-accent);
-  transition: transform 0.18s ease;
+/* Can't go: greyed out with a lock; the status rectangle says why. */
+.who__row[aria-disabled='true'] {
+  cursor: not-allowed;
 }
 
-.tp.is-open .tp__caret {
-  transform: rotate(180deg);
+.who__row[aria-disabled='true'] .tp__face,
+.who__row[aria-disabled='true'] .tp__text,
+.who__row[aria-disabled='true'] .who__radio {
+  opacity: 0.4;
+}
+
+.who__row[aria-disabled='true'] .tp__face {
+  filter: grayscale(1);
+}
+
+.who__radio {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  color: var(--pl-color-text-tertiary);
+  border: 1px solid var(--pl-palette-sage);
+}
+
+.who__radio .i {
+  width: 14px;
+  height: 14px;
+}
+
+.who__row[aria-checked='true'] .who__radio {
+  color: var(--pl-color-text-on-accent);
+  background: var(--pl-color-accent);
+  border-color: var(--pl-color-accent);
+}
+
+.who__row[aria-disabled='true'] .who__radio {
+  border-color: var(--pl-color-border-neutral);
 }
 
 .tp__face {
@@ -4080,12 +4112,6 @@ a.jd-rows__hint,
   width: 100%;
   height: 100%;
   object-fit: cover;
-}
-
-.tp__face--empty {
-  color: var(--pl-color-text-tertiary);
-  border-style: dashed;
-  border-color: var(--pl-color-border-field);
 }
 
 .tp__text {
@@ -4113,82 +4139,6 @@ a.jd-rows__hint,
   font-size: 0.8125rem;
   line-height: 1.3;
   color: var(--pl-color-text-secondary);
-}
-
-.tp__list {
-  position: relative;
-  z-index: 5;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin: 4px 0 0;
-  padding: 4px;
-  list-style: none;
-  background: var(--pl-color-bg-card);
-  border: 1px solid var(--pl-color-accent);
-  animation: tp-drop 0.16s ease-out;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .tp__list { animation: none; }
-  .tp__caret { transition: none; }
-}
-
-@keyframes tp-drop {
-  from { opacity: 0; transform: translateY(-6px); }
-  to { opacity: 1; transform: none; }
-}
-
-.tp__opt {
-  min-height: 64px;
-  cursor: pointer;
-}
-
-.tp__opt:hover:not(.is-off),
-.tp__opt:focus-visible {
-  border-color: var(--pl-color-accent);
-}
-
-.tp__opt[aria-selected='true'] {
-  background: var(--pl-color-bg-surface);
-  border-color: var(--pl-color-accent);
-}
-
-/* Can't go: greyed, but the status rectangle stays readable. */
-.tp__opt.is-off {
-  cursor: not-allowed;
-  background: transparent;
-  border-color: var(--pl-color-border-neutral);
-}
-
-.tp__opt.is-off .tp__face,
-.tp__opt.is-off .tp__text {
-  opacity: 0.45;
-  filter: grayscale(1);
-}
-
-.tp__radio {
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  color: var(--pl-color-text-tertiary);
-  border: 1px solid var(--pl-color-border-field);
-}
-
-.tp__radio .i {
-  width: 14px;
-  height: 14px;
-}
-
-.tp__opt[aria-selected='true'] .tp__radio {
-  color: var(--pl-color-text-on-accent);
-  background: var(--pl-color-accent);
-  border-color: var(--pl-color-accent);
-}
-
-.tp__opt.is-off .tp__radio {
-  border-color: transparent;
 }
 
 /* Status rectangles */
@@ -4596,11 +4546,15 @@ button.jd-slot {
 }
 
 @media (max-width: 380px) {
-  .tp__btn,
-  .tp__opt {
+  .who__row {
     grid-template-columns: 40px minmax(0, 1fr) auto;
+    gap: 10px;
   }
-  .tp__opt .tp__radio {
-    display: none;
+  .who__row .tp__face {
+    width: 40px;
+    height: 40px;
+  }
+  .who__row[aria-disabled='true'] .who__radio {
+    display: none; /* the status rectangle already says why */
   }
 }
