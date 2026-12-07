@@ -90,9 +90,8 @@ Deno.serve(async (req) => {
   const tz = settings?.timezone || 'America/Los_Angeles';
   const start = new Date(job.starts_at);
   const end = new Date(start.getTime() + job.duration_minutes * 60000);
-  const day = start.toLocaleDateString('en-US', { timeZone: tz, weekday: 'long', month: 'long', day: 'numeric' });
+  const day = start.toLocaleDateString('en-US', { timeZone: tz, weekday: 'long', month: 'short', day: 'numeric' });
   const time = (d: Date) => d.toLocaleTimeString('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit' });
-  const hours = Math.round((job.duration_minutes / 60) * 10) / 10;
   const v = (job.vehicle ?? {}) as Record<string, unknown>;
   const car = [v.year, v.make, v.model].filter(Boolean).join(' ');
   const techName = String(tech?.first_name || String(tech?.name ?? '').split(/\s+/)[0] || 'Your technician');
@@ -108,7 +107,6 @@ Deno.serve(async (req) => {
     day,
     start: time(start),
     end: time(end),
-    hours,
     tech: techName,
     service,
     car,

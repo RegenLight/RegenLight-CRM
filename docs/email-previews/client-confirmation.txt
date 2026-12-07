@@ -1,8 +1,8 @@
-Subject: You're booked: Tuesday, December 8 at 9:00 AM
+Subject: You're booked: Tuesday, Dec 8 at 9:00 AM
 
 Hi Maya, you're booked!
 
-When: Tuesday, December 8, 9:00 AM to 11:00 AM (about 2 hours)
+When: Tuesday, Dec 8, 9:00 AM to 11:00 AM
 Technician: Jo
 Service: Headlight restoration
 Vehicle: 2018 Toyota Camry

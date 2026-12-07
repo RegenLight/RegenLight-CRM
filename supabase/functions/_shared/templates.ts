@@ -32,10 +32,9 @@ const first = (name: string) => String(name ?? '').trim().split(/\s+/)[0] || '';
 export function bookingConfirmed(d: {
   business: Business;
   clientName: string;
-  day: string; // "Tuesday, December 8"
+  day: string; // "Tuesday, Dec 8"
   start: string; // "9:00 AM"
   end: string;
-  hours: number;
   tech: string;
   service: string;
   car: string;
@@ -60,7 +59,7 @@ export function bookingConfirmed(d: {
     text: lines([
       `Hi ${name}, you're booked!`,
       '',
-      `When: ${d.day}, ${d.start} to ${d.end} (about ${d.hours} hours)`,
+      `When: ${d.day}, ${d.start} to ${d.end}`,
       `Technician: ${d.tech}`,
       `Service: ${d.service}`,
       d.car && `Vehicle: ${d.car}`,
@@ -76,7 +75,7 @@ export function bookingConfirmed(d: {
     html: page({
       preheader: `${d.tech} will see you ${d.day} at ${d.start}.`,
       eyebrow: 'Appointment confirmed',
-      block: { tag: 'Your appointment', big: d.day, small: `${d.start} – ${d.end} · about ${d.hours} hrs` },
+      block: { tag: 'Your appointment', big: d.day, small: `${d.start} – ${d.end}` },
       tag: 'Confirmed',
       heading: `You're booked, ${name}`,
       lead: `${d.tech} will come to you for your ${d.service.toLowerCase()}. Here's everything in one place.`,

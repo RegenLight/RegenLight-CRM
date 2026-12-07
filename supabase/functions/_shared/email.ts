@@ -110,7 +110,7 @@ export function list(items: Item[]) {
         (it, i) => `
     <tr>
       <td style="padding:16px 12px 16px 18px;${rule(i)}vertical-align:top">
-        <p style="margin:0;${body(16, C.cream, 'font-weight:700;line-height:22px')}">${it.href ? `<a href="${esc(it.href)}" style="color:${C.cream};text-decoration:none">${esc(it.title)}</a>` : esc(it.title)}</p>
+        <p style="margin:0;${display(20, C.cream, 'line-height:24px')}">${it.href ? `<a href="${esc(it.href)}" style="color:${C.cream};text-decoration:none">${esc(it.title)}</a>` : esc(it.title)}</p>
         ${it.sub ? `<p style="margin:4px 0 0;${body(14, C.sage, 'line-height:20px')}">${esc(it.sub)}</p>` : ''}
         ${it.action ? `<div style="margin-top:12px">${button(it.action.text, it.action.href, it.action.tone ?? 'lime', true)}</div>` : ''}
       </td>
@@ -182,7 +182,7 @@ export function page(o: Page) {
   @media (max-width: 620px) {
     .rl-pad { padding-left: 22px !important; padding-right: 22px !important; }
     .rl-h1 { font-size: 42px !important; }
-    .rl-big { font-size: 40px !important; }
+    .rl-big { font-size: 38px !important; }
     .rl-k { width: 36% !important; }
     .rl-btn { width: 100% !important; }
     .rl-btn a { text-align: center !important; }
@@ -212,10 +212,10 @@ export function page(o: Page) {
         </td></tr>
 
         <tr><td style="padding:0;line-height:0;font-size:0"><img src="cid:${t.slant}" width="598" height="40" alt="" style="display:block;width:100%;max-width:598px;height:auto;border:0"></td></tr>
-        <tr><td bgcolor="${t.bg}" class="rl-pad" style="background:${t.bg};padding:12px 32px 28px">
-          ${o.block.tag ? `<p style="margin:0 0 8px;${label(15, t.soft)}">${esc(o.block.tag)}</p>` : ''}
+        <tr><td bgcolor="${t.bg}" class="rl-pad" style="background:${t.bg};padding:24px 32px 24px">
+          ${o.block.tag ? `<p style="margin:0 0 4px;${label(15, t.soft, 'line-height:1')}">${esc(o.block.tag)}</p>` : ''}
           <p class="rl-big" style="margin:0;${display(48, t.text)}">${esc(o.block.big).replace(/ (\S{1,3})$/, '&nbsp;$1')}</p>
-          ${o.block.small ? `<p style="margin:10px 0 0;${o.block.plain ? body(17, t.text, 'font-weight:700') : label(19, t.text)}">${esc(o.block.small)}</p>` : ''}
+          ${o.block.small ? `<p style="margin:4px 0 0;${o.block.plain ? body(17, t.text, 'font-weight:700;line-height:1.2') : label(19, t.text, 'line-height:1')}">${esc(o.block.small)}</p>` : ''}
         </td></tr>
 
         ${sections.length || o.cta ? `<tr><td class="rl-pad" style="padding:28px 32px 32px">
