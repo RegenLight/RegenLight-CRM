@@ -74,7 +74,7 @@ export function bookingConfirmed(d: {
     ]),
     html: page({
       preheader: `${d.tech} will see you ${d.day} at ${d.start}.`,
-      eyebrow: 'Appointment confirmed',
+      eyebrow: 'Appointment',
       block: { tag: 'Your appointment', big: d.day, small: `${d.start} – ${d.end}` },
       tag: 'Confirmed',
       heading: `You're booked, ${name}`,
@@ -136,7 +136,7 @@ export function newRequest(d: {
     ]),
     html: page({
       preheader: `${d.day}, ${d.start}${d.car ? ` · ${d.car}` : ''} · ${d.price}`,
-      eyebrow: 'New booking request',
+      eyebrow: 'Request',
       tag: 'From the website',
       heading: d.clientName,
       lead: 'Just booked online. Confirm it and pick who’s going.',
@@ -220,7 +220,7 @@ export function needsCoverage(d: {
     ]),
     html: page({
       preheader: one ? `${one.when} · ${one.clientName}. Pick who's going.` : `${n} jobs need a technician.`,
-      eyebrow: 'Not covered',
+      eyebrow: 'Coverage',
       tone: 'red',
       tag: 'No technician',
       heading: n === 1 ? 'Nobody’s on this job' : `Nobody’s on ${n} jobs`,
@@ -305,7 +305,7 @@ export function teamInvite(d: { business: Business; firstName: string; inviter: 
     ]),
     html: page({
       preheader: `Set a password to get started with ${d.business.name}.`,
-      eyebrow: 'Team invite',
+      eyebrow: 'Invite',
       block: { tag: 'You’re joining', big: d.business.name, small: d.role ? `As ${d.role}` : 'The team' },
       tag: 'You’re in',
       heading: `Welcome, ${name}`,
@@ -330,7 +330,7 @@ export function passwordReset(d: { business: Business; firstName: string; email?
     ]),
     html: page({
       preheader: 'Set a new password for the CRM.',
-      eyebrow: 'Password reset',
+      eyebrow: 'Password',
       tag: 'Your account',
       heading: 'Reset your password',
       block: { tag: 'Signing in as', big: d.firstName || 'You', small: d.email || `${d.business.name} CRM`, plain: !!d.email },

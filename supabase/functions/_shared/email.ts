@@ -20,8 +20,11 @@
 // turns dark. Two things undo that, and only inside Gmail (the `u + .body` rules):
 //   fill(colour)   every background is also drawn as a one-colour gradient image, which
 //                  Gmail leaves alone; borders are 1px fills for the same reason
-//   keep(html)     wraps text in two blend layers that flip Gmail's change back
-//                  (light text by default, keep(html, true) for dark text on lime or amber)
+//   keep(html)     wraps text in two blend layers that flip Gmail's change back. Modes:
+//                  'light' body copy, 'head' headings and labels (shown pure white in Gmail,
+//                  and added on rather than screened so they come out white, not grey),
+//                  'dark' dark text on lime or amber, 'bright' white text on red (a dodge,
+//                  so it comes out white rather than pink)
 // Gmail's flip isn't exact, so dark text on lime or amber also darkens what's behind it a
 // little. Each coloured shape (the block, a chip, a button) is therefore wrapped whole, with
 // its padding inside the layers, so the whole shape shifts together instead of showing a
@@ -49,12 +52,13 @@ const LABEL = "'Barlow Condensed', 'HelveticaNeue-CondensedBold', 'Arial Narrow'
 const BODY = "'Clash Display', 'Avenir Next', Avenir, 'Segoe UI', Roboto, 'Helvetica Neue', Helvetica, Arial, sans-serif";
 
 export type Tone = 'lime' | 'red' | 'amber';
-/** dark: the text on this colour is dark (lime, amber); the red block has light text. */
-type Look = { bg: string; text: string; soft: string; slant: string; accent: string; border: string; dark: boolean };
+/** mode: the text on this colour is dark (lime, amber); the red block has white text. */
+type Mode = 'light' | 'head' | 'dark' | 'bright';
+type Look = { bg: string; text: string; soft: string; slant: string; accent: string; border: string; mode: 'dark' | 'bright' };
 const TONE: Record<Tone, Look> = {
-  lime: { bg: C.lime, text: C.ink, soft: '#3f5312', slant: 'rl-slant-lime', accent: C.lime, border: '#33440f', dark: true },
-  red: { bg: C.red, text: C.cream, soft: '#f0d0ca', slant: 'rl-slant-red', accent: '#ff6b6e', border: '#74201e', dark: false },
-  amber: { bg: C.amber, text: C.ink, soft: '#442f0c', slant: 'rl-slant-amber', accent: C.amber, border: '#724913', dark: true },
+  lime: { bg: C.lime, text: C.ink, soft: '#3f5312', slant: 'rl-slant-lime', accent: C.lime, border: '#33440f', mode: 'dark' },
+  red: { bg: C.red, text: C.cream, soft: C.cream, slant: 'rl-slant-red', accent: '#ff6b6e', border: '#74201e', mode: 'bright' },
+  amber: { bg: C.amber, text: C.ink, soft: '#442f0c', slant: 'rl-slant-amber', accent: C.amber, border: '#724913', mode: 'dark' },
 };
 
 /** A background Gmail's dark mode can't recolour: the colour plus the same colour as an image. */
@@ -65,9 +69,15 @@ const fill = (c: string) => `background-color:${c};background-image:linear-gradi
  * style / cls go on the inner layer: put a coloured shape's padding there so the layers
  * cover all of it. div = block content (lines of their own) rather than text in a line.
  */
-const keep = (html: string, dark = false, { style = '', cls = '', div = false } = {}) => {
+const LAYERS: Record<Mode, [string, string]> = {
+  light: ['rl-gs', 'rl-gd'],
+  head: ['rl-gp', 'rl-gd'],
+  dark: ['rl-gm', 'rl-gw'],
+  bright: ['rl-gc', 'rl-gd'],
+};
+const keep = (html: string, mode: Mode = 'light', { style = '', cls = '', div = false } = {}) => {
   const tag = div ? 'div' : 'span';
-  const [outer, inner] = dark ? ['rl-gm', 'rl-gw'] : ['rl-gs', 'rl-gd'];
+  const [outer, inner] = LAYERS[mode];
   return `<${tag} class="${outer}" style="display:block"><${tag} class="${inner}${cls ? ` ${cls}` : ''}" style="display:block;${style}">${html}</${tag}></${tag}>`;
 };
 
@@ -85,7 +95,7 @@ const display = (size: number, color: string, extra = '') =>
 export const chip = (text: string, tone: Tone | 'quiet' = 'lime') =>
   tone === 'quiet'
     ? `<span style="display:inline-block;padding:5px 8px 4px;border:1px solid ${C.dim};${label(14, C.sage)}">${keep(esc(text))}</span>`
-    : `<span style="display:inline-block;${fill(TONE[tone].bg)};${label(14, TONE[tone].text)}">${keep(esc(text), TONE[tone].dark, { style: 'padding:6px 9px 5px' })}</span>`;
+    : `<span style="display:inline-block;${fill(TONE[tone].bg)};${label(14, TONE[tone].text)}">${keep(esc(text), TONE[tone].mode, { style: 'padding:6px 9px 5px' })}</span>`;
 
 /** A paragraph. Pass html=true when it already holds markup (links). */
 export const para = (text: string, { html = false, color = C.sage, size = 15 } = {}) =>
@@ -111,12 +121,13 @@ export function details(rows: Row[]) {
     shown.map(
       (r) => `
     <tr>
-      <td class="rl-k" width="32%" style="width:32%;padding:15px 12px 14px 18px;vertical-align:top;${label(15, C.sage, 'line-height:20px')}">${keep(esc(r.label))}</td>
+      <td class="rl-k" width="32%" style="width:32%;padding:15px 12px 14px 18px;vertical-align:top;${display(16, C.cream, 'line-height:20px')}">${keep(esc(r.label), 'head')}</td>
       <td${r.strong ? ' class="rl-acc"' : ''} style="padding:14px 18px 14px 0;vertical-align:top;${r.strong ? display(28, C.lime, 'line-height:1') : body(16, C.cream, 'line-height:22px')}">${keep(
         (r.href
           ? `<a${r.strong ? ' class="rl-acc"' : ''} href="${esc(r.href)}" style="color:${r.strong ? C.lime : C.cream};text-decoration:none">${esc(r.value)}</a>`
           : esc(r.value)) +
           (r.note ? `<span style="display:block;margin-top:6px;${body(13, C.dim, 'line-height:18px;text-transform:none')}">${esc(r.note)}</span>` : ''),
+        'head',
       )}</td>
     </tr>`,
     ),
@@ -141,7 +152,7 @@ export function list(items: Item[]) {
       (it) => `
     <tr>
       <td style="padding:16px 12px 16px 18px;vertical-align:top">
-        <p style="margin:0;${display(20, C.cream, 'line-height:24px')}">${keep(it.href ? `<a href="${esc(it.href)}" style="color:${C.cream};text-decoration:none">${esc(it.title)}</a>` : esc(it.title))}</p>
+        <p style="margin:0;${display(20, C.cream, 'line-height:24px')}">${keep(it.href ? `<a href="${esc(it.href)}" style="color:${C.cream};text-decoration:none">${esc(it.title)}</a>` : esc(it.title), 'head')}</p>
         ${it.sub ? `<p style="margin:4px 0 0;${body(14, C.sage, 'line-height:20px')}">${keep(esc(it.sub))}</p>` : ''}
         ${it.action ? `<div style="margin-top:12px">${button(it.action.text, it.action.href, it.action.tone ?? 'lime', true)}</div>` : ''}
       </td>
@@ -157,7 +168,7 @@ export function button(text: string, href: string, tone: Tone = 'lime', small = 
   return `
   <table role="presentation" cellpadding="0" cellspacing="0" border="0"${small ? '' : ' class="rl-btn"'} style="border-collapse:collapse">
     <tr><td bgcolor="${t.bg}" style="${fill(t.bg)}">
-      <a href="${esc(href)}" style="display:block;${label(small ? 15 : 19, t.text, 'line-height:1;text-decoration:none')}">${keep(`${esc(text)}&nbsp;&nbsp;&rarr;`, t.dark, { style: `padding:${small ? '9px 14px 8px' : '17px 24px 16px'}` })}</a>
+      <a href="${esc(href)}" style="display:block;${label(small ? 15 : 19, t.text, 'line-height:1;text-decoration:none')}">${keep(`${esc(text)}&nbsp;&nbsp;&rarr;`, t.mode, { style: `padding:${small ? '9px 14px 8px' : '17px 24px 16px'}` })}</a>
     </td></tr>
   </table>`;
 }
@@ -170,8 +181,8 @@ export function button(text: string, href: string, tone: Tone = 'lime', small = 
 function slant(t: Look) {
   const f = C.forest;
   const piece = (h: number, cls: string) =>
-    t.dark
-      ? keep('&nbsp;', true, { style: `height:${h}px;font-size:0;line-height:0`, cls, div: true })
+    t.mode === 'dark'
+      ? keep('&nbsp;', 'dark', { style: `height:${h}px;font-size:0;line-height:0`, cls, div: true })
       : `<div class="${cls}" style="height:${h}px;font-size:0;line-height:0">&nbsp;</div>`;
   return `<tr class="rl-gx" style="display:none;mso-hide:all"><td style="padding:0;line-height:0;font-size:0">
           <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse"><tr>
@@ -240,6 +251,9 @@ export function page(o: Page) {
   u + .body .rl-gd { background: #000; mix-blend-mode: difference; }
   u + .body .rl-gm { background: #000; mix-blend-mode: multiply; }
   u + .body .rl-gw { background: #fff; mix-blend-mode: difference; }
+  u + .body .rl-gp { background: #000; mix-blend-mode: screen; mix-blend-mode: plus-lighter; }
+  u + .body .rl-gc { background: #000; mix-blend-mode: color-dodge; }
+  u + .body .rl-gp .rl-gd, u + .body .rl-gp a, u + .body .rl-gc .rl-gd, u + .body .rl-gc a { color: #fff !important; }
   u + .body .rl-acc { color: ${C.cream} !important; }
   u + .body .rl-ng { display: none !important; }
   u + .body .rl-gx { display: table-row !important; }
@@ -259,7 +273,7 @@ export function page(o: Page) {
     <tr><td style="padding:0 2px 20px">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
         <td valign="middle"><img src="cid:rl-logo" width="150" height="33" alt="${esc(o.footer.business)}" style="display:block;border:0;width:150px;height:auto;${label(18, C.cream)}"></td>
-        <td class="rl-acc" valign="middle" align="right" style="${label(15, t.accent)}">${keep(esc(o.eyebrow))}</td>
+        <td class="rl-acc" valign="middle" align="right" style="${label(15, t.accent)}">${keep(esc(o.eyebrow), 'head')}</td>
       </tr></table>
     </td></tr>
 
@@ -268,7 +282,7 @@ export function page(o: Page) {
 
         <tr><td class="rl-pad" bgcolor="${C.forest}" style="${fill(C.forest)};padding:32px 32px 28px">
           ${o.tag ? `<p style="margin:0 0 16px;line-height:1">${chip(o.tag, tone)}</p>` : ''}
-          <h1 class="rl-h1" style="margin:0;${display(52, C.cream)}">${keep(esc(o.heading))}</h1>
+          <h1 class="rl-h1" style="margin:0;${display(52, C.cream)}">${keep(esc(o.heading), 'head')}</h1>
           ${o.lead ? `<p style="margin:14px 0 0;${body(17, C.sage)}">${keep(esc(o.lead))}</p>` : ''}
         </td></tr>
 
@@ -277,8 +291,8 @@ export function page(o: Page) {
         <tr><td bgcolor="${t.bg}" style="${fill(t.bg)};padding:0">${keep(
           (o.block.tag ? `<div style="margin:0 0 4px;${label(15, t.soft, 'line-height:1')}">${esc(o.block.tag)}</div>` : '') +
             `<div class="rl-big" style="margin:0;${display(48, t.text)}">${esc(o.block.big).replace(/ (\S{1,3})$/, '&nbsp;$1')}</div>` +
-            (o.block.small ? `<div style="margin:4px 0 0;${o.block.plain ? body(17, t.text, 'font-weight:700;line-height:1.2') : label(19, t.text, 'line-height:1')}">${esc(o.block.small)}</div>` : ''),
-          t.dark,
+            (o.block.small ? `<div style="margin:4px 0 0;${o.block.plain ? body(17, t.text, 'font-weight:700;line-height:1.2') : label(19, t.text, 'line-height:1')}">${o.block.plain && /@/.test(o.block.small) ? `<a href="mailto:${esc(o.block.small)}" style="color:${t.text};text-decoration:none">${esc(o.block.small)}</a>` : esc(o.block.small)}</div>` : ''),
+          t.mode,
           { style: 'padding:24px 32px 24px', cls: 'rl-pad', div: true },
         )}</td></tr>
 
@@ -291,7 +305,7 @@ export function page(o: Page) {
 
     <tr><td style="padding:24px 2px 0">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
-        <td valign="top" style="${label(16, C.cream)}">${keep(esc(o.footer.business))}</td>
+        <td valign="top" style="${label(16, C.cream)}">${keep(esc(o.footer.business), 'head')}</td>
         <td valign="top" align="right" style="${body(13, C.sage, 'line-height:20px')}">${keep(
           (o.footer.phone ? `<a href="${esc(phoneHref)}" style="color:${C.sage};text-decoration:none">${esc(phone)}</a>` : '') +
             (o.footer.phone && site ? '<br>' : '') +
