@@ -164,14 +164,13 @@ const tipCents = () => {
   return state.tip ? Math.round((due * state.tip) / 100) : 0;
 };
 
-/** Under the photo, like the website: "2013 F-150" on the left, "Danville, CA" on the right. */
+/** Under the photo, like the website: the year on the left, the model on the right ("2013 · F-150"). */
 function place() {
   const j = job.job;
   const year = j.year ? String(j.year) : (String(j.vehicle ?? '').match(/^\d{4}\b/)?.[0] ?? '');
   const model = j.model || String(j.vehicle ?? '').replace(/^\d{4}\s+/, '');
-  const car = year || model ? `<span>${year ? `<b>${esc(year)}</b> ` : ''}${esc(model)}</span>` : '<span></span>';
-  const where = j.city ? `<span><b>${esc(j.city)}${j.region ? ',' : ''}</b>${j.region ? ` ${esc(j.region)}` : ''}</span>` : '';
-  return `<p class="r-place">${car}${where}</p>`;
+  if (!year && !model) return '';
+  return `<p class="r-place"><b>${esc(year)}</b><span>${esc(model)}</span></p>`;
 }
 
 function hero(list) {
@@ -485,7 +484,7 @@ function gallery() {
       .map((p) => {
         const cap = `${p.kind === 'before' ? 'Before' : 'After'} · ${SIDES[p.side]}`;
         return `<figure>${img(p, cap, ' loading="lazy"')}
-          <figcaption><span>${esc(cap)}</span><a class="r-link" href="${esc(p.url)}" download="regen-light-${p.kind}-${p.side}.jpg">${ICON.down} Save</a></figcaption></figure>`;
+          <figcaption><span>${esc(cap)}</span><a class="r-link" href="${esc(p.url)}" download="regen-light-${p.kind}-${p.side}.jpg" data-save>${ICON.down} Save to Photos</a></figcaption></figure>`;
       })
       .join('')}</div>
   </section>`;
@@ -511,16 +510,22 @@ function render() {
     <div class="r-section">${payCard()}</div>
     ${gallery()}
     ${b.review_url ? `<section class="r-section"><div class="r-card">
-      <h2 class="r-h3">Happy with the results?</h2>
-      <p class="r-small">A Google review helps a small local business more than anything. Save a photo above and add it to your review.</p>
-      <a class="r-cta" href="${esc(b.review_url)}" target="_blank" rel="noopener"><span>Leave a review</span><i>${ICON.star}</i></a>
+      <h2 class="r-h3">We hope you love your results</h2>
+      <p class="r-small">We’d be very thankful if you left us a Google review. It only takes a minute, and it helps a small local business more than anything.</p>
+      <a class="r-cta" href="${esc(b.review_url)}" target="_blank" rel="noopener"><span>Write a Google review</span><i>${ICON.star}</i></a>
     </div></section>` : ''}
     <footer class="r-section r-foot">
-      ${months > 0 ? `<p>Your ${term} warranty: if these lenses yellow before ${esc(longDate(j.warranty_until))}, we come back and redo them for free. Cracks, deep chips and moisture inside the housing aren’t covered.</p>` : ''}
+      ${months > 0 ? `<p><b>Your ${term} warranty.</b> If these lenses turn yellow again before ${esc(longDate(j.warranty_until))}, we’ll restore them one more time for free. That’s one free redo during the warranty. Cracks, deep chips and moisture inside the housing aren’t covered.</p>` : ''}
       ${b.footer ? `<p>${esc(b.footer)}</p>` : ''}
-      <p class="r-foot__biz">${esc(b.name || 'Regen Light')}${b.phone ? ` · <a href="tel:${esc(b.phone.replace(/[^\d+]/g, ''))}">${esc(b.phone)}</a>` : ''}${b.website ? ` · <a href="${esc(b.website)}" target="_blank" rel="noopener">${esc(b.website.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''))}</a>` : ''}</p>
-      <p>This page is only for ${esc(j.first_name)}’s ${esc(j.vehicle)}. Please don’t share the link.</p>
-    </footer>`;
+      ${b.phone || b.website ? `<p class="r-foot__biz">${[
+        b.phone ? `<a href="tel:${esc(b.phone.replace(/[^\d+]/g, ''))}">${esc(b.phone)}</a>` : '',
+        b.website ? `<a href="${esc(b.website)}" target="_blank" rel="noopener">${esc(b.website.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''))}</a>` : '',
+      ].filter(Boolean).join(' · ')}</p>` : ''}
+    </footer>
+    <div class="r-legal">
+      <p>© ${new Date().getFullYear()} ${esc(b.name || 'Regen Light')}. All rights reserved.</p>
+      <p>This page is only for ${esc(j.first_name)}. Please don’t share the link.</p>
+    </div>`;
   if (state.step === 'checkout' && !j.paid && !job.sample && !state.cardOff) startCheckout();
 }
 
@@ -580,6 +585,27 @@ page.addEventListener('input', (event) => {
     state.other = event.target.value;
     page.querySelector('[data-show="tip"]').textContent = money(tipCents());
     page.querySelector('[data-show="total"]').textContent = money(job.job.price_cents + tipCents());
+  }
+});
+
+// "Save to Photos": the phone's share sheet (Save Image on iPhone, Photos/Gallery on Android);
+// a plain download where that isn't offered.
+page.addEventListener('click', async (event) => {
+  const link = event.target.closest('a[data-save]');
+  if (!link || !navigator.canShare) return;
+  event.preventDefault();
+  try {
+    const blob = await fetch(link.href).then((r) => r.blob());
+    const file = new File([blob], link.getAttribute('download'), { type: blob.type || 'image/jpeg' });
+    if (navigator.canShare({ files: [file] })) await navigator.share({ files: [file] });
+    else link.cloneNode().click();
+  } catch (error) {
+    if (error?.name !== 'AbortError') {
+      const a = document.createElement('a');
+      a.href = link.href;
+      a.download = link.getAttribute('download');
+      a.click();
+    }
   }
 });
 
