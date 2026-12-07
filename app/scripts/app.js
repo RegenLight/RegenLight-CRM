@@ -18,7 +18,7 @@ import { teamPage } from './pages/team.js';
 import { profilePage } from './pages/profile.js';
 import { jobPage } from './pages/job.js';
 import { CLIENT_PAGES, clientPage } from './pages/clients.js';
-import { avatar } from './pages/ui.js';
+import { avatar, mapsAttrs } from './pages/ui.js';
 import { swipeUp, wipe } from './swipeup.js';
 
 /* ---------- helpers ---------- */
@@ -94,8 +94,7 @@ function intensityRamp(count) {
   return Array.from({ length: count }, (_, i) => (i === count - 1 ? 1 : ramp[i] ?? 1));
 }
 
-const mapsUrl = (a) =>
-  `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${a.line1}, ${a.city}, ${a.region} ${a.postalCode}`)}`;
+const mapsAddress = (a) => `${a.line1}, ${a.city}, ${a.region} ${a.postalCode}`;
 
 const plusIcon = `<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false">
   <path d="M12 4v16M4 12h16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square"/></svg>`;
@@ -268,7 +267,7 @@ function nextUp(job, now) {
           </div>
           <p class="next-up__price">${formatMoney(job.priceCents)}</p>
         </div>
-        <a class="address-link" href="${mapsUrl(a)}" rel="noopener"
+        <a class="address-link" ${mapsAttrs(mapsAddress(a))}
           aria-label="Directions to ${esc(`${a.line1}, ${a.city}`)} (opens maps)">
           <span class="address-link__map">${icon('map-01')}</span>
           <span class="address-link__text">

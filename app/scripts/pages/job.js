@@ -22,7 +22,7 @@ import {
 import { photoUrl } from '../data/api.js';
 import { fillTemplate } from '../data/templates.js';
 import { swipeUp } from '../swipeup.js';
-import { esc, money, clock, shortDay, longDay, dialable, ICONS, ROLE_LABELS } from './ui.js';
+import { esc, money, clock, shortDay, longDay, dialable, mapsAttrs, ICONS, ROLE_LABELS } from './ui.js';
 
 const STAGES = [
   ['request', 'Request'],
@@ -176,10 +176,9 @@ function head(job) {
 
 function contact(job) {
   const tel = dialable(job.phone);
-  const maps = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(job.address)}`;
   const [street, ...rest] = job.address.split(',');
   return `
-    <a class="address-link" href="${maps}" target="_blank" rel="noopener" aria-label="Directions to ${esc(job.address)} (opens maps)">
+    <a class="address-link" ${mapsAttrs(job.address)} aria-label="Directions to ${esc(job.address)} (opens maps)">
       <span class="address-link__map"><img class="icon" src="assets/icons/map-01.svg" width="24" height="24" alt=""></span>
       <span class="address-link__text">
         <span class="address-link__street">${esc(street)}</span>

@@ -231,3 +231,21 @@ export function dragScroll(root, selector) {
     moved = false;
   }, true);
 }
+
+/**
+ * Directions to an address in the phone's own maps app: Apple Maps on iPhone, iPad and Mac,
+ * the default maps app on Android (geo:), Google Maps in the browser anywhere else.
+ */
+export function mapsLink(address = '') {
+  const q = encodeURIComponent(address);
+  const ua = navigator.userAgent;
+  if (/iPhone|iPad|iPod|Macintosh/.test(ua)) return { href: `https://maps.apple.com/?daddr=${q}`, newTab: false };
+  if (/Android/.test(ua)) return { href: `geo:0,0?q=${q}`, newTab: false };
+  return { href: `https://www.google.com/maps/dir/?api=1&destination=${q}`, newTab: true };
+}
+
+/** The href (and new tab, for the browser one) for an address link. */
+export const mapsAttrs = (address) => {
+  const m = mapsLink(address);
+  return `href="${esc(m.href)}"${m.newTab ? ' target="_blank"' : ''} rel="noopener"`;
+};
