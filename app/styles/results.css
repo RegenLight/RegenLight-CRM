@@ -317,7 +317,7 @@ img.is-mirrored {
   font-weight: 700;
 }
 
-.r-place span {
+.r-place > span:last-child:not(:first-child) {
   text-align: right;
 }
 
@@ -654,6 +654,22 @@ img.is-mirrored {
   padding: 8px 10px;
   font-size: 0.875rem;
   background: var(--pl-color-bg-card);
+}
+
+/* "Save" under each photo: the same text as the caption beside it, in lime, with the icon */
+.r-save {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  font: inherit;
+  color: var(--pl-color-accent);
+  text-decoration: none;
+}
+
+.r-save svg {
+  width: 14px;
+  height: 14px;
 }
 
 /* ---------- footer ---------- */

@@ -164,13 +164,14 @@ const tipCents = () => {
   return state.tip ? Math.round((due * state.tip) / 100) : 0;
 };
 
-/** Under the photo, like the website: the year on the left, the model on the right ("2013 · F-150"). */
+/** Under the photo, like the website: "2012 PRIUS" on the left, "SAN RAMON, CA" on the right. */
 function place() {
   const j = job.job;
   const year = j.year ? String(j.year) : (String(j.vehicle ?? '').match(/^\d{4}\b/)?.[0] ?? '');
   const model = j.model || String(j.vehicle ?? '').replace(/^\d{4}\s+/, '');
-  if (!year && !model) return '';
-  return `<p class="r-place"><b>${esc(year)}</b><span>${esc(model)}</span></p>`;
+  const car = year || model ? `<span>${year ? `<b>${esc(year)}</b> ` : ''}${esc(model)}</span>` : '<span></span>';
+  const where = j.city ? `<span><b>${esc(j.city)}${j.region ? ',' : ''}</b>${j.region ? ` ${esc(j.region)}` : ''}</span>` : '';
+  return `<p class="r-place">${car}${where}</p>`;
 }
 
 function hero(list) {
@@ -484,7 +485,7 @@ function gallery() {
       .map((p) => {
         const cap = `${p.kind === 'before' ? 'Before' : 'After'} · ${SIDES[p.side]}`;
         return `<figure>${img(p, cap, ' loading="lazy"')}
-          <figcaption><span>${esc(cap)}</span><a class="r-link" href="${esc(p.url)}" download="regen-light-${p.kind}-${p.side}.jpg" data-save>${ICON.down} Save to Photos</a></figcaption></figure>`;
+          <figcaption><span>${esc(cap)}</span><a class="r-save" href="${esc(p.url)}" download="regen-light-${p.kind}-${p.side}.jpg" data-save aria-label="Save ${esc(cap)} to your photos">${ICON.down} Save</a></figcaption></figure>`;
       })
       .join('')}</div>
   </section>`;
