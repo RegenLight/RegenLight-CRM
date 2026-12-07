@@ -1,0 +1,16 @@
+Subject: New booking request: Maya Chen, Tuesday, Dec 8 9:00 AM
+
+New booking request from the website.
+
+When: Tuesday, Dec 8, 9:00 AM to 11:00 AM
+Client: Maya Chen
+Phone: (925) 555-0123
+Email: maya@example.com
+Prefers: Text
+Vehicle: 2018 Toyota Camry
+Service: Headlight restoration (Cloudy or yellowed)
+Where: 123 Strawberry Lane, San Ramon, CA 94582
+Price: $149
+
+Confirm it and pick who's going in the CRM:
+https://portal.regenlights.com/#jobs/upcoming/4d6d2a03-91eb-4c01-9982-2e07a23b64b6

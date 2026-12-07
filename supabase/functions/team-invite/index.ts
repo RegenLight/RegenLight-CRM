@@ -7,8 +7,12 @@
 //     team and emailed a "set your password" link.
 //   POST { resend: true, user_id }  sends the link again to someone who hasn't signed in yet.
 //
+// With Gmail (or Resend) set up, the emails are Regen Light's own branded ones
+// (_shared/templates.ts); otherwise Supabase sends its built-in ones.
 // Runs with the project's service-role key, which only exists here on the server.
 import { createClient } from 'jsr:@supabase/supabase-js@2';
+import { mailReady, sendMail } from '../_shared/mail.ts';
+import { teamInvite, type Business } from '../_shared/templates.ts';
 
 const PORTAL = 'https://portal.regenlights.com/';
 const ALLOWED_ORIGINS = new Set([
@@ -47,12 +51,26 @@ Deno.serve(async (req) => {
   if (!caller?.user) return reply(401, { error: 'signed_out' });
   const { data: me } = await admin
     .from('staff_members')
-    .select('role, active')
+    .select('role, active, name, first_name')
     .eq('user_id', caller.user.id)
     .maybeSingle();
   if (!me?.active || !['owner', 'admin'].includes(me.role)) {
     return reply(403, { error: 'not_allowed', message: 'Only owners and admins can invite people.' });
   }
+
+  const { data: settings } = await admin
+    .from('business_settings')
+    .select('business_name, business_phone, business_email, website')
+    .eq('id', true)
+    .maybeSingle();
+  const business: Business = {
+    name: settings?.business_name || 'Regen Light',
+    phone: settings?.business_phone,
+    email: settings?.business_email,
+    website: settings?.website,
+  };
+  const inviter = String(me.first_name || String(me.name ?? '').split(/\s+/)[0] || '');
+  const mail = { admin, business, inviter };
 
   let body: Record<string, unknown>;
   try {
@@ -64,12 +82,12 @@ Deno.serve(async (req) => {
   // Send the link again
   if (body.resend) {
     const userId = String(body.user_id ?? '');
-    const { data: member } = await admin.from('staff_members').select('user_id').eq('user_id', userId).maybeSingle();
+    const { data: member } = await admin.from('staff_members').select('user_id, first_name, role').eq('user_id', userId).maybeSingle();
     if (!member) return reply(404, { error: 'not_on_team', message: 'That person isn’t on the team.' });
     const { data: found } = await admin.auth.admin.getUserById(userId);
     const email = found?.user?.email;
     if (!email) return reply(404, { error: 'no_email', message: 'That person has no email address.' });
-    const sent = await sendLink(admin, email, found.user.last_sign_in_at == null);
+    const sent = await sendLink(mail, email, found.user.last_sign_in_at == null, member.first_name ?? '', member.role);
     if (!sent.ok) return reply(502, { error: 'email_failed', message: sent.message });
     await admin.from('staff_members').update({ invited_at: new Date().toISOString() }).eq('user_id', userId);
     return reply(200, { ok: true, email });
@@ -94,15 +112,12 @@ Deno.serve(async (req) => {
   if (userId) {
     const { data: member } = await admin.from('staff_members').select('user_id').eq('user_id', userId).maybeSingle();
     if (member) return reply(409, { error: 'already_on_team', message: 'That email is already on the team.' });
-    const sent = await sendLink(admin, email, false);
+    const sent = await sendLink(mail, email, false, firstName, role);
     if (!sent.ok) return reply(502, { error: 'email_failed', message: sent.message });
   } else {
-    const { data: invited, error } = await admin.auth.admin.inviteUserByEmail(email, {
-      redirectTo: PORTAL,
-      data: { first_name: firstName, last_name: lastName },
-    });
-    if (error || !invited?.user) return reply(502, { error: 'email_failed', message: emailError(error) });
-    userId = invited.user.id;
+    const invited = await invite(mail, email, firstName, role, { first_name: firstName, last_name: lastName });
+    if (!invited.ok) return reply(502, { error: 'email_failed', message: invited.message });
+    userId = invited.userId;
   }
 
   const { error: insertError } = await admin.from('staff_members').insert({
@@ -119,13 +134,55 @@ Deno.serve(async (req) => {
   return reply(200, { ok: true, user_id: userId, email });
 });
 
-// A new invite for someone who never finished signing up; otherwise a set-password link.
-async function sendLink(admin: ReturnType<typeof createClient>, email: string, neverSignedIn: boolean) {
-  if (neverSignedIn) {
-    const { error } = await admin.auth.admin.inviteUserByEmail(email, { redirectTo: PORTAL });
-    if (!error) return { ok: true };
+type Mailer = { admin: ReturnType<typeof createClient>; business: Business; inviter: string };
+const ROLE_WORDS: Record<string, string> = { admin: 'an admin', manager: 'a manager', worker: 'a technician' };
+
+/** Invites a new email: the branded email with Supabase's sign-up link, or Supabase's own email. */
+async function invite(m: Mailer, email: string, firstName: string, role: string, data?: Record<string, unknown>) {
+  if (mailReady()) {
+    const { data: made, error } = await m.admin.auth.admin.generateLink({
+      type: 'invite',
+      email,
+      options: { redirectTo: PORTAL, data },
+    });
+    if (error || !made?.user || !made.properties?.action_link) {
+      return { ok: false as const, message: emailError(error) };
+    }
+    const sent = await sendMail({
+      fromName: m.business.name,
+      resendFrom: Deno.env.get('BOOKING_FROM') || `${m.business.name} <team@regenlights.com>`,
+      to: [email],
+      replyTo: m.business.email || undefined,
+      ...teamInvite({ business: m.business, firstName, inviter: m.inviter, role: ROLE_WORDS[role] ?? '', link: made.properties.action_link }),
+    });
+    if (!sent.ok) return { ok: false as const, message: sent.message };
+    return { ok: true as const, userId: made.user.id };
   }
-  const { error } = await admin.auth.resetPasswordForEmail(email, { redirectTo: PORTAL });
+  const { data: invited, error } = await m.admin.auth.admin.inviteUserByEmail(email, { redirectTo: PORTAL, data });
+  if (error || !invited?.user) return { ok: false as const, message: emailError(error) };
+  return { ok: true as const, userId: invited.user.id };
+}
+
+// A new invite for someone who never finished signing up; otherwise a set-password link.
+async function sendLink(m: Mailer, email: string, neverSignedIn: boolean, firstName: string, role: string) {
+  if (neverSignedIn) {
+    const r = await invite(m, email, firstName, role);
+    if (r.ok) return { ok: true };
+  }
+  if (mailReady()) {
+    const { data: made, error } = await m.admin.auth.admin.generateLink({ type: 'recovery', email, options: { redirectTo: PORTAL } });
+    if (error || !made?.properties?.action_link) return { ok: false, message: emailError(error) };
+    const sent = await sendMail({
+      fromName: m.business.name,
+      resendFrom: Deno.env.get('BOOKING_FROM') || `${m.business.name} <team@regenlights.com>`,
+      to: [email],
+      replyTo: m.business.email || undefined,
+      // Always worded as the invite: this is for joining the team (sign-in resets have their own).
+      ...teamInvite({ business: m.business, firstName, inviter: m.inviter, role: ROLE_WORDS[role] ?? '', link: made.properties.action_link }),
+    });
+    return sent.ok ? { ok: true } : { ok: false, message: sent.message };
+  }
+  const { error } = await m.admin.auth.resetPasswordForEmail(email, { redirectTo: PORTAL });
   return error ? { ok: false, message: emailError(error) } : { ok: true };
 }
 

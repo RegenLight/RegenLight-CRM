@@ -10,6 +10,7 @@
 // Runs with the project's service-role key, which only exists here on the server.
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { mailReady, NOT_SET_UP, sendMail } from '../_shared/mail.ts';
+import { bookingConfirmed } from '../_shared/templates.ts';
 
 const PORTAL = 'https://portal.regenlights.com/';
 const ALLOWED_ORIGINS = new Set([
@@ -30,8 +31,6 @@ function cors(req: Request) {
   };
 }
 
-const esc = (s: unknown) =>
-  String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
 Deno.serve(async (req) => {
   const headers = { ...cors(req), 'Content-Type': 'application/json' };
@@ -96,7 +95,6 @@ Deno.serve(async (req) => {
   const hours = Math.round((job.duration_minutes / 60) * 10) / 10;
   const v = (job.vehicle ?? {}) as Record<string, unknown>;
   const car = [v.year, v.make, v.model].filter(Boolean).join(' ');
-  const first = String(job.contact_name ?? '').trim().split(/\s+/)[0] || 'there';
   const techName = String(tech?.first_name || String(tech?.name ?? '').split(/\s+/)[0] || 'Your technician');
   const business = settings?.business_name || 'Regen Light';
   const service = job.service === 'headfog' ? 'Headlight + fog light restoration' : 'Headlight restoration';
@@ -104,47 +102,20 @@ Deno.serve(async (req) => {
   const phone = settings?.business_phone ?? '';
   const warranty = Number(settings?.warranty_months ?? 0);
 
-  const subject = `You're booked: ${day} at ${time(start)}`;
-  const text = [
-    `Hi ${first}, you're booked!`,
-    '',
-    `When: ${day}, ${time(start)}`,
-    `Time frame: about ${hours} hours, ${time(start)} to ${time(end)}`,
-    `Technician: ${techName}`,
-    `Service: ${service}`,
-    car ? `Vehicle: ${car}` : '',
-    job.service_address ? `Where: ${job.service_address}` : '',
-    `Total: ${total}`,
-    '',
-    `${techName} will come to you. We'll send a reminder before your appointment.`,
-    phone ? `Need to change anything? Call or text ${phone}, or just reply to this email.` : 'Need to change anything? Just reply to this email.',
-    '',
-    `Thanks for booking with ${business}!`,
-  ].filter((l, i, all) => l !== '' || all[i - 1] !== '').join('\n');
-
-  const row = (k: string, val: string, strong = false) =>
-    val ? `<tr><td style="padding:8px 16px 8px 0;color:#b5cab7;font:12px Arial,sans-serif;text-transform:uppercase;letter-spacing:.06em;vertical-align:top;white-space:nowrap">${esc(k)}</td><td style="padding:8px 0;color:#f8f7ef;font:${strong ? 'bold 18px' : '15px'} Arial,sans-serif">${esc(val)}</td></tr>` : '';
-  const html = `<!doctype html><html><body style="margin:0;background:#010902;padding:24px">
-  <div style="max-width:560px;margin:0 auto;background:#0e241a;border:1px solid rgba(208,254,56,.52)">
-    <div style="background:#d0fe38;color:#010902;padding:10px 16px;font:bold 14px Arial,sans-serif;letter-spacing:.06em;text-transform:uppercase">Appointment confirmed</div>
-    <div style="padding:20px 16px">
-      <h1 style="margin:0 0 6px;color:#f8f7ef;font:bold 30px Impact,Arial Narrow,sans-serif;text-transform:uppercase">You're booked, ${esc(first)}</h1>
-      <p style="margin:0 0 16px;color:#b5cab7;font:15px Arial,sans-serif">${esc(techName)} will see you ${esc(day)} at ${esc(time(start))}.</p>
-      <table style="border-collapse:collapse;width:100%">
-        ${row('When', `${day}, ${time(start)}`)}
-        ${row('Time frame', `About ${hours} hours · ${time(start)} to ${time(end)}`)}
-        ${row('Technician', techName)}
-        ${row('Service', service)}
-        ${row('Vehicle', car)}
-        ${row('Where', job.service_address ?? '')}
-        ${row('Total', total, true)}
-      </table>
-      ${warranty ? `<p style="margin:16px 0 0;color:#b5cab7;font:14px Arial,sans-serif">Includes a ${warranty}-month warranty.</p>` : ''}
-      <p style="margin:16px 0 0;color:#b5cab7;font:14px Arial,sans-serif">We'll send a reminder before your appointment. ${phone ? `Need to change anything? Call or text <a href="tel:${esc(phone.replace(/[^\d+]/g, ''))}" style="color:#d0fe38">${esc(phone)}</a>, or reply to this email.` : 'Need to change anything? Just reply to this email.'}</p>
-    </div>
-  </div>
-  <p style="max-width:560px;margin:12px auto 0;color:rgba(181,202,183,.52);font:12px Arial,sans-serif">${esc(business)}${settings?.website ? ` · ${esc(settings.website)}` : ''}</p>
-</body></html>`;
+  const { subject, text, html } = bookingConfirmed({
+    business: { name: business, phone, email: settings?.business_email, website: settings?.website },
+    clientName: String(job.contact_name ?? ''),
+    day,
+    start: time(start),
+    end: time(end),
+    hours,
+    tech: techName,
+    service,
+    car,
+    address: job.service_address ?? '',
+    total,
+    warrantyMonths: warranty,
+  });
 
   const sent = await sendMail({
     fromName: business,

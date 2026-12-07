@@ -10,13 +10,11 @@
 // Runs with the project's service-role key, which only exists here on the server.
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { mailReady, NOT_SET_UP, sendMail } from '../_shared/mail.ts';
+import { newRequest } from '../_shared/templates.ts';
 
-const PORTAL = 'https://portal.regenlights.com/';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
-const esc = (s: unknown) =>
-  String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
 const SERVICE: Record<string, string> = { head: 'Headlight restoration', headfog: 'Headlights + fog lights' };
 const CONDITION: Record<string, string> = { hazy: 'Light haze', cloudy: 'Cloudy or yellowed', severe: 'Severe' };
@@ -60,7 +58,7 @@ Deno.serve(async (req) => {
   if (!claimed?.length) return reply(200, { ok: false, error: 'already_sent' });
 
   const [{ data: settings }, { data: managers }] = await Promise.all([
-    admin.from('business_settings').select('timezone, business_name, business_email').eq('id', true).maybeSingle(),
+    admin.from('business_settings').select('timezone, business_name, business_email, business_phone, website').eq('id', true).maybeSingle(),
     admin.from('staff_members').select('user_id').eq('active', true).in('role', ['owner', 'admin', 'manager']),
   ]);
   const emails = new Set<string>();
@@ -83,51 +81,24 @@ Deno.serve(async (req) => {
   const condition = CONDITION[job.lens_condition] ?? job.lens_condition ?? '';
   const contactBy = CONTACT[job.preferred_contact] ?? job.preferred_contact ?? '';
   const price = `$${(Number(job.price_cents ?? 0) / 100).toFixed(2).replace(/\.00$/, '')}`;
-  const link = `${PORTAL}#jobs/upcoming/${job.id}`;
   const customerEmail = String(job.contact_email ?? '').trim();
 
-  const subject = `New booking request: ${job.contact_name}, ${day} ${time(start)}`;
-  const text = [
-    `New booking request from the website.`,
-    '',
-    `When: ${day}, ${time(start)} to ${time(end)}`,
-    `Client: ${job.contact_name}`,
-    job.contact_phone ? `Phone: ${job.contact_phone}` : '',
-    customerEmail ? `Email: ${customerEmail}` : '',
-    contactBy ? `Prefers: ${contactBy}` : '',
-    car ? `Vehicle: ${car}` : '',
-    `Service: ${service}${condition ? ` (${condition})` : ''}`,
-    job.service_address ? `Where: ${job.service_address}` : '',
-    `Price: ${price}`,
-    '',
-    `Confirm it in the CRM:`,
-    link,
-  ].filter((l, i, all) => l !== '' || all[i - 1] !== '').join('\n');
-
-  const row = (k: string, val: string, href = '') =>
-    val
-      ? `<tr><td style="padding:6px 16px 6px 0;color:#b5cab7;font:12px Arial,sans-serif;text-transform:uppercase;letter-spacing:.06em;vertical-align:top;white-space:nowrap">${esc(k)}</td><td style="padding:6px 0;color:#f8f7ef;font:15px Arial,sans-serif">${href ? `<a href="${esc(href)}" style="color:#d0fe38">${esc(val)}</a>` : esc(val)}</td></tr>`
-      : '';
-  const html = `<!doctype html><html><body style="margin:0;background:#010902;padding:24px">
-  <div style="max-width:560px;margin:0 auto;background:#0e241a;border:1px solid rgba(208,254,56,.52)">
-    <div style="background:#d0fe38;color:#010902;padding:10px 16px;font:bold 14px Arial,sans-serif;letter-spacing:.06em;text-transform:uppercase">New booking request</div>
-    <div style="padding:20px 16px">
-      <h1 style="margin:0 0 6px;color:#f8f7ef;font:bold 28px Impact,Arial Narrow,sans-serif;text-transform:uppercase">${esc(job.contact_name)}</h1>
-      <p style="margin:0 0 16px;color:#b5cab7;font:15px Arial,sans-serif">${esc(day)}, ${esc(time(start))} to ${esc(time(end))}</p>
-      <table style="border-collapse:collapse;width:100%">
-        ${row('Phone', job.contact_phone ?? '', job.contact_phone ? `tel:${String(job.contact_phone).replace(/[^\d+]/g, '')}` : '')}
-        ${row('Email', customerEmail, EMAIL.test(customerEmail) ? `mailto:${customerEmail}` : '')}
-        ${row('Prefers', contactBy)}
-        ${row('Vehicle', car)}
-        ${row('Service', `${service}${condition ? ` · ${condition}` : ''}`)}
-        ${row('Where', job.service_address ?? '')}
-        ${row('Price', price)}
-      </table>
-      <a href="${esc(link)}" style="display:inline-block;margin-top:18px;background:#d0fe38;color:#010902;padding:14px 18px;font:bold 15px Arial,sans-serif;text-transform:uppercase;text-decoration:none;letter-spacing:.04em">Open in the CRM</a>
-    </div>
-  </div>
-  <p style="max-width:560px;margin:12px auto 0;color:rgba(181,202,183,.52);font:12px Arial,sans-serif">${esc(business)} CRM · Reply to this email to answer ${esc(String(job.contact_name ?? '').split(/\s+/)[0] || 'the customer')} directly.</p>
-</body></html>`;
+  const { subject, text, html } = newRequest({
+    business: { name: business, phone: settings?.business_phone, email: settings?.business_email, website: settings?.website },
+    jobId: job.id,
+    clientName: String(job.contact_name ?? ''),
+    phone: String(job.contact_phone ?? ''),
+    email: EMAIL.test(customerEmail) ? customerEmail : '',
+    prefers: contactBy,
+    day,
+    start: time(start),
+    end: time(end),
+    car,
+    service,
+    condition,
+    address: job.service_address ?? '',
+    price,
+  });
 
   const sent = await sendMail({
     fromName: `${business} Bookings`,

@@ -224,6 +224,16 @@ export async function changeEmail(email) {
 /** "Forgot password?": emails a link to set a new one. Returns null or a message. */
 export async function sendPasswordReset(email) {
   try {
+    // Regen Light's own branded email when the CRM's email is set up; Supabase's otherwise.
+    const branded = await fetch(`${base()}/functions/v1/password-reset`, {
+      method: 'POST',
+      headers: { apikey: config.crmKey, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, redirect_to: `${location.origin}${location.pathname}` }),
+    })
+      .then(async (r) => ({ status: r.status, data: await r.json().catch(() => ({})) }))
+      .catch(() => null);
+    if (branded?.data?.ok) return null;
+    if (branded?.status === 429) return branded.data?.message || 'An email was just sent. Try again in a minute.';
     const redirect = encodeURIComponent(`${location.origin}${location.pathname}`);
     const { ok, status } = await authPost(`recover?redirect_to=${redirect}`, { email });
     if (ok) return null;

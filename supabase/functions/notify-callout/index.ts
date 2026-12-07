@@ -8,6 +8,7 @@
 // Runs with the project's service-role key, which only exists here on the server.
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { mailReady, NOT_SET_UP, sendMail } from '../_shared/mail.ts';
+import { calledOff } from '../_shared/templates.ts';
 
 const PORTAL = 'https://portal.regenlights.com/';
 const ALLOWED_ORIGINS = new Set([
@@ -27,8 +28,6 @@ function cors(req: Request) {
   };
 }
 
-const esc = (s: unknown) =>
-  String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
 Deno.serve(async (req) => {
   const headers = { ...cors(req), 'Content-Type': 'application/json' };
@@ -76,7 +75,7 @@ Deno.serve(async (req) => {
   }
 
   const [{ data: settings }, { data: managers }, { data: tech }] = await Promise.all([
-    admin.from('business_settings').select('timezone, business_name, business_email').eq('id', true).maybeSingle(),
+    admin.from('business_settings').select('timezone, business_name, business_email, business_phone, website').eq('id', true).maybeSingle(),
     admin.from('staff_members').select('user_id').eq('active', true).in('role', ['owner', 'admin', 'manager']),
     admin.from('staff_members').select('name, first_name').eq('user_id', job.callout_tech).maybeSingle(),
   ]);
@@ -97,42 +96,20 @@ Deno.serve(async (req) => {
   const car = [v.year, v.make, v.model].filter(Boolean).join(' ');
   const who = tech?.name || tech?.first_name || 'A technician';
   const business = settings?.business_name || 'Regen Light';
-  const link = `${PORTAL}#jobs/upcoming/${job.id}`;
 
-  const subject = `EMERGENCY: ${who} called off. ${job.contact_name}, ${day} ${time(start)} is not covered`;
-  const text = [
-    `Emergency: technician called off. This appointment is no longer covered.`,
-    '',
-    `Technician: ${who}${job.callout_reason ? ` (${job.callout_reason})` : ''}`,
-    `Client: ${job.contact_name}${job.contact_phone ? `, ${job.contact_phone}` : ''}`,
-    `When: ${day}, ${time(start)} to ${time(end)}`,
-    car ? `Vehicle: ${car}` : '',
-    job.service_address ? `Where: ${job.service_address}` : '',
-    '',
-    `The client hasn't been told anything. Reassign it or reschedule them:`,
-    link,
-  ].filter((l) => l !== null).join('\n');
-  const row = (k: string, val: string) =>
-    val ? `<tr><td style="padding:6px 12px 6px 0;color:#b5cab7;font:13px Arial,sans-serif;text-transform:uppercase;letter-spacing:.04em">${esc(k)}</td><td style="padding:6px 0;color:#f8f7ef;font:15px Arial,sans-serif">${esc(val)}</td></tr>` : '';
-  const html = `<!doctype html><html><body style="margin:0;background:#010902;padding:24px">
-  <div style="max-width:560px;margin:0 auto;background:#0e241a;border:1px solid rgba(210,50,53,.52)">
-    <div style="background:#d23235;color:#f8f7ef;padding:10px 16px;font:bold 14px Arial,sans-serif;letter-spacing:.06em;text-transform:uppercase">Emergency · Appointment not covered</div>
-    <div style="padding:20px 16px">
-      <h1 style="margin:0 0 8px;color:#f8f7ef;font:bold 26px Impact,Arial Narrow,sans-serif;text-transform:uppercase">${esc(who)} called off</h1>
-      <p style="margin:0 0 16px;color:#b5cab7;font:15px Arial,sans-serif">${esc(job.contact_name)}'s appointment has nobody on it.</p>
-      <table style="border-collapse:collapse">
-        ${row('Reason', job.callout_reason ?? '')}
-        ${row('When', `${day}, ${time(start)} to ${time(end)}`)}
-        ${row('Client', `${job.contact_name}${job.contact_phone ? ` · ${job.contact_phone}` : ''}`)}
-        ${row('Vehicle', car)}
-        ${row('Where', job.service_address ?? '')}
-      </table>
-      <p style="margin:16px 0;color:#b5cab7;font:14px Arial,sans-serif">The client hasn't been told anything. Reassign it or reschedule them.</p>
-      <a href="${esc(link)}" style="display:inline-block;background:#d0fe38;color:#010902;padding:14px 18px;font:bold 15px Arial,sans-serif;text-transform:uppercase;text-decoration:none;letter-spacing:.04em">Open the job</a>
-    </div>
-  </div>
-  <p style="max-width:560px;margin:12px auto 0;color:rgba(181,202,183,.52);font:12px Arial,sans-serif">${esc(business)} CRM · sent because a technician was marked out.</p>
-</body></html>`;
+  const { subject, text, html } = calledOff({
+    business: { name: business, phone: settings?.business_phone, email: settings?.business_email, website: settings?.website },
+    jobId: job.id,
+    tech: who,
+    reason: job.callout_reason ?? '',
+    clientName: String(job.contact_name ?? ''),
+    clientPhone: String(job.contact_phone ?? ''),
+    day,
+    start: time(start),
+    end: time(end),
+    car,
+    address: job.service_address ?? '',
+  });
 
   const sent = await sendMail({
     fromName: `${business} Alerts`,

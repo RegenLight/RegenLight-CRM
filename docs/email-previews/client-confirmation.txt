@@ -1,0 +1,16 @@
+Subject: You're booked: Tuesday, December 8 at 9:00 AM
+
+Hi Maya, you're booked!
+
+When: Tuesday, December 8, 9:00 AM to 11:00 AM (about 2 hours)
+Technician: Jo
+Service: Headlight restoration
+Vehicle: 2018 Toyota Camry
+Where: 123 Strawberry Lane, San Ramon, CA 94582
+Total: $149.00
+Includes a 24-month warranty.
+
+Jo will come to you. We'll send a reminder before your appointment.
+Need to change anything? Call or text (925) 555-0100, or just reply to this email.
+
+Thanks for booking with Regen Light!
