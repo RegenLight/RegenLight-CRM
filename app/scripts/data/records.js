@@ -248,7 +248,7 @@ let settingsAt = 0;
 
 export async function getBusiness(data) {
   if (data.mode !== 'live') {
-    return { name: 'Regen Light', fogCents: 3000, warrantyMonths: 24, reviewUrl: '', methods: ['card', 'cash', 'zelle'], phone: '', jobSteps: SAMPLE_STEPS, templates: sampleTemplates };
+    return { name: 'Regen Light', fogCents: 3000, warrantyMonths: 24, reviewUrl: 'https://g.page/r/CRxgKYH8QIy4EAE/review', methods: ['card', 'cash', 'zelle'], phone: '', jobSteps: SAMPLE_STEPS, templates: sampleTemplates };
   }
   // Kept for a short while: a change in Settings shows up on the next job you open.
   if (Date.now() - settingsAt > 15000) settingsCache = null;

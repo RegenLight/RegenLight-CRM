@@ -69,7 +69,7 @@ const sampleJob = () => {
       name: 'Regen Light',
       phone: '',
       website: 'https://regenlights.com',
-      review_url: 'https://maps.app.goo.gl/rQG8NCRyRw4dZPXW8',
+      review_url: 'https://g.page/r/CRxgKYH8QIy4EAE/review',
       tips: true,
       tip_presets: '15, 20, 25',
       methods: ['card', 'cash', 'zelle'],
