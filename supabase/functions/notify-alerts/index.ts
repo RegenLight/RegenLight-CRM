@@ -121,6 +121,8 @@ Deno.serve(async (req) => {
       .map((j) => ({
         id: j.id,
         when: when(j.starts_at),
+        day: new Date(j.starts_at).toLocaleDateString('en-US', { timeZone: tz, weekday: 'long', month: 'short', day: 'numeric' }),
+        time: new Date(j.starts_at).toLocaleTimeString('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit' }),
         clientName: j.contact_name,
         car: [j.year, j.make, j.model].filter(Boolean).join(' '),
         area: area(j.service_address),

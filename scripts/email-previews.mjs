@@ -16,8 +16,8 @@ const emails = {
   'new-request': t.newRequest({ business, jobId: id, clientName: 'Maya Chen', phone: '9255550123', email: 'maya@example.com', prefers: 'Text', day: 'Tuesday, Dec 8', start: '9:00 AM', end: '11:00 AM', car: '2018 Toyota Camry', service: 'Headlight restoration', condition: 'Cloudy or yellowed', address: '123 Strawberry Lane, San Ramon, CA 94582', price: '$149' }),
   'called-off': t.calledOff({ business, jobId: id, tech: 'Sam Rivera', reason: 'Sick', clientName: 'Maya Chen', clientPhone: '9255550123', day: 'Tuesday, Dec 8', start: '9:00 AM', end: '11:00 AM', car: '2018 Toyota Camry', address: '123 Strawberry Lane, San Ramon, CA 94582' }),
   'needs-coverage': t.needsCoverage({ business, jobs: [
-    { id, when: 'Tue, Dec 8 · 9:00 AM', clientName: 'Maya Chen', car: '2018 Toyota Camry', area: 'San Ramon', confirmed: true },
-    { id, when: 'Tue, Dec 8 · 1:00 PM', clientName: 'Luis Ortega', car: '2015 Ford F-150', area: 'Danville', confirmed: false },
+    { id, when: 'Tue, Dec 8 · 9:00 AM', day: 'Tuesday, Dec 8', time: '9:00 AM', clientName: 'Maya Chen', car: '2018 Toyota Camry', area: 'San Ramon', confirmed: true },
+    { id, when: 'Tue, Dec 8 · 1:00 PM', day: 'Tuesday, Dec 8', time: '1:00 PM', clientName: 'Luis Ortega', car: '2015 Ford F-150', area: 'Danville', confirmed: false },
   ] }),
   'materials-low': t.materialsLow({ business, items: [
     { name: 'UV Clear Coat', onHand: 1, reorderAt: 3, unit: 'bottle', buyUrl: 'https://example.com/uv-clear-coat' },

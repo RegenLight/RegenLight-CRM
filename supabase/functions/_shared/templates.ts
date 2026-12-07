@@ -204,7 +204,8 @@ export function calledOff(d: {
 
 export function needsCoverage(d: {
   business: Business;
-  jobs: { id: string; when: string; clientName: string; car: string; area: string; confirmed: boolean }[];
+  /** when: "Tue, Dec 8 · 9:00 AM" for a row; day: "Tuesday, Dec 8" and time: "9:00 AM" for the block */
+  jobs: { id: string; when: string; day: string; time: string; clientName: string; car: string; area: string; confirmed: boolean }[];
 }): Email {
   const n = d.jobs.length;
   const one = n === 1 ? d.jobs[0] : null;
@@ -224,7 +225,7 @@ export function needsCoverage(d: {
       tag: 'No technician',
       heading: n === 1 ? 'Nobody’s on this job' : `Nobody’s on ${n} jobs`,
       lead: `${n === 1 ? 'It starts' : 'They start'} within the next day. Pick who’s going, or let the client know.`,
-      block: { tag: 'Starting soon', big: one ? one.when : `${n} jobs`, small: one ? one.clientName : 'No technician yet' },
+      block: { tag: 'Starting soon', big: one ? one.day : `${n} jobs`, small: one ? `${one.time} · ${one.clientName}` : 'No technician yet' },
       sections: [
         list(
           d.jobs.map((j) => ({
