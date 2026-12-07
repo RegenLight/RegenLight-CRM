@@ -8,8 +8,9 @@ import { addPropertyControls, ControlType, RenderTarget } from "framer"
  * Every font, text case, gap, border, color, label and price is editable in the right-hand panel.
  *
  * v4: five steps. Step 4 is scheduling: the customer picks a day and the time the appointment
- * starts. Once the CRM is connected, only times it has free are shown (its start window, days
- * off, existing bookings and how many crews are free); until then, start times come from the
+ * starts. Once the CRM is connected, only times someone can take are shown (its open hours,
+ * days off, each person's working hours and time off, and existing bookings); until then, start
+ * times come from the
  * panel's Scheduling hours (9 AM to the last start at 4 PM, Monday to Saturday, by default).
  * Step 5 is contact details, now with a required preferred contact method (Text, Call or Email).
  * Connect it to the CRM in the panel under "CRM Connection": paste a Supabase project URL and
@@ -382,7 +383,7 @@ function minutesOfDay(iso: string, tz: string) {
 /**
  * Start times from the panel's hours (Scheduling group). Used until a backend is connected,
  * and as a fallback if live openings can't be loaded. Only open/closed is known here: the
- * backend is what knows about other bookings and crews.
+ * backend is what knows about other bookings and who's working.
  */
 type HoursT = {
     days: boolean[] // Sunday … Saturday
@@ -5110,7 +5111,7 @@ addPropertyControls(RegenQuoteForm, {
         type: ControlType.Object,
         title: "Scheduling",
         description:
-            "Start times offered until the CRM is connected. Once it is, its hours, days off, bookings and crews decide.",
+            "Start times offered until the CRM is connected. Once it is, its open hours, days off, bookings and each person's working hours decide.",
         controls: {
             timezone: {
                 type: ControlType.String,

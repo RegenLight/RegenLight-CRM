@@ -18,7 +18,7 @@ import { esc, field, checkbox, panel, formError, saveButton, button, showError, 
 export const SECTIONS = [
   { id: 'business', label: 'Business', text: 'Name, phone, email, address and time zone.', live: true },
   { id: 'services', label: 'Services & pricing', text: 'Prices and job lengths for each service.', live: true },
-  { id: 'scheduling', label: 'Scheduling & hours', text: 'Start times, crews and days off.', live: true },
+  { id: 'scheduling', label: 'Scheduling & hours', text: 'Open hours, start times and days off.', live: true },
   { id: 'booking', label: 'Booking site', text: 'Online booking on or off, notice and how far ahead.', live: true },
   { id: 'team', label: 'Team & workers', text: 'Invite people, set roles, turn access off.', live: true },
   { id: 'inventory', label: 'Inventory', text: 'Materials on hand, prices and when to reorder.', live: true },
@@ -336,14 +336,14 @@ function formPage(id) {
   };
 }
 
-/* ---------- Scheduling & hours: start times per weekday, crews, days off ---------- */
+/* ---------- Scheduling & hours: open hours per weekday, start-time spacing, days off ---------- */
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const ORDER = [1, 2, 3, 4, 5, 6, 0]; // Monday first
 const hm = (t) => (t ?? '').slice(0, 5);
 
 const schedulingPage = {
-  head: () => ({ eyebrow: 'Settings', title: 'Scheduling & hours', summary: 'The booking form offers start times from these, and never more jobs at once than you have crews.' }),
+  head: () => ({ eyebrow: 'Settings', title: 'Scheduling & hours', summary: 'The booking calendar offers a time only when it’s inside these hours and someone on the team is working and free for the whole job.' }),
   async mount(root, data, ctx) {
     root.innerHTML = loading('Loading…');
     let row, hours, offDays;
@@ -365,24 +365,23 @@ const schedulingPage = {
     root.innerHTML = `
       ${locked ? `<div class="section">${readOnlyNote(data)}</div>` : ''}
       <form class="form" data-form="hours" novalidate>
-        ${panel('Start times', `
+        ${panel('Open hours', `
           <div class="hours">
             ${ORDER.map((d) => {
               const h = byDay.get(d);
               return `
                 <div class="hours__row${h ? '' : ' is-closed'}" data-day="${d}">
                   ${checkbox({ name: `open-${d}`, label: WEEKDAYS[d], checked: Boolean(h), disabled: locked })}
-                  <label class="hours__time"><span class="visually-hidden">${WEEKDAYS[d]} first start</span>
+                  <label class="hours__time"><span class="visually-hidden">${WEEKDAYS[d]} opens</span>
                     <input class="field__input" type="time" name="first-${d}" value="${hm(h?.first_start) || '09:00'}" step="900"${dis}></label>
                   <span class="hours__to" aria-hidden="true">to</span>
-                  <label class="hours__time"><span class="visually-hidden">${WEEKDAYS[d]} last start</span>
-                    <input class="field__input" type="time" name="last-${d}" value="${hm(h?.last_start) || '16:00'}" step="900"${dis}></label>
+                  <label class="hours__time"><span class="visually-hidden">${WEEKDAYS[d]} closes</span>
+                    <input class="field__input" type="time" name="last-${d}" value="${hm(h?.closes) || '18:00'}" step="900"${dis}></label>
                 </div>`;
             }).join('')}
-          </div>`, { hint: 'The first and last time a job can <em>start</em> each day. A job that starts at the last time can run past it.' })}
-        ${panel('Capacity', `
+          </div>`, { hint: 'When you open and close each day. Jobs start from opening and have to <em>finish</em> by closing, so a 4-hour job is offered until 2 PM on a 9 to 6 day. Who works which days and hours is set per person in <a href="#app-settings/team">Team & workers</a> (anyone not set works these hours).' })}
+        ${panel('Start times', `
           <div class="form-grid">
-            ${field({ name: 'crews', label: 'Crews (jobs at the same time)', type: 'number', value: row.crews, min: 1, max: 50, disabled: locked })}
             ${field({
               name: 'slot_interval_minutes',
               label: 'Start times every',
@@ -391,7 +390,7 @@ const schedulingPage = {
               disabled: locked,
               options: [[15, '15 minutes'], [30, '30 minutes'], [45, '45 minutes'], [60, 'Hour'], [90, '90 minutes'], [120, '2 hours']],
             })}
-          </div>`)}
+          </div>`, { hint: 'How far apart the start times on the booking calendar are. How many jobs can run at once comes from who’s working.' })}
         ${locked ? '' : `<section class="section">${formError()}<div class="form__actions">${saveButton()}</div></section>`}
       </form>
       ${panel('Days off', `
@@ -431,18 +430,17 @@ const schedulingPage = {
         const first = hoursForm[`first-${d}`].value;
         const last = hoursForm[`last-${d}`].value;
         if (!first || !last) return showError(hoursForm, `Enter both times for ${WEEKDAYS[d]}.`);
-        if (last < first) return showError(hoursForm, `${WEEKDAYS[d]}: the last start can’t be before the first.`);
-        open.push({ weekday: d, first_start: first, last_start: last });
+        if (last <= first) return showError(hoursForm, `${WEEKDAYS[d]}: closing has to be after opening.`);
+        // last_start follows closing (the database sets it); a job still has to finish by closing.
+        open.push({ weekday: d, first_start: first, closes: last, last_start: first });
       }
-      const crews = Number(hoursForm.crews.value);
-      if (!Number.isInteger(crews) || crews < 1 || crews > 50) return showError(hoursForm, 'Crews must be a whole number from 1 to 50.');
       showError(hoursForm, '');
       const done = busy(hoursForm);
       try {
         await Promise.all([
           open.length && rest('business_hours', { method: 'POST', body: open, headers: { Prefer: 'resolution=merge-duplicates,return=representation' } }),
           closed.length && rest(`business_hours?weekday=in.(${closed.join(',')})`, { method: 'DELETE' }),
-          rest('business_settings?id=eq.true', { method: 'PATCH', body: { crews, slot_interval_minutes: Number(hoursForm.slot_interval_minutes.value) } }),
+          rest('business_settings?id=eq.true', { method: 'PATCH', body: { slot_interval_minutes: Number(hoursForm.slot_interval_minutes.value) } }),
         ]);
         markSaved(hoursForm);
         ctx.toast('Hours saved.');
