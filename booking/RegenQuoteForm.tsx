@@ -2087,7 +2087,9 @@ export default function RegenQuoteForm(props: any) {
         </button>
     )
 
-    const showTotal = step >= 2
+    // The price shows once the customer has picked their package (step 2), then stays out of
+    // the way until the booking is sent (the "You're booked" screen shows it again).
+    const showTotal = step === 2 && !!s.service
     const totalText = step === 2 && !s.service ? `$${base}` : `$${total}`
     const buttonLabel = sending
         ? "Sending…"
@@ -3484,44 +3486,53 @@ export default function RegenQuoteForm(props: any) {
                             display: "flex",
                             flex: "none",
                             flexDirection: "column",
-                            gap: z.footerGap,
-                            paddingTop: z.footerPaddingTop,
-                            borderTop: `1px solid ${c.divider}`,
                         }}
                     >
+                        {/* The price and its line fold away when there's no price to show */}
                         <div
                             style={{
-                                // With the card fitted to the screen, step 1 gives the
-                                // price's empty row to its fields instead.
-                                display: fitScreen && !showTotal ? "none" : "flex",
-                                alignItems: "center",
-                                justifyContent: "space-between",
-                                gap: 12,
-                                visibility: showTotal ? "inherit" : "hidden",
+                                display: "grid",
+                                gridTemplateRows: showTotal ? "1fr" : "0fr",
+                                opacity: showTotal ? 1 : 0,
+                                transition: "grid-template-rows 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease",
                             }}
                             aria-hidden={!showTotal}
                         >
-                            <span
-                                style={{
-                                    ...font(
-                                        totalLabelFont,
-                                        {
-                                            fontSize: 11,
-                                            fontWeight: 600,
-                                            letterSpacing: "0.12em",
-                                            lineHeight: "1.3em",
-                                        },
-                                        sT
-                                    ),
-                                    textTransform: tt("totalLabel"),
-                                    color: c.muted,
-                                }}
-                            >
-                                {t.totalLabel}
-                            </span>
-                            <span style={{ ...fPrice, color: c.accent }}>
-                                {totalText}
-                            </span>
+                            <div style={{ minHeight: 0, overflow: "hidden" }}>
+                                <div
+                                    style={{
+                                        display: "flex",
+                                        alignItems: "center",
+                                        justifyContent: "space-between",
+                                        gap: 12,
+                                        paddingTop: z.footerPaddingTop,
+                                        paddingBottom: z.footerGap,
+                                        borderTop: `1px solid ${c.divider}`,
+                                    }}
+                                >
+                                    <span
+                                        style={{
+                                            ...font(
+                                                totalLabelFont,
+                                                {
+                                                    fontSize: 11,
+                                                    fontWeight: 600,
+                                                    letterSpacing: "0.12em",
+                                                    lineHeight: "1.3em",
+                                                },
+                                                sT
+                                            ),
+                                            textTransform: tt("totalLabel"),
+                                            color: c.muted,
+                                        }}
+                                    >
+                                        {t.totalLabel}
+                                    </span>
+                                    <span style={{ ...fPrice, color: c.accent }}>
+                                        {totalText}
+                                    </span>
+                                </div>
+                            </div>
                         </div>
                         <div
                             style={{
