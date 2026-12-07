@@ -194,6 +194,34 @@ export async function deleteJob(id) {
 
 /* ---------- what the screens show, all worked out from the same jobs ---------- */
 
+/*
+ * The Jobs tab's stages, in the order a job moves through them (as on the job's own page:
+ * Request, Times, Booked, Job day, Wrap-up, Paid). Coverage and Cancelled only show up when
+ * something is in them.
+ */
+export const JOB_STAGES = [
+  { id: 'coverage', label: 'Coverage', quiet: true, text: 'Someone called out. These jobs need a person.' },
+  { id: 'requests', label: 'Requests', text: 'If their time works, pick who’s going and book it. If not, offer 3 other times.' },
+  { id: 'waiting', label: 'Waiting', text: 'You sent 3 times. Tap the one they reply with and book it.' },
+  { id: 'scheduled', label: 'Scheduled', text: 'Booked, from tomorrow on.' },
+  { id: 'today', label: 'Today', text: 'Today’s route, plus anything not closed out yet.' },
+  { id: 'unpaid', label: 'Unpaid', text: 'Done, waiting on payment.' },
+  { id: 'paid', label: 'Paid', text: 'Done and paid in the last 30 days.' },
+  { id: 'cancelled', label: 'Cancelled', quiet: true, text: 'Declined, cancelled or no-show in the last 30 days.' },
+];
+
+/** Which of JOB_STAGES a job is in right now. */
+export function jobStage(job, now) {
+  if (!ACTIVE.has(job.status)) return 'cancelled';
+  if (job.needsCoverage && job.end > now) return 'coverage';
+  if (job.status === 'scheduled') return job.timesSent ? 'waiting' : 'requests';
+  if (job.status === 'completed') return job.paid ? 'paid' : 'unpaid';
+  return job.start < addDays(startOfDay(now), 1) ? 'today' : 'scheduled';
+}
+
+/** Where a job opens: inside its stage on the Jobs tab. */
+export const jobHref = (job, now = new Date()) => `#jobs/${jobStage(job, now)}/${encodeURIComponent(job.id)}`;
+
 const startOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 const sum = (jobs) => jobs.reduce((total, j) => total + j.priceCents, 0);

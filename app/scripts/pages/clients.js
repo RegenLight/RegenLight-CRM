@@ -9,6 +9,7 @@
  *               The owner can archive them there, and restore or delete an archived one.
  */
 import { getClients, saveClient, getBusiness, canArchiveClients, archiveClient, deleteClient } from '../data/records.js';
+import { jobHref } from '../data/store.js';
 import { esc, money, shortDay, longDay, dialable, ICONS, watchEdits, markSaved, showError, busy, dragScroll, ask } from './ui.js';
 
 const DAY = 86400000;
@@ -41,11 +42,6 @@ const WARRANTY_CHIP = {
   expired: ['Expired', 'muted'],
 };
 
-function jobHref(job) {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  return `#jobs/${job.start >= today ? 'upcoming' : 'past'}/${encodeURIComponent(job.id)}`;
-}
 
 const spent = (client) =>
   client.jobs.filter((j) => j.status === 'completed').reduce((t, j) => t + (j.priceCents ?? 0), 0);

@@ -174,8 +174,8 @@ function sampleRecords(data) {
       extraSteps: [],
       materialsAppliedAt: done ? job.end : null,
       materialsCostCents: done ? 1290 : null,
-      offeredTimes: [],
-      offeredAt: null,
+      offeredTimes: job.timesSent ? [1, 2, 3].map((d) => new Date(job.start.getTime() + (d - 2) * 86400000)) : [],
+      offeredAt: job.timesSent ? new Date(job.start.getTime() - 4 * 86400000) : null,
       calloutTech: null,
       calloutReason: '',
       calloutAt: null,
@@ -337,14 +337,14 @@ export async function getClients(data) {
       const c = byId.get(r.customerId);
       const vid = `${r.customerId}-v`;
       if (!c.vehicles.length) c.vehicles.push({ id: vid, ...r.vehicle });
-      c.jobs.push({ ...r, vehicleId: vid });
+      c.jobs.push({ ...r, vehicleId: vid, paid: Boolean(r.paidAt), timesSent: r.status === 'scheduled' && Boolean(r.offeredAt) });
     });
     return [...byId.values()].filter((c) => !sampleGone.has(c.id));
   }
   const [customers, vehicles, jobs] = await Promise.all([
     rest('customers?select=id,name,phone_digits,email,address,preferred_contact,notes,created_at,archived_at&order=name'),
     rest('vehicles?select=id,customer_id,year,make,model,tier'),
-    rest('appointments?select=id,status,service,price_cents,starts_at,duration_minutes,completed_at,paid_at,paid_cents,customer_id,vehicle_id,source,share_token&order=starts_at.desc'),
+    rest('appointments?select=id,status,service,price_cents,starts_at,duration_minutes,completed_at,paid_at,paid_cents,customer_id,vehicle_id,source,share_token,offered_at&order=starts_at.desc'),
   ]);
   return customers.map((c) => ({
     id: c.id,
@@ -367,6 +367,8 @@ export async function getClients(data) {
         start: new Date(j.starts_at),
         completedAt: date(j.completed_at),
         paidAt: date(j.paid_at),
+        paid: Boolean(j.paid_at),
+        timesSent: j.status === 'scheduled' && Boolean(j.offered_at),
         vehicleId: j.vehicle_id,
         source: j.source,
         shareToken: j.share_token,

@@ -801,7 +801,7 @@ export const jobPage = {
     const el = document.createElement('div');
     outer.append(el);
     const id = ctx.route.itemId;
-    const section = ctx.route.section?.id ?? 'upcoming';
+    const section = ctx.route.section?.id ?? 'today';
     const state = { section, sectionLabel: ctx.route.section?.label ?? 'Jobs', message: '' };
     checklistOpen = true;
     el.innerHTML = '<section class="section"><p class="jd-muted">Opening the job…</p></section>';

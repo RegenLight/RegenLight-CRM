@@ -19,6 +19,7 @@ const JOBS = [
   [2, '10:00', 120, 'Derek Ross', '2016 Subaru Outback', 'standard', false, '55 Diablo Rd', 'Danville', '94526', 14900, 'crm'],
   [4, '09:00', 150, 'Ana Silva', '2011 Lexus RX 350', 'premium', false, '300 Old Ranch Rd', 'San Ramon', '94583', 26900, 'website'],
   [4, '13:00', 120, 'Tom Becker', '2014 Mazda 3', 'standard', true, '7420 Village Pkwy', 'Dublin', '94568', 17900, 'website', 'scheduled'],
+  [6, '14:00', 120, 'Devin Brooks', '2012 Honda CR-V', 'standard', false, '9 Blackhawk Plaza Cir', 'Danville', '94506', 14900, 'website', 'waiting'],
   [9, '11:00', 120, 'Sam Patel', '2018 Jeep Wrangler', 'premium', false, '2 Danville Blvd', 'Alamo', '94507', 26900, 'website'],
 ];
 
@@ -36,8 +37,8 @@ const MATERIALS = [
 
 /** Jobs before now are done (or under way); later ones are booked. */
 function statusAt(start, end, now, fixed) {
-  if (fixed === 'scheduled' && end > now) return fixed; // a request nobody has confirmed
-  if (fixed && fixed !== 'scheduled') return fixed;
+  if ((fixed === 'scheduled' || fixed === 'waiting') && end > now) return 'scheduled'; // a request nobody has confirmed
+  if (fixed && fixed !== 'scheduled' && fixed !== 'waiting') return fixed;
   if (end <= now) return 'completed';
   if (start <= now) return 'in_progress';
   return 'confirmed';
@@ -61,6 +62,9 @@ export function sampleData(now = new Date()) {
       clientName,
       customerId: clientName.toLowerCase().replace(/\W+/g, '-'),
       assignedTo: 'sample',
+      // Sent 3 other times, no reply yet.
+      timesSent: status === 'scheduled' && fixed === 'waiting',
+      needsCoverage: false,
       vehicle,
       tier,
       addOns: fog ? ['Fog Lights'] : [],

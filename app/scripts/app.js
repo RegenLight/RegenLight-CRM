@@ -1,6 +1,6 @@
 import { config } from '../config.js';
 import { NAV, routeFromHash } from './nav.js';
-import { load, data as currentData, schedule, canDeleteJobs, deleteJob } from './data/store.js';
+import { load, data as currentData, schedule, canDeleteJobs, deleteJob, JOB_STAGES, jobStage, jobHref } from './data/store.js';
 import {
   signIn,
   signOut,
@@ -20,7 +20,7 @@ import { jobPage, picker, slider, STATUS, faces } from './pages/job.js';
 import { getStaffAvailability, notifyBooking } from './data/records.js';
 import { photoUrl } from './data/api.js';
 import { CLIENT_PAGES, clientPage } from './pages/clients.js';
-import { avatar, mapsAttrs, ICONS, shortDay, clock, ask } from './pages/ui.js';
+import { avatar, mapsAttrs, ICONS, shortDay, clock, ask, dragScroll } from './pages/ui.js';
 import { swipeUp, wipe } from './swipeup.js';
 
 /* ---------- helpers ---------- */
@@ -109,9 +109,6 @@ const icon = (name, alt = '') =>
 
 const hours = (job) => job.durationMinutes / 60;
 const serviceLabel = (job) => (job.tier === 'premium' ? 'Trucks & Lux' : 'Cars & SUVs');
-/** Where a job opens: its place in Upcoming (today on), or in Past jobs (before today). */
-const jobHref = (job, now) =>
-  `#jobs/${job.start >= new Date(now.getFullYear(), now.getMonth(), now.getDate()) ? 'upcoming' : 'past'}/${encodeURIComponent(job.id)}`;
 
 /** What needs saying about a job beyond its time and price, if anything. */
 function jobFlag(job, now) {
@@ -205,7 +202,7 @@ function renderToday(data, now) {
 
     ${s.coverage.length ? `
     <div class="section section--tight">
-      <a class="alert-card alert-card--danger" href="${s.coverage.length === 1 ? jobHref(s.coverage[0], now) : '#jobs/needs-attention'}" data-part="coverage-alert">
+      <a class="alert-card alert-card--danger" href="${s.coverage.length === 1 ? jobHref(s.coverage[0], now) : '#jobs/coverage'}" data-part="coverage-alert">
         <span class="icon-box">${icon('alert-triangle-amber', 'Emergency')}</span>
         <span class="alert-card__body">
           <span class="alert-card__title truncate">[${s.coverage.length}] Needs coverage</span>
@@ -232,14 +229,14 @@ function renderToday(data, now) {
       <h2 class="section__title" id="coming-title">${allToday ? 'Later Today' : 'Coming Up'}</h2>
     </section>
     ${dayList(coming, now)}
-    ${more > 0 ? `<div class="section"><a class="btn coming-more" href="#jobs/upcoming">All upcoming · ${more} more</a></div>` : ''}` : ''}
+    ${more > 0 ? `<div class="section"><a class="btn coming-more" href="#jobs/scheduled">All scheduled · ${more} more</a></div>` : ''}` : ''}
 
     <section class="section section--last" aria-labelledby="todo-title">
       <h2 class="section__title" id="todo-title">To-Do List</h2>
       <ul class="todo-grid">
-        ${todoCard(s.requests.length, s.requests.length === 1 ? 'Request' : 'Requests', 'Confirm the booking', '#jobs/needs-attention')}
-        ${todoCard(s.confirmed.length, 'Confirmed', 'Booked, not done yet', '#jobs/upcoming')}
-        ${todoCard(s.unpaid.length, 'Unpaid', 'Done, not paid yet', '#jobs/needs-attention')}
+        ${todoCard(s.requests.length, s.requests.length === 1 ? 'Request' : 'Requests', 'Confirm the booking', '#jobs/requests')}
+        ${todoCard(s.confirmed.length, 'Confirmed', 'Booked, not done yet', s.todayJobs.some((j) => j.status === 'confirmed' || j.status === 'in_progress') ? '#jobs/today' : '#jobs/scheduled')}
+        ${todoCard(s.unpaid.length, 'Unpaid', 'Done, not paid yet', '#jobs/unpaid')}
       </ul>
     </section>
 
@@ -364,42 +361,55 @@ function dayList(jobs, now, opts) {
 
 const emptyState = (text) => `<div class="section"><p class="empty-state">${esc(text)}</p></div>`;
 
-function renderUpcoming(data, now, route) {
-  const s = schedule(data, now);
-  const later = s.fromToday.filter((j) => !s.weekJobs.includes(j));
-  const summary = `${plural(s.weekJobs.length, 'job', 'jobs')} this week · ${formatMoney(s.bookedWeekCents)} booked${later.length ? ` · ${later.length} more after that` : ''}`;
-  return `
-    ${pageHead(data, { eyebrow: 'Jobs', title: 'Upcoming', summary })}
-    ${s.fromToday.length ? dayList(s.fromToday, now, { focusId: route.itemId, flags: true, swipe: canDeleteJobs(data) }) : emptyState('No jobs booked. New bookings land here as soon as they come in.')}`;
+/*
+ * The Jobs tab, by stage like the original: a row of stages with their counts, then the jobs
+ * in the one you're on. Newest first once a job is done; soonest first before that.
+ */
+const LATEST_FIRST = new Set(['unpaid', 'paid', 'cancelled']);
+
+function stageLists(data, now) {
+  const lists = Object.fromEntries(JOB_STAGES.map((st) => [st.id, []]));
+  data.jobs.forEach((job) => lists[jobStage(job, now)].push(job));
+  LATEST_FIRST.forEach((id) => lists[id].reverse());
+  return lists;
 }
 
-function renderNeedsAttention(data, now, route) {
-  const s = schedule(data, now);
-  const groups = [
-    ['Needs coverage', 'The technician called out. Reassign or reschedule.', s.coverage],
-    ['Confirm these bookings', 'Pick who’s going and confirm, or offer other times.', s.requests],
-    ['Mark these done', 'Their time is over, but they’re still open.', s.toClose],
-    ['Collect payment', 'Done, but no payment recorded.', s.unpaid],
-  ].filter(([, , jobs]) => jobs.length);
-  const count = s.coverage.length + s.requests.length + s.toClose.length + s.unpaid.length;
-  return `
-    ${pageHead(data, { eyebrow: 'Jobs', title: 'Needs attention', summary: count ? plural(count, 'thing', 'things') + ' to sort out' : '' })}
-    ${groups.length
-      ? groups.map(([title, hint, jobs]) => `
-        <section class="section day-group">
-          <h2 class="day-group__title">${esc(title)} <span class="day-group__total">${esc(hint)}</span></h2>
-          <ol class="job-list">${jobs.map((job) => jobRow(job, now, { focusId: route.itemId, flags: true, swipe: canDeleteJobs(data) })).join('')}</ol>
-        </section>`).join('')
-      : emptyState('Nothing needs you right now.')}`;
+/** Where "#jobs" lands: whatever needs you first. */
+function firstStage(lists) {
+  return ['coverage', 'requests', 'waiting', 'today', 'scheduled'].find((id) => lists[id].length) ?? 'today';
 }
 
-function renderPast(data, now, route) {
-  const s = schedule(data, now);
-  const done = s.past.filter((j) => j.status === 'completed');
-  const summary = `${plural(done.length, 'job', 'jobs')} done in the 30 days before today · ${formatMoney(done.reduce((t, j) => t + j.priceCents, 0))}`;
-  return `
-    ${pageHead(data, { eyebrow: 'Jobs', title: 'Past jobs', summary })}
-    ${s.past.length ? dayList(s.past, now, { focusId: route.itemId, flags: true, swipe: canDeleteJobs(data) }) : emptyState('No jobs in the last 30 days.')}`;
+function renderJobStage(stageId) {
+  return (data, now, route) => {
+    const lists = stageLists(data, now);
+    const id = stageId ?? firstStage(lists);
+    const stage = JOB_STAGES.find((st) => st.id === id);
+    const jobs = lists[id];
+    const shown = JOB_STAGES.filter((st) => !st.quiet || lists[st.id].length || st.id === id);
+    const total = jobs.reduce((t, j) => t + j.priceCents, 0);
+    return `
+      ${pageHead(data, { eyebrow: 'Jobs', title: stage.label, summary: stage.text })}
+      <nav class="section section--tight">
+        <div class="cl-filters job-stages" aria-label="Stages">
+          ${shown.map((st) => `<a class="cl-filter${st.id === 'coverage' ? ' cl-filter--danger' : ''}" href="#jobs/${st.id}"${st.id === id ? ' aria-current="page"' : ''}>${esc(st.label)}<span>${lists[st.id].length}</span></a>`).join('')}
+        </div>
+      </nav>
+      ${jobs.length
+        ? `${new Set(jobs.map((j) => j.start.toDateString())).size > 1 ? `<p class="section stage-total">${plural(jobs.length, 'job', 'jobs')} · ${formatMoney(total)}</p>` : ''}
+          ${dayList(jobs, now, { focusId: route.itemId, flags: true, swipe: canDeleteJobs(data) })}`
+        : emptyState('Nothing here right now.')}`;
+  };
+}
+
+/** Keeps the stage you're on in view in the row of stages (it scrolls sideways on phones). */
+function showCurrentStage(left) {
+  const row = view.querySelector('.job-stages');
+  const on = row?.querySelector('[aria-current]');
+  if (!row || !on) return;
+  if (left != null) row.scrollLeft = left;
+  const a = on.getBoundingClientRect();
+  const r = row.getBoundingClientRect();
+  if (a.left < r.left || a.right > r.right) row.scrollLeft += a.left - r.left - (r.width - a.width) / 2;
 }
 
 /* ---------- sign in (once the CRM is connected) ---------- */
@@ -656,14 +666,12 @@ function renderPlaceholder(data, title, parent = '') {
 /*
  * Screens that exist, by "tab" or "tab/section" (see scripts/nav.js). Anything in the nav
  * without an entry here shows the "not designed yet" page, so new sections work right away.
- * Each gets (data, now, route); route.itemId is a third part, e.g. "#jobs/upcoming/1042".
+ * Each gets (data, now, route); route.itemId is a third part, e.g. "#jobs/today/1042".
  */
 const VIEWS = {
   today: renderToday,
-  jobs: renderUpcoming,
-  'jobs/upcoming': renderUpcoming,
-  'jobs/needs-attention': renderNeedsAttention,
-  'jobs/past': renderPast,
+  jobs: renderJobStage(null),
+  ...Object.fromEntries(JOB_STAGES.map((st) => [`jobs/${st.id}`, renderJobStage(st.id)])),
 };
 
 /*
@@ -677,10 +685,11 @@ const PAGES = {
   profile: profilePage,
 };
 
-/** Opening one thing inside a tab ("#jobs/upcoming/1042", "#clients/customers/<id>"). */
+/** Opening one thing inside a tab ("#jobs/today/1042", "#clients/customers/<id>"). */
 const ITEM_PAGES = { jobs: jobPage, clients: clientPage };
 
 const view = document.getElementById('view');
+dragScroll(view, '.job-stages'); // a mouse can drag the row of stages sideways
 let shownHtml = '';
 let shownKey = '';
 
@@ -730,7 +739,9 @@ function render() {
   if (html === shownHtml && shown === shownKey) return false;
   shownHtml = html;
   shownKey = shown;
+  const stagesLeft = view.querySelector('.job-stages')?.scrollLeft;
   view.innerHTML = html;
+  showCurrentStage(stagesLeft);
   page?.mount(view.querySelector('.page-body'), data, { toast: showToast, refresh, route: { tab, section, itemId } });
   return true;
 }
@@ -760,6 +771,7 @@ function navItem(tab) {
         aria-label="${esc(tab.label)} sections">${chevron}</button>
       <ul class="tabbar__sections" id="nav-${tab.id}" hidden>
         ${tab.sections
+          .filter((s) => !s.quiet)
           .map((s) => `<li><a class="tabbar__section" href="#${tab.id}/${s.id}" data-section="${tab.id}/${s.id}">${esc(s.label)}</a></li>`)
           .join('')}
       </ul>
@@ -1326,11 +1338,22 @@ bookingSheet.addEventListener('close', () => {
   }
 });
 
+// Jobs: tapping from one stage to another swaps the list in place, like a filter.
+const STAGE_LIST = /^#jobs(\/[a-z-]+)?$/;
+let lastHash = location.hash;
+
 window.addEventListener('hashchange', () => {
+  const fromStage = STAGE_LIST.test(lastHash) && STAGE_LIST.test(location.hash);
+  lastHash = location.hash;
+  if (fromStage && !document.body.classList.contains('is-locked')) {
+    render();
+    revealActiveTab();
+    return;
+  }
   const show = () => {
     render();
     revealActiveTab();
-    // A link to one job ("#jobs/upcoming/1042") shows that job; anything else starts at the top.
+    // A link to one job ("#jobs/today/1042") shows that job; anything else starts at the top.
     const focused = view.querySelector('.job-row.is-focused');
     if (focused) focused.scrollIntoView({ block: 'center' });
     else window.scrollTo(0, 0);

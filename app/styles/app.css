@@ -5117,3 +5117,44 @@ button.jd-slot {
   justify-content: center;
   min-height: 48px;
 }
+
+/* ---------- Jobs tab: the row of stages ---------- */
+
+a.cl-filter {
+  text-decoration: none;
+}
+
+.cl-filter[aria-current='page'] {
+  color: var(--pl-color-text-on-accent);
+  background: var(--pl-color-accent);
+  border-color: var(--pl-color-accent);
+}
+
+.cl-filter[aria-current='page'] span {
+  color: rgba(1, 9, 2, 0.6);
+}
+
+.cl-filter--danger,
+.cl-filter--danger span {
+  color: var(--pl-color-danger);
+}
+
+.cl-filter--danger {
+  background: var(--pl-color-danger-bg);
+  border-color: var(--pl-color-danger-border);
+}
+
+.cl-filter--danger[aria-current='page'] {
+  color: #fff;
+  background: var(--pl-color-danger);
+  border-color: var(--pl-color-danger);
+}
+
+.cl-filter--danger[aria-current='page'] span {
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.stage-total {
+  font-size: 0.9375rem;
+  color: var(--pl-color-text-secondary);
+}
