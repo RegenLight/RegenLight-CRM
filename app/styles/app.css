@@ -2755,10 +2755,11 @@ fieldset.field {
 }
 
 /* Three stats spread across the card: left, centred, right. */
+/* Equal space between the three, whatever their widths. */
 .jd-stats {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr; /* the middle one sits at the true centre */
-  align-items: start;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
   gap: var(--pl-space-12);
 }
 
@@ -2780,7 +2781,6 @@ fieldset.field {
 
 .jd-stats div:last-child {
   align-items: flex-end;
-  justify-self: end;
   text-align: right;
 }
 
