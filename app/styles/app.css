@@ -2117,11 +2117,8 @@ fieldset.field {
   }
 }
 
-/* The booking form fits the sheet: its steps, price and button stay in view and only the
-   middle of a long step scrolls. */
-.sheet__body {
-  --rq-max-h: 100%;
-}
+/* The booking form fills the sheet's body (its height is 100%): the steps stay at the top,
+   the price and buttons at the bottom, and only the step's own content scrolls. */
 
 /* Short laptop screens: less frame around the sheet, more room for the step itself */
 @media (min-width: 740px) and (max-height: 820px) {

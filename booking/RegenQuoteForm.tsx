@@ -30,8 +30,9 @@ import { addPropertyControls, ControlType, RenderTarget } from "framer"
  * /exec URL into Submit URL.
  *
  * @framerSupportedLayoutWidth any-prefer-fixed
- * @framerSupportedLayoutHeight auto
+ * @framerSupportedLayoutHeight any-prefer-fixed
  * @framerIntrinsicWidth 560
+ * @framerIntrinsicHeight 760
  */
 
 // ─────────────────────────────────────────────────────────────
@@ -2201,6 +2202,10 @@ export default function RegenQuoteForm(props: any) {
             className={`${scope} rq-form`}
             style={{
                 width: "100%",
+                // Fills a fixed height set on the canvas: the steps stay at the top, the price
+                // and buttons at the bottom, and the step's own content scrolls in between.
+                // With Fit height, it's as tall as the tallest step.
+                height: "100%",
                 boxSizing: "border-box",
                 position: "relative",
                 display: "flex",
@@ -4134,7 +4139,7 @@ const DEFAULT_DONE_BUTTON = {
     glow: true,
 }
 const DEFAULT_BACK_BUTTON = {
-    position: "top",
+    position: "bottom",
     label: "Back",
     gap: 10,
     height: 52,
@@ -4231,7 +4236,7 @@ const DEFAULT_BEHAVIOR = {
     showAsterisk: true,
     rememberProgress: true,
     scrollOffset: 96,
-    fitScreen: true,
+    fitScreen: false,
     maxHeight: 760,
     biasLat: 37.7799,
     biasLng: -121.978,
@@ -5344,9 +5349,9 @@ addPropertyControls(RegenQuoteForm, {
             fitScreen: {
                 type: ControlType.Boolean,
                 title: "Fit Screen",
-                defaultValue: true,
+                defaultValue: false,
                 description:
-                    "Keeps the form within the window (minus Scroll Gap). A long step scrolls inside the form; Continue stays in view.",
+                    "Also keeps the form within the window (minus Scroll Gap). Usually leave off and set the height on the canvas instead.",
             },
             maxHeight: {
                 type: ControlType.Number,
