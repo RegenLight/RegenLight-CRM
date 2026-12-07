@@ -476,7 +476,7 @@ const schedulingPage = {
           schedulingPage.mount(root, data, ctx);
         } catch (error) {
           b.disabled = false;
-          ctx.toast(error.message);
+          ctx.toast(error.message, 'error');
         }
       }),
     );
@@ -800,7 +800,7 @@ const checklistPage = {
         forgetBusiness();
         if (done) ctx.toast(done);
       } catch (error) {
-        ctx.toast(error.message || 'Couldn’t save. Try again.');
+        ctx.toast(error.message || 'Couldn’t save. Try again.', 'error');
       }
     };
 

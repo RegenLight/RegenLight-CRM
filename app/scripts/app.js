@@ -910,7 +910,12 @@ tabbarObserver.observe(scroller);
 
 const toast = document.getElementById('toast');
 let toastTimer;
-function showToast(message) {
+/**
+ * Only problems pop up: something didn't save or can't be done yet ('error'). "Saved",
+ * "Booked" and other all-good confirmations don't show; the screen itself shows the change.
+ */
+function showToast(message, kind) {
+  if (kind !== 'error' || !message) return;
   toast.textContent = message;
   toast.hidden = false;
   clearTimeout(toastTimer);
@@ -1020,7 +1025,7 @@ view.addEventListener('click', async (e) => {
   } catch (error) {
     li.classList.remove('is-deleting');
     setOpen(li, false);
-    showToast(error.message || 'Couldn’t delete the job. Try again.');
+    showToast(error.message || 'Couldn’t delete the job. Try again.', 'error');
   }
 });
 // Swiped open on a keyboard? Escape closes it.
@@ -1144,7 +1149,7 @@ takeRedirect()
   .then(() => {
     // A link that worked for someone already signed in: say so on the page they land on.
     if (signInNotice && currentData()?.mode === 'live') {
-      showToast(signInNotice.error ?? signInNotice.message);
+      if (signInNotice.error) showToast(signInNotice.error, 'error');
       signInNotice = null;
     }
     revealActiveTab();

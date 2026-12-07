@@ -895,7 +895,7 @@ export const jobPage = {
       try {
         o.pool = await suggestTimes(data, state.job);
       } catch (error) {
-        ctx.toast(`Couldn’t find open times: ${error.message || 'set them by hand'}`);
+        ctx.toast(`Couldn’t find open times: ${error.message || 'set them by hand'}`, 'error');
       }
       o.slots = [0, 1, 2].map((i) => o.pool[i] ?? null);
       if (!o.slots.every(Boolean)) o.editing = o.slots.findIndex((t) => !t);
@@ -912,7 +912,7 @@ export const jobPage = {
         if (done) ctx.toast(done);
         ctx.refresh(); // the lists and Today count it straight away
       } catch (error) {
-        ctx.toast(error.message || 'Couldn’t save. Try again.');
+        ctx.toast(error.message || 'Couldn’t save. Try again.', 'error');
       } finally {
         el.removeAttribute('aria-busy');
       }
@@ -941,7 +941,7 @@ export const jobPage = {
           if (el.isConnected) draw();
           ctx.refresh();
         } catch (error) {
-          ctx.toast(`Inventory didn’t update: ${error.message || 'try again from Settings → Inventory'}`);
+          ctx.toast(`Inventory didn’t update: ${error.message || 'try again from Settings → Inventory'}`, 'error');
         }
       }
       window.scrollTo(0, 0);
@@ -962,16 +962,16 @@ export const jobPage = {
       });
       if (state.job.status !== 'confirmed' || state.job.assignedTo !== who.user_id) return; // didn't save
       const client = firstName(state.job.clientName);
-      if (!state.job.email) return ctx.toast(`Booked with ${name}. No email on file for ${client}, so text them the time.`);
+      if (!state.job.email) return ctx.toast(`Booked with ${name}. No email on file for ${client}, so text them the time.`, 'error');
       try {
         const res = await notifyBooking(data, state.job);
         if (res?.ok) ctx.toast(`Booked with ${name}. ${client}’s confirmation email is on its way.`);
         else if (res?.error === 'sample') ctx.toast(`Booked with ${name}. (Sample job: no email sent.)`);
-        else if (res?.error === 'no_email') ctx.toast(`Booked with ${name}. No email on file for ${client}, so text them the time.`);
+        else if (res?.error === 'no_email') ctx.toast(`Booked with ${name}. No email on file for ${client}, so text them the time.`, 'error');
         else if (res?.error === 'off') ctx.toast(`Booked with ${name}. Confirmation emails are off in Settings → Communication.`);
-        else ctx.toast(`Booked with ${name}. The confirmation email didn’t send: ${res?.message || 'try again later'}`);
+        else ctx.toast(`Booked with ${name}. The confirmation email didn’t send: ${res?.message || 'try again later'}`, 'error');
       } catch (error) {
-        ctx.toast(`Booked with ${name}. The confirmation email didn’t send: ${error.message || 'try again later'}`);
+        ctx.toast(`Booked with ${name}. The confirmation email didn’t send: ${error.message || 'try again later'}`, 'error');
       }
     };
 
@@ -979,16 +979,16 @@ export const jobPage = {
     const act = {
       confirm: () => {
         const pick = pickedNow(state.job.start);
-        if (!pick) return ctx.toast('Pick who’s going first.');
+        if (!pick) return ctx.toast('Pick who’s going first.', 'error');
         state.pick = null;
         booked({ status: 'confirmed', assignedTo: pick.user_id, offeredTimes: [] }, pick);
       },
       'book-chosen': () => {
         const when = state.chosen;
         const pick = pickedNow(when);
-        if (!when || Number.isNaN(when.getTime())) return ctx.toast('Pick the time they chose.');
-        if (when < new Date()) return ctx.toast('That time has already passed.');
-        if (!pick) return ctx.toast('Pick who’s going first.');
+        if (!when || Number.isNaN(when.getTime())) return ctx.toast('Pick the time they chose.', 'error');
+        if (when < new Date()) return ctx.toast('That time has already passed.', 'error');
+        if (!pick) return ctx.toast('Pick who’s going first.', 'error');
         state.chosen = null;
         state.other = null;
         state.pick = null;
@@ -996,7 +996,7 @@ export const jobPage = {
       },
       reassign: () => {
         const pick = pickedNow(state.job.start);
-        if (!pick) return ctx.toast('Pick who’s covering first.');
+        if (!pick) return ctx.toast('Pick who’s covering first.', 'error');
         state.pick = null;
         save({ assignedTo: pick.user_id }, `${pick.first_name || firstName(pick.name)} has it. ${firstName(state.job.clientName)}’s time stays the same.`);
       },
@@ -1072,7 +1072,7 @@ export const jobPage = {
         const r = start && state.avail(start)?.find((x) => x.user_id === button.dataset.user);
         if (!r) return;
         if (r.status !== 'available') {
-          ctx.toast(`${r.first_name || r.name}: ${STATUS[r.status]?.[0] ?? 'not available'}${r.detail ? ` · ${r.detail}` : ''}`);
+          ctx.toast(`${r.first_name || r.name}: ${STATUS[r.status]?.[0] ?? 'not available'}${r.detail ? ` · ${r.detail}` : ''}`, 'error');
           return;
         }
         state.pick = { at: start.getTime(), id: r.user_id };
@@ -1094,7 +1094,7 @@ export const jobPage = {
             break;
           }
         }
-        if (found === null) return ctx.toast('No other open times to swap in. Set one by hand.');
+        if (found === null) return ctx.toast('No other open times to swap in. Set one by hand.', 'error');
         o.slots[i] = o.pool[found];
         o.next = found + 1;
         refreshOffer();
@@ -1110,8 +1110,8 @@ export const jobPage = {
         const o = state.offer;
         if (button.getAttribute('aria-disabled') === 'true') {
           event.preventDefault();
-          if (!o.slots.every(Boolean)) ctx.toast('Set all three times first.');
-          else ctx.toast(button.dataset.how === 'text' ? 'No phone number on this job.' : 'No email address on this job.');
+          if (!o.slots.every(Boolean)) ctx.toast('Set all three times first.', 'error');
+          else ctx.toast(button.dataset.how === 'text' ? 'No phone number on this job.' : 'No email address on this job.', 'error');
           return;
         }
         if (button.dataset.how === 'copy') await copy(o.message, 'Message copied. Paste it into a text or email.');
@@ -1194,7 +1194,7 @@ export const jobPage = {
       } else if (what === 'sent') {
         if (button.getAttribute('aria-disabled') === 'true') {
           event.preventDefault();
-          ctx.toast(button.dataset.how === 'text' ? 'No phone number on this job.' : 'No email address on this job.');
+          ctx.toast(button.dataset.how === 'text' ? 'No phone number on this job.' : 'No email address on this job.', 'error');
           return;
         }
         copy(state.message);
@@ -1248,7 +1248,7 @@ export const jobPage = {
         const time = wrap.querySelector('[data-offer="time"]').value;
         const when = at(day, time);
         if (!day || Number.isNaN(when.getTime())) return;
-        if (when < new Date()) return ctx.toast('That time has already passed.');
+        if (when < new Date()) return ctx.toast('That time has already passed.', 'error');
         const o = state.offer;
         o.slots[Number(target.dataset.i)] = { start: when, end: new Date(when.getTime() + state.job.durationMinutes * 60000), free: null };
         refreshOffer();
@@ -1269,7 +1269,7 @@ export const jobPage = {
           draw();
         } catch (error) {
           slot.classList.remove('is-busy');
-          ctx.toast(error.message || 'Couldn’t save the photo. Try again.');
+          ctx.toast(error.message || 'Couldn’t save the photo. Try again.', 'error');
         }
       }
     });
@@ -1279,7 +1279,7 @@ export const jobPage = {
         await navigator.clipboard.writeText(text);
         if (done) ctx.toast(done);
       } catch {
-        if (done) ctx.toast('Couldn’t copy here. Select the message and copy it by hand.');
+        if (done) ctx.toast('Couldn’t copy here. Select the message and copy it by hand.', 'error');
       }
     }
 

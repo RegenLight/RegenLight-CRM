@@ -77,6 +77,10 @@ const sampleJob = () => {
     job: {
       first_name: 'Luis',
       vehicle: '2013 Ford F-150',
+      year: 2013,
+      model: 'F-150',
+      city: 'Danville',
+      region: 'CA',
       tier: 'premium',
       service: 'headfog',
       price_cents: 29900,
@@ -160,28 +164,38 @@ const tipCents = () => {
   return state.tip ? Math.round((due * state.tip) / 100) : 0;
 };
 
-function hero(list) {
+/** Under the photo, like the website: "2013 F-150" on the left, "Danville, CA" on the right. */
+function place() {
   const j = job.job;
+  const year = j.year ? String(j.year) : (String(j.vehicle ?? '').match(/^\d{4}\b/)?.[0] ?? '');
+  const model = j.model || String(j.vehicle ?? '').replace(/^\d{4}\s+/, '');
+  const car = year || model ? `<span>${year ? `<b>${esc(year)}</b> ` : ''}${esc(model)}</span>` : '<span></span>';
+  const where = j.city ? `<span><b>${esc(j.city)}${j.region ? ',' : ''}</b>${j.region ? ` ${esc(j.region)}` : ''}</span>` : '';
+  return `<p class="r-place">${car}${where}</p>`;
+}
+
+function hero(list) {
   const pair = list.find((p) => p.side === state.side) ?? list[0];
-  const warranty = j.warranty_months > 0 ? `<div class="r-hero__band">Covered until ${esc(longDate(j.warranty_until))}</div>` : '';
   if (!pair) {
     const after = job.photos.find((p) => p.kind === 'after') ?? job.photos[0];
     return `<section class="r-hero">
-      <div class="r-compare r-compare--single">${after ? img(after, 'Your headlights after') : '<img src="/assets/images/top-fold.jpg" alt="">'}</div>
-      ${warranty}
+      <div class="r-compare r-compare--single">${after ? img(after, 'Your headlights after') : '<img src="/assets/images/top-fold.jpg" alt="">'}
+        ${after ? '<span class="r-compare__tag r-compare__tag--after">After</span>' : ''}</div>
+      ${place()}
     </section>`;
   }
+  // Like the website's slider: before on the left, after on the right, the lime line between.
   return `<section class="r-hero">
     <div class="r-compare" style="--pos:50%">
       ${img(pair.before, `Before, ${SIDES[pair.side].toLowerCase()}`)}
       <div class="r-compare__after">${img(pair.after, `After, ${SIDES[pair.side].toLowerCase()}`)}</div>
-      <span class="r-tag r-compare__l">After</span>
-      <span class="r-tag r-tag--sage r-compare__r">Before</span>
+      <span class="r-compare__tag r-compare__tag--before">Before</span>
+      <span class="r-compare__tag r-compare__tag--after">After</span>
       <span class="r-compare__line" aria-hidden="true"></span>
       <span class="r-compare__grip" aria-hidden="true"></span>
       <input class="r-compare__range" type="range" min="0" max="100" step="0.5" value="50" aria-label="Compare before and after">
     </div>
-    ${warranty}
+    ${place()}
   </section>
   ${list.length > 1 ? `<div class="r-sides" role="group" aria-label="Which side">${list
     .map((p) => `<button class="r-chip" type="button" data-side="${p.side}" aria-pressed="${p === pair}">${esc(SIDES[p.side])}</button>`)
@@ -490,7 +504,7 @@ function render() {
     ${job.preview ? '<p class="r-banner">Preview · the client can open this once the job is marked done</p>' : ''}
     ${hero(list)}
     <header class="r-section r-title">
-      <p class="r-eyebrow">${esc(j.vehicle)}</p>
+      ${j.warranty_months > 0 ? `<p class="r-eyebrow">Covered until ${esc(longDate(j.warranty_until))}</p>` : ''}
       <h1 class="r-h1">${esc(j.first_name)}, your headlights are <span class="r-accent">clear again.</span></h1>
       ${list.length ? '<p class="r-small">Drag the line to compare.</p>' : ''}
     </header>

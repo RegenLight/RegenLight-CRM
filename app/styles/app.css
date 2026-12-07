@@ -1972,8 +1972,10 @@ fieldset.field {
   width: min(calc(100% - 2 * var(--pl-gutter)), var(--pl-content-max));
   transform: translateX(-50%);
   padding: var(--pl-space-12) var(--pl-space-16);
-  background: var(--pl-color-text-primary);
-  color: var(--pl-color-text-on-accent);
+  /* Only problems show (see showToast): the error style, on a solid page color so it reads. */
+  background: linear-gradient(var(--pl-color-error-bg), var(--pl-color-error-bg)), var(--pl-color-bg-page);
+  border: 1px solid var(--pl-color-error);
+  color: var(--pl-color-error);
   font-size: var(--pl-font-body-l);
   line-height: 1.3;
   pointer-events: none; /* never blocks the slide bar or buttons under it */
