@@ -4626,15 +4626,22 @@ a.jd-rows__hint,
 
 .tp__text b {
   overflow: hidden;
-  font-weight: 600;
-  font-size: 1rem;
+  font-family: var(--pl-font-display);
+  font-weight: 400;
+  font-size: 1.25rem;
+  line-height: 1.1;
+  letter-spacing: 0;
+  text-transform: uppercase;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
 .tp__text b i {
+  font-family: var(--pl-font-body);
   font-style: normal;
   font-weight: 400;
+  font-size: 0.875rem;
+  text-transform: none;
   color: var(--pl-color-text-secondary);
 }
 
