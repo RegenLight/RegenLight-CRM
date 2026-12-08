@@ -668,25 +668,7 @@ img.is-mirrored {
   background: none;
 }
 
-/* Link's button above the card fields, then "or pay by card" */
-.r-pay__or {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin: var(--pl-space-16) 0;
-  font-size: 0.8125rem;
-  color: var(--pl-color-text-tertiary);
-}
-
-.r-pay__or::before,
-.r-pay__or::after {
-  content: '';
-  flex: 1;
-  height: 1px;
-  background: var(--pl-color-border-neutral);
-}
-
-/* The sample's stand-in for the Apple Pay, Google Pay and Link buttons */
+/* The sample's stand-in for the Apple Pay and Google Pay buttons */
 .r-mock--wallet {
   display: flex;
   flex-direction: column;
@@ -720,16 +702,6 @@ img.is-mirrored {
   font-weight: 500;
 }
 
-.r-wallet--link {
-  width: 100%;
-  background: #00d66f;
-  color: #011e0f;
-  border: 0;
-}
-
-.r-wallet--link b {
-  font-weight: 800;
-}
 
 .r-wallet svg {
   width: 20px;

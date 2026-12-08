@@ -288,7 +288,7 @@ function payCard() {
   </section>`;
 }
 
-/** Our own two tabs: Card (with Link for anyone who has it) · Apple Pay / Google Pay. */
+/** Our own two tabs: Card · Apple Pay / Google Pay. */
 function ways() {
   const tab = (way, logos, label) =>
     `<button type="button" data-way="${way}" aria-pressed="${state.way === way}"><span class="r-ways__logos">${logos}</span><b>${label}</b></button>`;
@@ -306,8 +306,7 @@ function sampleWay() {
       <button type="button" class="r-wallet" data-pay>${LOGO.apple.replace('r-logo ', 'r-logo r-logo--bare ')}<b>Pay</b></button>
     </div>`;
   }
-  return `<button type="button" class="r-wallet r-wallet--link" data-pay>Pay with <b>link</b></button>
-    <p class="r-pay__or"><span>or pay by card</span></p>${sampleCardForm()}`;
+  return sampleCardForm();
 }
 
 /** What Stripe's card form looks like on this page, drawn for the sample (no Stripe needed). */
@@ -451,7 +450,7 @@ async function startCheckout() {
 
 /**
  * One Stripe form per tab, each limited to its own ways to pay (no bank, no Klarna):
- *   card    Stripe's card fields, with Link for anyone who has a Link account
+ *   card    Stripe's card fields
  *   wallet  the Apple Pay and Google Pay buttons (where the phone or browser has them)
  */
 function mountWay() {
@@ -487,14 +486,14 @@ function mountForms() {
     const button = page.querySelector('[data-pay]');
     if (button) button.disabled = false;
   };
-  // A wallet or Link button: pays straight from the sheet it opens. Apple's and Google's own
+  // The wallet buttons: pay straight from the sheet they open. Apple's and Google's own
   // buttons, square corners (from APPEARANCE's borderRadius).
   const express = (elements, paymentMethods, onReady) => {
     const element = elements.create('expressCheckout', {
       paymentMethods: { applePay: 'never', googlePay: 'never', link: 'never', paypal: 'never', amazonPay: 'never', klarna: 'never', ...paymentMethods },
       buttonType: { googlePay: 'pay', applePay: 'plain' },
       buttonHeight: 52,
-      layout: { maxColumns: 1, maxRows: 2, overflow: 'never' },
+      layout: { maxColumns: 1, maxRows: 0, overflow: 'never' },
     });
     element.on('ready', onReady);
     element.on('confirm', async (event) => {
@@ -558,19 +557,8 @@ function mountForms() {
     }
     return;
   }
-  // Card: a Pay with Link button for clients who have Link (no "save my info" sign-up),
-  // then the card fields on their own.
-  box.insertAdjacentHTML('beforeend', '<div class="r-pay__link" hidden></div><div class="r-pay__card"></div>');
-  if (checkout.methods.includes('link')) {
-    const slot = box.querySelector('.r-pay__link');
-    const link = express(group(['card', 'link']), { link: 'auto' }, ({ availablePaymentMethods }) => {
-      if (!availablePaymentMethods?.link) return;
-      slot.hidden = false;
-      slot.insertAdjacentHTML('beforeend', '<p class="r-pay__or"><span>or pay by card</span></p>');
-    });
-    link.on('loaderror', () => (slot.hidden = true));
-    link.mount(slot);
-  }
+  // Card: Stripe's card fields on their own (no Link, no "save my info").
+  box.insertAdjacentHTML('beforeend', '<div class="r-pay__card"></div>');
   const cards = group(['card']);
   checkout.elements = cards;
   const element = cards.create('payment', {
