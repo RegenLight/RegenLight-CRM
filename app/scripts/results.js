@@ -470,12 +470,14 @@ function mountForms() {
   if (!box || !checkout || box.dataset.mounted === state.way) return;
   box.dataset.mounted = state.way;
   const way = state.way;
+  // types: limit the form to these. Without: whatever is turned on in Stripe (the wallet
+  // buttons need that, as Apple Pay and Google Pay are their own types there).
   const group = (types) =>
     checkout.stripe.elements({
       mode: 'payment',
       amount: checkout.amount,
       currency: 'usd',
-      allowedPaymentMethodTypes: types,
+      ...(types ? { allowedPaymentMethodTypes: types } : {}),
       appearance: APPEARANCE,
       fonts: FONTS,
     });
@@ -510,10 +512,21 @@ function mountForms() {
     box.insertAdjacentHTML('beforeend', '<div class="r-pay__wallets"></div><p class="r-small" data-show="no-wallet" hidden></p>');
     const note = box.querySelector('[data-show="no-wallet"]');
     // Add ?check to the link to see what Stripe says about this phone or browser.
+    const checking = new URLSearchParams(location.search).has('check');
     const check = (what) => {
-      if (!new URLSearchParams(location.search).has('check')) return;
-      box.insertAdjacentHTML('beforeend', `<p class="r-small r-check">${esc(what)}</p>`);
+      if (checking && box.isConnected) box.insertAdjacentHTML('beforeend', `<p class="r-small r-check">${esc(what)}</p>`);
     };
+    if (checking && !console.checked) {
+      // Stripe explains missing wallets in the browser console: show that on the page too.
+      console.checked = true;
+      for (const level of ['warn', 'error']) {
+        const original = console[level].bind(console);
+        console[level] = (...args) => {
+          original(...args);
+          page.querySelector('#pay-element')?.insertAdjacentHTML('beforeend', `<p class="r-small r-check">${esc(args.map(String).join(' ').slice(0, 400))}</p>`);
+        };
+      }
+    }
     const none = (why) => {
       ready();
       note.textContent = why;
@@ -525,7 +538,7 @@ function mountForms() {
       check('Stripe: no answer in 8 seconds');
       none('Apple Pay and Google Pay didn’t load. Pay by card instead.');
     }, 8000);
-    const element = express(group(['card']), { applePay: 'always', googlePay: 'always' }, ({ availablePaymentMethods }) => {
+    const element = express(group(), { applePay: 'always', googlePay: 'always' }, ({ availablePaymentMethods }) => {
       clearTimeout(wait);
       check(`Stripe: ${JSON.stringify(availablePaymentMethods ?? 'none available')}`);
       if (availablePaymentMethods?.applePay || availablePaymentMethods?.googlePay) return ready();
