@@ -17,18 +17,12 @@ import { esc, field, checkbox, panel, formError, saveButton, button, showError, 
 
 // live: changes how the CRM or booking works today. saved: kept for a feature still to come.
 export const SECTIONS = [
-  { id: 'business', label: 'Business', text: 'Name, phone, email, address and time zone.', live: true },
-  { id: 'services', label: 'Services & pricing', text: 'Prices and job lengths for each service.', live: true },
-  { id: 'scheduling', label: 'Scheduling & hours', text: 'Open hours, start times and days off.', live: true },
-  { id: 'booking', label: 'Booking site', text: 'Online booking on or off, notice and how far ahead.', live: true },
-  { id: 'team', label: 'Team & workers', text: 'Invite people, set roles, turn access off.', live: true },
-  { id: 'inventory', label: 'Inventory', text: 'Materials on hand, prices and when to reorder.', live: true },
-  { id: 'checklist', label: 'Job checklist', text: 'Steps, the items each one logs, prices and how far they go.', live: true },
-  { id: 'messages', label: 'Messages', text: 'The texts the CRM fills in: offering times, rescheduling, results.', live: true },
-  { id: 'service-areas', label: 'Service areas', text: 'The cities and ZIP codes you cover.' },
+  { id: 'business', label: 'Business', text: 'Name and contact, services and prices, branding.', live: true },
+  { id: 'booking', label: 'Booking', text: 'Online booking, hours, days off and the cities you cover.', live: true },
   { id: 'payments', label: 'Payments', text: 'Deposits, payment methods, tips and receipts.' },
-  { id: 'communication', label: 'Communication', text: 'Who hears about bookings, reminders, quiet hours.' },
-  { id: 'branding', label: 'Branding', text: 'Your color, logo and email signature.' },
+  { id: 'messages', label: 'Messages', text: 'The texts the CRM fills in, and who hears about bookings.', live: true },
+  { id: 'team', label: 'Team & workers', text: 'Invite people, set roles, turn access off.', live: true },
+  { id: 'inventory', label: 'Inventory & checklist', text: 'Materials, stock and prices, and the steps on every job.', live: true },
 ];
 
 export const settingsHome = {
@@ -600,13 +594,6 @@ const text = (form, key, label, { required = false } = {}) => {
   if (required && !v) throw new Error(`Enter the ${label}.`);
   return v;
 };
-const amount = (form, key, label) => {
-  const raw = form[key].value.trim();
-  const n = Number(raw);
-  if (raw === '' || !Number.isFinite(n) || n < 0) throw new Error(`Enter a number for ${label} (0 or more).`);
-  return n;
-};
-
 /** "amazon.com/dp/123" → "https://amazon.com/dp/123"; empty → null. */
 const buyLink = (form) => {
   const raw = (form.buy_url?.value ?? '').trim();
@@ -625,68 +612,23 @@ const serviceAreasPage = listPage({
   title: 'Service areas',
   table: 'service_areas',
   order: 'name',
-  intro: 'The places you drive to. Saved now; the booking form will use them to check addresses and add travel fees.',
+  intro: 'Online booking is open to these cities and ZIP codes. Anyone outside is asked to text you for a custom quote. You can still book anyone from the CRM.',
   canEdit: (data) => data.user.isAdmin,
   addTitle: 'Add an area',
   addLabel: 'Add area',
   listTitle: 'Your areas',
   empty: 'No service areas yet.',
   fields: [
-    { key: 'name', label: 'Area name', required: true, maxlength: 80, placeholder: 'Tri-Valley' },
-    { key: 'travel_fee_cents', label: 'Travel fee', type: 'money', default: '0.00' },
-    { key: 'places', label: 'Cities and ZIP codes', type: 'textarea', rows: 2, wide: true, maxlength: 1000, placeholder: 'San Ramon, Danville, 94583, 94526' },
+    { key: 'name', label: 'Area name', required: true, maxlength: 80, placeholder: 'Tri-Valley', wide: true },
+    { key: 'places', label: 'Cities and ZIP codes', type: 'textarea', rows: 3, wide: true, maxlength: 1000, placeholder: 'San Ramon, Danville, 94583, 94526', hint: 'Separate with commas. An address in any of these can book online.' },
     { key: 'active', label: 'Serving this area', type: 'bool', default: true },
   ],
-  show: (f, v) => (f.type === 'money' ? (Number(v) / 100).toFixed(2) : v),
   flag: (r) => !r.active,
   toRow: (form) => ({
     name: text(form, 'name', 'area name', { required: true }),
-    travel_fee_cents: Math.round(amount(form, 'travel_fee_cents', 'the travel fee') * 100),
     places: text(form, 'places', 'places') || null,
     active: form.active.checked,
   }),
-});
-
-const inventoryPage = listPage({
-  title: 'Inventory',
-  table: 'materials',
-  order: 'sort,name',
-  intro: 'Counted materials (like sanding discs) are counted one by one on a job. Bottles, rolls and pads are marked “still has more” or “finished” on a job, and the cost per car comes from how many cars past ones lasted.',
-  summary: (data) => {
-    const low = data.materials.filter((m) => m.onHand <= m.reorderAt).length;
-    return low ? `${low} ${low === 1 ? 'material is' : 'materials are'} at or below the reorder point` : 'Everything’s stocked';
-  },
-  canEdit: () => true,
-  columns: 4,
-  addTitle: 'Add a material',
-  addLabel: 'Add material',
-  sample: () => SAMPLE_MATERIALS.map((m) => ({ ...m, buy_url: null })),
-  listTitle: 'Materials',
-  empty: 'No materials added yet.',
-  fields: [
-    { key: 'name', label: 'Name', required: true, maxlength: 80, wide: true },
-    { key: 'unit', label: 'Unit', default: 'each', maxlength: 20 },
-    { key: 'on_hand', label: 'On hand', type: 'number', min: 0, step: 'any', inputmode: 'decimal', default: 0, hint: 'Single ones, not packs' },
-    { key: 'reorder_at', label: 'Reorder at', type: 'number', min: 0, step: 'any', inputmode: 'decimal', default: 0 },
-    { key: 'kind', label: 'On a job', type: 'select', default: 'item', options: [['item', 'Still has more / Finished it'], ['wear', 'Still good / Trashed'], ['count', 'Count how many (discs)']] },
-    { key: 'buy_url', label: 'Where to buy it', type: 'url', maxlength: 1000, wide: true, placeholder: 'amazon.com/…', hint: 'Adds a Reorder button to the running-low email' },
-    { key: 'per_pack', label: 'How many in a pack', type: 'number', min: 1, step: 1, inputmode: 'numeric', default: 1, hint: 'Wool pads: 3. Discs: 50' },
-    { key: 'price_cents', label: 'Price for the pack', type: 'money', default: '0.00' },
-  ],
-  show: (f, v) => (f.key === 'name' ? titleCase(v) : f.type === 'money' ? (Number(v) / 100).toFixed(2) : v),
-  flag: (r) => Number(r.on_hand) <= Number(r.reorder_at),
-  badge: (r) => (r && Number(r.on_hand) <= Number(r.reorder_at) ? '<p class="chip chip--warning">Reorder</p>' : ''),
-  toRow: (form) => ({
-    name: titleCase(text(form, 'name', 'name', { required: true })),
-    unit: text(form, 'unit', 'unit') || 'each',
-    on_hand: amount(form, 'on_hand', 'on hand'),
-    reorder_at: amount(form, 'reorder_at', 'reorder at'),
-    kind: ['count', 'wear'].includes(form.kind.value) ? form.kind.value : 'item',
-    price_cents: Math.round(amount(form, 'price_cents', 'the price') * 100),
-    per_pack: Math.max(1, Math.round(amount(form, 'per_pack', 'how many in a pack') || 1)),
-    buy_url: buyLink(form),
-  }),
-  after: (ctx) => ctx.refresh(), // the Today page's low-stock alert
 });
 
 /* ---------- Job checklist: the steps, and the items each one logs ---------- */
@@ -717,7 +659,7 @@ function itemForm(m, locked, { isNew = false, forStep = null, usedIn = null } = 
     : '<p class="cs-item__used cs-item__used--loose">Not on any step, so jobs don’t track it</p>';
   return `
     <form class="form cs-item${isNew ? ' cs-item--new' : ''}${usedIn && !usedIn.length ? ' is-loose' : ''}" data-item="${esc(m.id ?? '')}"${forStep != null ? ` data-for-step="${forStep}"` : ''} novalidate>
-      ${isNew ? '<h3 class="cs-item__title">New item</h3>' : `<p class="cs-item__cost">${esc(itemCostLine(m))}</p>${where}`}
+      ${isNew ? '<h3 class="cs-item__title">New item</h3>' : `${Number(m.on_hand) <= Number(m.reorder_at) ? '<p class="chip chip--warning">Reorder</p>' : ''}<p class="cs-item__cost">${esc(itemCostLine(m))}</p>${where}`}
       <div class="form-grid cs-item__grid">
         <label class="field field--wide"><span class="field__label">Item</span>
           <input class="field__input" name="name" maxlength="80" value="${esc(titleCase(m.name))}" placeholder="Alcohol Spray" required${dis}></label>
@@ -833,11 +775,13 @@ function checklistStore(data) {
 
 const GRIP = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><g fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></g></svg>';
 
-const checklistPage = {
+const checklistPage = (tab) => ({
   head: () => ({
     eyebrow: 'Settings',
-    title: 'Job checklist',
-    summary: 'The steps on every job, in order, and the items each one logs.',
+    title: 'Inventory & checklist',
+    summary: tab === 'steps'
+      ? 'The steps on every job, in order, and the items each one logs.'
+      : 'Everything you buy: what it costs, how many are on the shelf and when to reorder. Jobs use these up as they’re logged.',
   }),
   async mount(root, data, ctx) {
     root.innerHTML = loading('Loading…');
@@ -851,8 +795,8 @@ const checklistPage = {
       root.innerHTML = failed(error);
       return;
     }
-    const locked = !data.user.isAdmin;
-    let tab = sessionStorage.getItem('checklist-tab') === 'items' ? 'items' : 'steps';
+    // Anyone on the team can keep stock up to date; only the owner and admins change the steps.
+    const locked = tab === 'steps' && !data.user.isAdmin;
     let picking = null; // the step whose "+ Add item" list is open
     let newFor = null; // a step index, or 'list', with the new-item form open
 
@@ -912,7 +856,7 @@ const checklistPage = {
             <span class="field__hint">${locked ? '' : 'Drag onto a step. Drag back here to take off.'}</span></div>
           ${loose.length ? `<p class="cs-loose">${loose.length} not on any step yet, so ${loose.length === 1 ? 'it isn’t' : 'they aren’t'} tracked on jobs.</p>` : ''}
           <div class="cs-chips cs-drop cs-tray" data-tray>
-            ${items.map((m) => `<span class="cs-chip${usedIn(m.id).length ? '' : ' cs-chip--loose'}" data-drag="item" data-id="${esc(m.id)}"><span>${name(m)}</span></span>`).join('') || '<p class="empty-state">No items yet. Add them in the Items tab.</p>'}
+            ${items.map((m) => `<span class="cs-chip${usedIn(m.id).length ? '' : ' cs-chip--loose'}" data-drag="item" data-id="${esc(m.id)}"><span>${name(m)}</span></span>`).join('') || '<p class="empty-state">No items yet. Add them in the Inventory tab.</p>'}
           </div>
         </section>`;
     };
@@ -921,7 +865,7 @@ const checklistPage = {
       const loose = untracked().length;
       return `
         <section class="section cs-group">
-          <div class="cs-group__head"><h2 class="panel__title">Items</h2>
+          <div class="cs-group__head"><h2 class="panel__title">Materials</h2>
             <span class="field__hint">${items.length} item${items.length === 1 ? '' : 's'}${loose ? ` · ${loose} not on a step` : ''}</span></div>
           <div class="cs-items">${items.map((m) => {
             const where = usedIn(m.id).map((st) => titleCase(st.label));
@@ -935,12 +879,6 @@ const checklistPage = {
       const y = window.scrollY;
       root.innerHTML = `
         ${locked ? `<div class="section">${readOnlyNote(data)}</div>` : ''}
-        <div class="section section--tight">
-          <div class="cl-filters" role="tablist" aria-label="Checklist">
-            <button class="cl-filter" type="button" role="tab" data-cs="tab" data-tab="steps" aria-selected="${tab === 'steps'}" aria-pressed="${tab === 'steps'}">Steps<span>${steps.length}</span></button>
-            <button class="cl-filter" type="button" role="tab" data-cs="tab" data-tab="items" aria-selected="${tab === 'items'}" aria-pressed="${tab === 'items'}">Items<span>${items.length}</span></button>
-          </div>
-        </div>
         ${tab === 'steps' ? `${stepGroup(false)}${stepGroup(true)}${tray()}` : itemsTab()}`;
       window.scrollTo(0, y);
     };
@@ -1163,14 +1101,6 @@ const checklistPage = {
       const b = event.target.closest('[data-cs], [data-action]');
       if (!b) return;
       const what = b.dataset.cs ?? b.dataset.action;
-      if (what === 'tab') {
-        tab = b.dataset.tab;
-        sessionStorage.setItem('checklist-tab', tab);
-        picking = null;
-        newFor = null;
-        draw();
-        return;
-      }
       if (locked) return;
       const i = Number(b.dataset.i);
       if (what === 'pick') {
@@ -1290,7 +1220,7 @@ const checklistPage = {
       }
     });
   },
-};
+});
 
 /* ---------- Messages: the default texts the job page fills in ---------- */
 
@@ -1379,17 +1309,62 @@ const messagesPage = {
   },
 };
 
+/* ---------- sections with tabs: a few related pages under one heading ---------- */
+
+/**
+ * One Settings section made of several pages, each a tab ("#app-settings/booking/hours").
+ * The first tab is the default. The heading stays the section's; the summary is the tab's.
+ */
+function tabbedPage(sectionId, title, tabs) {
+  const current = () => tabs.find((t) => t.id === location.hash.split('/')[2]) ?? tabs[0];
+  return {
+    head: (data) => ({ eyebrow: 'Settings', title, summary: current().page.head(data)?.summary }),
+    async mount(root, data, ctx) {
+      const tab = current();
+      root.innerHTML = `
+        <nav class="section section--tight">
+          <div class="cl-filters job-stages" aria-label="${esc(title)}">
+            ${tabs.map((t) => `<a class="cl-filter" href="#app-settings/${sectionId}${t === tabs[0] ? '' : `/${t.id}`}"${t === tab ? ' aria-current="page"' : ''}>${esc(t.label)}</a>`).join('')}
+          </div>
+        </nav>
+        <div class="settings-tab"></div>`;
+      const row = root.querySelector('.job-stages');
+      const on = row.querySelector('[aria-current]');
+      row.scrollLeft = Math.max(0, on.offsetLeft - row.offsetLeft - 16);
+      await tab.page.mount(root.querySelector('.settings-tab'), data, ctx);
+    },
+  };
+}
+
+/** Old links ("#app-settings/branding") → where that page lives now. */
+export const MOVED_SETTINGS = {
+  services: 'business/services',
+  branding: 'business/branding',
+  scheduling: 'booking/hours',
+  'service-areas': 'booking/areas',
+  communication: 'messages/notifications',
+  checklist: 'inventory/checklist',
+};
+
 export const SETTINGS_PAGES = {
   'app-settings': settingsHome,
-  'app-settings/business': formPage('business'),
-  'app-settings/services': formPage('services'),
-  'app-settings/booking': formPage('booking'),
+  'app-settings/business': tabbedPage('business', 'Business', [
+    { id: 'details', label: 'Details', page: formPage('business') },
+    { id: 'services', label: 'Services & pricing', page: formPage('services') },
+    { id: 'branding', label: 'Branding', page: formPage('branding') },
+  ]),
+  'app-settings/booking': tabbedPage('booking', 'Booking', [
+    { id: 'site', label: 'Booking site', page: formPage('booking') },
+    { id: 'hours', label: 'Hours', page: schedulingPage },
+    { id: 'areas', label: 'Service areas', page: serviceAreasPage },
+  ]),
   'app-settings/payments': formPage('payments'),
-  'app-settings/communication': formPage('communication'),
-  'app-settings/branding': formPage('branding'),
-  'app-settings/scheduling': schedulingPage,
-  'app-settings/service-areas': serviceAreasPage,
-  'app-settings/inventory': inventoryPage,
-  'app-settings/checklist': checklistPage,
-  'app-settings/messages': messagesPage,
+  'app-settings/messages': tabbedPage('messages', 'Messages', [
+    { id: 'texts', label: 'Texts', page: messagesPage },
+    { id: 'notifications', label: 'Notifications', page: formPage('communication') },
+  ]),
+  'app-settings/inventory': tabbedPage('inventory', 'Inventory & checklist', [
+    { id: 'stock', label: 'Inventory', page: checklistPage('items') },
+    { id: 'checklist', label: 'Checklist', page: checklistPage('steps') },
+  ]),
 };

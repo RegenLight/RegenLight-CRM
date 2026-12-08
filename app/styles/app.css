@@ -4495,10 +4495,12 @@ a.jd-rows__hint,
   font-size: var(--pl-font-body-l);
 }
 
-@media (min-width: 1024px) {
-  .swipeup--words {
-    padding-left: max(var(--pl-gutter), 8vw);
-  }
+/* The words line up with the page's content column (700px, centered beside the side bar on
+   desktop), still left aligned, at every size. */
+.swipeup--words {
+  --swipe-side: max(0px, (100vw - var(--pl-sidebar-w, 0px) - var(--pl-content-max) - 2 * var(--pl-gutter)) / 2);
+  padding-left: calc(var(--pl-sidebar-w, 0px) + var(--swipe-side) + max(var(--pl-gutter), env(safe-area-inset-left, 0px)));
+  padding-right: calc(var(--swipe-side) + max(var(--pl-gutter), env(safe-area-inset-right, 0px)));
 }
 
 @media (prefers-reduced-motion: reduce) {

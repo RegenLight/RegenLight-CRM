@@ -63,18 +63,13 @@ export const NAV = [
     label: 'Settings',
     icon: 'settings-02',
     sections: [
+      // Related pages share a section, as tabs on the page (see SETTINGS_PAGES).
       { id: 'business', label: 'Business' },
-      { id: 'services', label: 'Services & pricing' },
-      { id: 'service-areas', label: 'Service areas' },
-      { id: 'scheduling', label: 'Scheduling & hours' },
+      { id: 'booking', label: 'Booking' },
       { id: 'payments', label: 'Payments' },
-      { id: 'communication', label: 'Communication' },
-      { id: 'team', label: 'Team & workers' },
-      { id: 'booking', label: 'Booking site' },
-      { id: 'inventory', label: 'Inventory' },
-      { id: 'checklist', label: 'Job checklist' },
       { id: 'messages', label: 'Messages' },
-      { id: 'branding', label: 'Branding' },
+      { id: 'team', label: 'Team & workers' },
+      { id: 'inventory', label: 'Inventory & checklist' },
     ],
   },
 ];

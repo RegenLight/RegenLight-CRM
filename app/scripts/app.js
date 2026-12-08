@@ -13,7 +13,7 @@ import {
   sendPasswordReset,
   currentUser,
 } from './data/auth.js';
-import { SETTINGS_PAGES } from './pages/settings.js';
+import { SETTINGS_PAGES, MOVED_SETTINGS } from './pages/settings.js';
 import { teamPage } from './pages/team.js';
 import { profilePage } from './pages/profile.js';
 import { jobPage, picker, slider, STATUS, faces } from './pages/job.js';
@@ -719,13 +719,18 @@ function render() {
     window.scrollTo(0, 0);
     return true;
   }
+  // A Settings page that moved into a section's tabs: open it where it is now.
+  const [, oldSection, ...rest] = location.hash.split('/');
+  if (location.hash.startsWith('#app-settings/') && MOVED_SETTINGS[oldSection]) {
+    history.replaceState(null, '', `#app-settings/${MOVED_SETTINGS[oldSection]}${rest.length ? `/${rest.join('/')}` : ''}`);
+  }
   const { tab, section } = routeFromHash(location.hash);
   const itemId = decodeURIComponent(location.hash.replace(/^#/, '').split('/')[2] ?? '') || null;
   const key = section ? `${tab.id}/${section.id}` : tab.id;
   // Don't redraw over a form with unsaved changes (the data refreshes every minute).
   const page = (itemId && ITEM_PAGES[tab.id]) || PAGES[key];
   const screen = page ? null : VIEWS[key];
-  const shown = itemId && ITEM_PAGES[tab.id] ? `${key}/${itemId}` : key;
+  const shown = itemId ? `${key}/${itemId}` : key; // a Settings tab, or one job or client
   if (shown === shownKey && view.querySelector('form[data-dirty]')) return false;
   const headInfo = page?.head(data);
   const html = page
@@ -1087,7 +1092,7 @@ function loadBookingForm() {
   }
   bookingToken = token;
   // Loaded on first use only (React + the form are ~95 KB gzipped).
-  // The Google key for address lookup is set in Settings → Booking site.
+  // The Google key for address lookup is set in Settings → Booking.
   bookingLoad ??= Promise.all([
     import('../vendor/booking-form.js'),
     getBusiness(currentData() ?? {}).then((b) => b.googleKey || config.googleApiKey, () => config.googleApiKey),
@@ -1346,10 +1351,12 @@ bookingSheet.addEventListener('close', () => {
 
 // Jobs: tapping from one stage to another swaps the list in place, like a filter.
 const STAGE_LIST = /^#jobs(\/[a-z-]+)?$/;
+const tabOf = (hash) => hash.replace(/^#/, '').split('/')[0] || 'today';
 let lastHash = location.hash;
 
 window.addEventListener('hashchange', () => {
   const fromStage = STAGE_LIST.test(lastHash) && STAGE_LIST.test(location.hash);
+  const sameTab = tabOf(lastHash) === tabOf(location.hash);
   lastHash = location.hash;
   if (fromStage && !document.body.classList.contains('is-locked')) {
     render();
@@ -1364,8 +1371,9 @@ window.addEventListener('hashchange', () => {
     if (focused) focused.scrollIntoView({ block: 'center' });
     else window.scrollTo(0, 0);
   };
-  // Moving between pages: the lime swipe-up, quick and without words (not on the sign-in screen).
-  if (document.body.classList.contains('is-locked')) show();
+  // Moving to another tab: the lime swipe-up, quick and without words. Within a tab (Money's
+  // Overview to Payments, a Settings page, opening a job) the page just changes.
+  if (document.body.classList.contains('is-locked') || sameTab) show();
   else wipe(show);
 });
 

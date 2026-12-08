@@ -72,7 +72,7 @@ columns to the sheet's header row if your script maps fields by name.
 
    It changes no existing table.
 3. Set your schedule in the **Table Editor**:
-   - Easiest from the CRM: Settings → Scheduling & hours (open hours per day) and
+   - Easiest from the CRM: Settings → Booking → Hours (open hours per day) and
      Settings → Team & workers (each person's days, hours and time off).
    - `business_hours`: one row per weekday you're open (0 = Sunday): `first_start` (opens)
      and `closes`. It starts as Monday to Saturday, 9:00 to 18:00. Jobs have to finish by

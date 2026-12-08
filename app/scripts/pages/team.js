@@ -64,7 +64,7 @@ function schedBlock(m, st) {
             <button type="button" data-sched="day" data-d="${d}" aria-pressed="${day.on}">${name}</button>
             ${day.on ? `<div class="sched__times">${timeSelect(day.starts, `data-sched-time="starts" data-d="${d}" aria-label="${name} start"`)}<span>to</span>${timeSelect(day.ends, `data-sched-time="ends" data-d="${d}" aria-label="${name} end"`)}</div>` : '<span class="sched__off">Day off</span>'}
           </div>`;
-        }).join('')}</div>` : '<p class="sched__off">Can take any job the business is open for (Settings → Scheduling & hours).</p>'}
+        }).join('')}</div>` : '<p class="sched__off">Can take any job the business is open for (Settings → Booking → Hours).</p>'}
         ${button('Save hours', { action: 'save-hours', tone: 'primary', extra: ' data-sched="save-hours"' })}
 
         <div class="sched__h"><span>Time off</span><span>${off.length ? `${off.length} coming up` : ''}</span></div>

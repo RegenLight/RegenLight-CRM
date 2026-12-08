@@ -585,6 +585,29 @@ async function sendToCrm(
     if (!res.ok || b.ok === false) return { ok: false, error: "failed" }
     return { ok: true, id: b.id, status: b.status, startsAt: b.startsAt }
 }
+type AreaCheck = { ok: boolean; cities?: string[]; phone?: string }
+/** Is the address inside a service area? null if the check couldn't run (the booking decides). */
+async function checkArea(conn: Conn, address: string): Promise<AreaCheck | null> {
+    if (conn.kind !== "supabase") return null
+    try {
+        const res = await fetchJson(
+            `${conn.base}/rest/v1/rpc/service_area_check`,
+            { method: "POST", headers: crmHeaders(conn), body: JSON.stringify({ p_address: address }) },
+            8000
+        )
+        return res.ok && res.body && typeof res.body.ok === "boolean" ? res.body : null
+    } catch (e) {
+        return null
+    }
+}
+/** "San Ramon, Danville and Alamo" */
+function listWords(xs: string[]) {
+    return xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`
+}
+function phoneText(digits: string) {
+    const d = String(digits || "").replace(/\D/g, "").slice(-10)
+    return d.length === 10 ? `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}` : ""
+}
 function newRequestId() {
     const c: any = typeof crypto !== "undefined" ? crypto : null
     if (c?.randomUUID) return c.randomUUID()
@@ -1512,6 +1535,20 @@ export default function RegenQuoteForm(props: any) {
                 status: fallbackStatus,
                 demo: conn.kind === "none",
             }
+            // Customers outside the service area can't book online: they text for a quote.
+            // (The team books anyone from the CRM.)
+            const outside = (area: AreaCheck | null) => {
+                const cities = area?.cities?.length ? listWords(area.cities) : "our area"
+                const phone = phoneText(area?.phone || "") || "us"
+                setSendError(
+                    t.outOfAreaMessage.replace(/\{cities\}/g, cities).replace(/\{phone\}/g, phone)
+                )
+                return { ok: false, error: "out_of_area" } as BookingResult
+            }
+            if (conn.kind === "supabase" && !authToken) {
+                const area = await checkArea(conn, clean(s.address))
+                if (area && !area.ok) return outside(area)
+            }
             if (conn.kind !== "none") {
                 res = await sendToCrm(conn, booking, fileRef.current, authToken)
                 if (!res.ok) {
@@ -1524,6 +1561,8 @@ export default function RegenQuoteForm(props: any) {
                         setAvailNonce((n) => n + 1)
                         return res
                     }
+                    if (res.error === "out_of_area")
+                        return outside(await checkArea(conn, clean(s.address)))
                     if (extra) {
                         // The review step says what went wrong; the form stays as it was.
                         return res
@@ -4039,6 +4078,8 @@ const DEFAULT_TEXT = {
     doneMessage: "We'll {contact} you shortly to confirm your appointment on {when}.",
     sendErrorMessage:
         "Something went wrong sending your request. Please call or text (760) 333-7716.",
+    outOfAreaMessage:
+        "We only book online in {cities}. Outside that? Text us your city at {phone} and we'll send you a custom quote.",
 }
 const DEFAULT_LABELS = {
     year: "Year",
@@ -5225,6 +5266,7 @@ addPropertyControls(RegenQuoteForm, {
                 doneTitle: "Done Title (To Confirm)",
                 doneMessage: "Done Message (To Confirm)",
                 sendErrorMessage: "Send Error",
+                outOfAreaMessage: "Outside Area",
             },
             [
                 "step1Subtitle",
@@ -5235,6 +5277,7 @@ addPropertyControls(RegenQuoteForm, {
                 "finePrint",
                 "doneMessage",
                 "sendErrorMessage",
+                "outOfAreaMessage",
             ]
         ),
     },

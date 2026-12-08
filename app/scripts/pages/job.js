@@ -616,7 +616,7 @@ function checklistBlock(job, locked = false) {
         </div>`;
       }).join('')}
       </div>
-      ${locked ? '' : '<p class="jd-note">Change the steps and items in <a class="jd-rows__hint" href="#app-settings/checklist">Settings → Job checklist</a></p>'}
+      ${locked ? '' : '<p class="jd-note">Change the steps and items in <a class="jd-rows__hint" href="#app-settings/inventory/checklist">Settings → Inventory & checklist</a></p>'}
       </div></div>
     </section>`;
 }
@@ -983,7 +983,7 @@ export const jobPage = {
         if (res?.ok) ctx.toast(`Booked with ${name}. ${client}’s confirmation email is on its way.`);
         else if (res?.error === 'sample') ctx.toast(`Booked with ${name}. (Sample job: no email sent.)`);
         else if (res?.error === 'no_email') ctx.toast(`Booked with ${name}. No email on file for ${client}, so text them the time.`, 'error');
-        else if (res?.error === 'off') ctx.toast(`Booked with ${name}. Confirmation emails are off in Settings → Communication.`);
+        else if (res?.error === 'off') ctx.toast(`Booked with ${name}. Confirmation emails are off in Settings → Messages → Notifications.`);
         else ctx.toast(`Booked with ${name}. The confirmation email didn’t send: ${res?.message || 'try again later'}`, 'error');
       } catch (error) {
         ctx.toast(`Booked with ${name}. The confirmation email didn’t send: ${error.message || 'try again later'}`, 'error');
