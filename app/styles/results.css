@@ -668,6 +668,25 @@ img.is-mirrored {
   background: none;
 }
 
+/* The wallet buttons, one box each; Apple's sits smaller inside a black box of the same height */
+.r-pay__wallets {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.r-pay__wallet[hidden] {
+  display: none;
+}
+
+.r-pay__wallet--apple {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  height: 52px;
+  background: #000;
+}
+
 /* The sample's stand-in for the Apple Pay and Google Pay buttons */
 .r-mock--wallet {
   display: flex;

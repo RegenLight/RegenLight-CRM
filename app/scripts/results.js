@@ -488,11 +488,11 @@ function mountForms() {
   };
   // The wallet buttons: pay straight from the sheet they open. Apple's and Google's own
   // buttons, square corners (from APPEARANCE's borderRadius).
-  const express = (elements, paymentMethods, onReady) => {
+  const express = (elements, paymentMethods, onReady, buttonHeight = 52) => {
     const element = elements.create('expressCheckout', {
       paymentMethods: { applePay: 'never', googlePay: 'never', link: 'never', paypal: 'never', amazonPay: 'never', klarna: 'never', ...paymentMethods },
       buttonType: { googlePay: 'plain', applePay: 'plain' }, // the Google Pay and Apple Pay marks
-      buttonHeight: 52,
+      buttonHeight,
       layout: { maxColumns: 1, maxRows: 0, overflow: 'never' },
     });
     element.on('ready', onReady);
@@ -508,7 +508,12 @@ function mountForms() {
     return element;
   };
   if (way === 'wallet') {
-    box.insertAdjacentHTML('beforeend', '<div class="r-pay__wallets"></div><p class="r-small" data-show="no-wallet" hidden></p>');
+    // One button box each: Google's at full height; Apple's drawn smaller (a smaller logo)
+    // inside a black box of the same height, so both look the same size.
+    box.insertAdjacentHTML(
+      'beforeend',
+      '<div class="r-pay__wallets"><div class="r-pay__wallet r-pay__wallet--apple" hidden></div><div class="r-pay__wallet r-pay__wallet--google" hidden></div></div><p class="r-small" data-show="no-wallet" hidden></p>',
+    );
     const note = box.querySelector('[data-show="no-wallet"]');
     // Add ?check to the link to see what Stripe says about this phone or browser.
     const checking = new URLSearchParams(location.search).has('check');
@@ -537,23 +542,33 @@ function mountForms() {
       check('Stripe: no answer in 8 seconds');
       none('Apple Pay and Google Pay didn’t load. Pay by card instead.');
     }, 8000);
-    const element = express(group(), { applePay: 'always', googlePay: 'always' }, ({ availablePaymentMethods }) => {
+    // Wait for both answers; show whichever wallet this phone or browser has.
+    const answers = {};
+    const answered = (name, available) => {
+      answers[name] = available;
+      if (Object.keys(answers).length < 2) return;
       clearTimeout(wait);
-      check(`Stripe: ${JSON.stringify(availablePaymentMethods ?? 'none available')}`);
-      if (availablePaymentMethods?.applePay || availablePaymentMethods?.googlePay) return ready();
+      if (answers.apple || answers.google) return ready();
       none('Apple Pay and Google Pay aren’t available in this browser. Open this page on your phone, or pay by card.');
-    });
-    element.on('loaderror', (event) => {
-      clearTimeout(wait);
-      check(`Stripe error: ${event.error?.type ?? ''} ${event.error?.code ?? ''} ${event.error?.message ?? ''}`);
-      none('Apple Pay and Google Pay didn’t load. Pay by card instead.');
-    });
-    try {
-      element.mount(box.querySelector('.r-pay__wallets'));
-    } catch (error) {
-      clearTimeout(wait);
-      check(`Mount error: ${error.message}`);
-      none('Apple Pay and Google Pay didn’t load. Pay by card instead.');
+    };
+    for (const [name, wallet, height] of [['apple', 'applePay', 44], ['google', 'googlePay', 52]]) {
+      const slot = box.querySelector(`.r-pay__wallet--${name}`);
+      const element = express(group(), { [wallet]: 'always' }, ({ availablePaymentMethods }) => {
+        check(`Stripe (${name}): ${JSON.stringify(availablePaymentMethods ?? 'none available')}`);
+        const available = Boolean(availablePaymentMethods?.[wallet]);
+        slot.hidden = !available;
+        answered(name, available);
+      }, height);
+      element.on('loaderror', (event) => {
+        check(`Stripe error (${name}): ${event.error?.type ?? ''} ${event.error?.code ?? ''} ${event.error?.message ?? ''}`);
+        answered(name, false);
+      });
+      try {
+        element.mount(slot);
+      } catch (error) {
+        check(`Mount error (${name}): ${error.message}`);
+        answered(name, false);
+      }
     }
     return;
   }
