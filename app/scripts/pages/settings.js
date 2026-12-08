@@ -140,6 +140,7 @@ const FORMS = {
           { key: 'min_notice_minutes', label: 'Minimum notice (hours)', type: 'hours', min: 0, max: 336, step: 0.5, hint: 'How soon a customer can book. The team can always book sooner.' },
           { key: 'horizon_days', label: 'Book up to (days ahead)', type: 'number', min: 1, max: 365 },
           { json: 'booking', key: 'page_url', label: 'Booking page', type: 'url', wide: true, placeholder: 'https://regenlights.com/book', hint: 'Where your booking form lives, for the link below.' },
+          { json: 'booking', key: 'google_api_key', label: 'Google API key', type: 'text', wide: true, maxlength: 60, placeholder: 'AIza…', autocapitalize: 'off', hint: 'Address lookup on the + booking form. On the website, paste the same key in the form’s Google API Key box in Framer.' },
         ],
       },
     ],
@@ -272,6 +273,7 @@ function collect(form, spec, row) {
       } else {
         if (f.type === 'email' && raw && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(raw)) throw new Error(`${f.label}: enter a valid email address.`);
         if (f.type === 'url' && raw && !/^https?:\/\/\S+\.\S+/.test(raw)) throw new Error(`${f.label}: enter a full link, starting with https://`);
+        if (f.key === 'google_api_key' && raw && !/^AIza[\w-]{30,}$/.test(raw)) throw new Error('That doesn’t look like a Google API key. It starts with AIza.');
         v = f.json ? raw : raw || null;
       }
     }

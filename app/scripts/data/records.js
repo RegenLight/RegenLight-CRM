@@ -253,7 +253,7 @@ export async function getBusiness(data) {
   // Kept for a short while: a change in Settings shows up on the next job you open.
   if (Date.now() - settingsAt > 15000) settingsCache = null;
   settingsAt = settingsCache ? settingsAt : Date.now();
-  settingsCache ??= rest('business_settings?select=business_name,business_phone,fog_price_cents,warranty_months,review_url,payments,communication,job_steps')
+  settingsCache ??= rest('business_settings?select=business_name,business_phone,fog_price_cents,warranty_months,review_url,payments,communication,job_steps,booking')
     .then(([s = {}]) => ({
       name: s.business_name || 'Regen Light',
       phone: s.business_phone || '',
@@ -263,6 +263,7 @@ export async function getBusiness(data) {
       methods: s.payments?.methods ?? ['card', 'cash'],
       senderName: s.communication?.sender_name || '',
       templates: s.communication?.templates ?? {},
+      googleKey: s.booking?.google_api_key || '',
       jobSteps: Array.isArray(s.job_steps) && s.job_steps.length ? s.job_steps : DEFAULT_STEPS,
     }))
     .catch((error) => {

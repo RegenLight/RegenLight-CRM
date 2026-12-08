@@ -17,7 +17,7 @@ import { SETTINGS_PAGES } from './pages/settings.js';
 import { teamPage } from './pages/team.js';
 import { profilePage } from './pages/profile.js';
 import { jobPage, picker, slider, STATUS, faces } from './pages/job.js';
-import { getStaffAvailability, notifyBooking } from './data/records.js';
+import { getStaffAvailability, notifyBooking, getBusiness } from './data/records.js';
 import { photoUrl } from './data/api.js';
 import { CLIENT_PAGES, clientPage } from './pages/clients.js';
 import { avatar, mapsAttrs, ICONS, shortDay, clock, ask, dragScroll } from './pages/ui.js';
@@ -1085,8 +1085,12 @@ function loadBookingForm() {
   }
   bookingToken = token;
   // Loaded on first use only (React + the form are ~95 KB gzipped).
-  bookingLoad ??= import('../vendor/booking-form.js')
-    .then(({ mountBookingForm }) => {
+  // The Google key for address lookup is set in Settings → Booking site.
+  bookingLoad ??= Promise.all([
+    import('../vendor/booking-form.js'),
+    getBusiness(currentData() ?? {}).then((b) => b.googleKey || config.googleApiKey, () => config.googleApiKey),
+  ])
+    .then(([{ mountBookingForm }, googleApiKey]) => {
       bookingRoot.textContent = '';
       bookingForm = mountBookingForm(bookingRoot, {
         crmUrl: config.crmUrl,
@@ -1094,7 +1098,7 @@ function loadBookingForm() {
         crmMode: config.crmMode,
         authToken: token ?? undefined,
         timezone: config.timezone,
-        googleApiKey: config.googleApiKey,
+        googleApiKey,
         submitUrl: config.submitUrl,
         onBooked: (result) => {
           lastBooking = result;
