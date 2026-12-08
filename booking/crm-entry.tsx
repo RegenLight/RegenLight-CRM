@@ -10,7 +10,7 @@ import RegenQuoteForm from "./RegenQuoteForm.tsx"
 export type BookingResult = {
     ok: boolean
     id?: string
-    status?: "scheduled" | "requested"
+    status?: "scheduled" | "requested" | "confirmed"
     startsAt?: string
     error?: string
     demo?: boolean
@@ -29,18 +29,29 @@ export type MountOptions = {
     /** Optional extra copy of each booking (e.g. the Google Sheet Apps Script URL). */
     submitUrl?: string
     onBooked?: (result: BookingResult) => void
+    /**
+     * Called instead of saving at the last step, with the picked time and client. The CRM asks
+     * who's going, then calls send({ assignedTo }) to save it as a confirmed appointment.
+     */
+    onReview?: (
+        info: { slotStart: string; minutes: number; when: string; name: string; email: string; vehicle: string },
+        send: (extra: Record<string, unknown>) => Promise<BookingResult>
+    ) => void
 }
 
 // Website palette (identical to the CRM tokens in app/styles/tokens.css). Every value below was
 // measured from the live website form so the two look the same: Anton titles, Barlow Condensed
 // Bold step labels, Clash Display everywhere else.
-const INK = "#010902"
-const FOREST = "#0e241a"
-const FIELD = "#07160d"
+// Colors are the CRM's tokens (app/styles/tokens.css), so the form matches the sign-in box:
+const INK = "#010902" // --pl-palette-ink, the page
+const CARD = "#08170e" // --pl-color-bg-card
+const FIELD = "#0b1e14" // --pl-color-bg-field
+const LINE = "#34473b" // --pl-color-border-field
+const CARD_BORDER = "rgba(208, 254, 56, 0.24)" // --pl-color-border-card
 const LIME = "#d0fe38"
 const CREAM = "#f8f7ef"
 const SAGE = "#b5cab7"
-const LINE = "#2a3a2f"
+const CRIMSON = "#d23235" // --pl-color-error
 
 const display = (fontSize: number, extra: any = {}) => ({
     fontFamily: "'Anton', Impact, 'Arial Narrow', sans-serif",
@@ -67,12 +78,12 @@ const THEME = {
     colors: {
         accent: LIME,
         onAccent: INK,
-        glow: "rgba(208, 254, 56, 0.2)",
+        glow: "rgba(212, 255, 58, 0.18)",
         asterisk: LIME,
-        background: FOREST,
+        background: CARD,
         inputBg: FIELD,
-        optionBg: FOREST,
-        selectedBg: FIELD,
+        optionBg: CARD, // options look like the card; picked ones go darker, as on the website
+        selectedBg: "rgba(1, 10, 2, 0.52)",
         heading: CREAM,
         text: CREAM,
         textSoft: SAGE,
@@ -82,10 +93,10 @@ const THEME = {
         backText: SAGE,
         placeholder: "#859788",
         disabledText: SAGE,
-        error: "#ff8a7a",
+        error: CRIMSON,
     },
     borderColors: {
-        cardBorder: "rgba(208, 254, 56, 0.5)",
+        cardBorder: CARD_BORDER,
         divider: LIME,
         stepLine: "#2f453a",
         stepLineActive: LIME,
@@ -97,7 +108,6 @@ const THEME = {
         iconBoxBorder: LIME,
         infoBorder: LINE,
         chipBorder: LINE,
-        uploadBorder: INK,
     },
     sizes: {
         padding: 28,
@@ -124,13 +134,13 @@ const THEME = {
         paddingY: 14,
         nameColor: SAGE,
         badgeFill: LIME,
-        badgeText: FOREST,
+        badgeText: INK,
         badgePaddingX: 17,
         badgePaddingY: 8,
     },
     doneSummary: { labelColor: SAGE, priceColor: LIME },
     addressDropdown: {
-        background: FOREST,
+        background: CARD,
         border: LIME,
         divider: LINE,
         hoverBg: FIELD,
@@ -173,11 +183,12 @@ const THEME = {
 // Same form, worded for staff booking on a customer's behalf
 const STAFF_TEXT = {
     step4Subtitle: "Where we'll meet the customer, and how they'd like to hear from us.",
-    finePrint: "Price follows the vehicle, same as the website.",
     submitLabel: "Save appointment",
     doneTitle: "Appointment saved",
     doneMessage: "Saved for {when}. Preferred contact: {contact}.",
     sendErrorMessage: "Couldn't save the booking. Check the connection and try again.",
+    agreementText:
+        "The client agrees to the Terms of Service and will pay {total} when the job is done. Unpaid balances may be sent to collections.",
 }
 const STAFF_SCHEDULE_TEXT = {
     subtitle: "Pick the day and the time the appointment starts.",
@@ -189,11 +200,17 @@ const STAFF_SCHEDULE_TEXT = {
 export function mountBookingForm(el: HTMLElement, opts: MountOptions = {}) {
     const root = createRoot(el)
     let generation = 0
+    // Short laptop screens: a little less space between parts, so each step fits without scrolling.
+    const short = typeof window !== "undefined" && window.innerWidth >= 740 && window.innerHeight < 880
+    const sizes = short
+        ? { ...THEME.sizes, padding: 24, sectionGap: 20, fieldGap: 10, labelGap: 6, inputHeight: 46, stepBox: 44, buttonHeight: 50, optionHeight: 80, footerGap: 16, footerPaddingTop: 14 }
+        : THEME.sizes
     const render = () =>
         root.render(
             <RegenQuoteForm
                 key={generation}
                 {...THEME}
+                sizes={sizes}
                 text={STAFF_TEXT}
                 scheduleText={STAFF_SCHEDULE_TEXT}
                 behavior={{ rememberProgress: false }}
@@ -210,6 +227,7 @@ export function mountBookingForm(el: HTMLElement, opts: MountOptions = {}) {
                 clearLabel="Clear form"
                 clearConfirmLabel="Tap again to clear everything"
                 onSubmit={(r: BookingResult) => opts.onBooked && opts.onBooked(r)}
+                onReview={opts.onReview}
                 style={{ maxWidth: "100%" }}
             />
         )

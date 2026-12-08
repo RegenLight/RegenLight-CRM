@@ -21,6 +21,12 @@
   --pl-color-bg-page: var(--pl-palette-ink);
   --pl-color-bg-surface: var(--pl-palette-forest);
   --pl-color-bg-surface-muted: rgba(14, 36, 26, 0.52);
+  /* Cards and form fields, as solid colors (the same as surface-muted on the page, and a field
+     on a card), so the portal and the booking form share them exactly: */
+  --pl-color-bg-card: #08170e;      /* sign-in box, booking form card */
+  --pl-color-bg-field: #0b1e14;     /* text boxes and options on a card */
+  --pl-color-border-field: #34473b; /* their 1px border (focus: lime) */
+  --pl-color-border-card: var(--pl-color-border-accent-subtle); /* 24% lime */
   --pl-color-text-primary: var(--pl-palette-cream);
   --pl-color-text-secondary: var(--pl-palette-sage);
   --pl-color-text-tertiary: rgba(181, 202, 183, 0.52);
@@ -37,6 +43,9 @@
   --pl-color-danger-bg-hover: rgba(210, 50, 53, 0.2);
   --pl-color-danger-border: rgba(210, 50, 53, 0.52);
   --pl-color-danger-text: var(--pl-palette-cream);
+  /* Error messages: crimson text and 1px border on a 12% crimson tint (use .error-box) */
+  --pl-color-error: var(--pl-palette-crimson);
+  --pl-color-error-bg: rgba(210, 50, 53, 0.12);
   --pl-color-warning-bg: rgba(226, 137, 35, 0.12);
   --pl-color-warning-border: rgba(226, 137, 35, 0.52);
   --pl-color-nav-bg: var(--pl-palette-forest);

@@ -8,8 +8,9 @@ import { addPropertyControls, ControlType, RenderTarget } from "framer"
  * Every font, text case, gap, border, color, label and price is editable in the right-hand panel.
  *
  * v4: five steps. Step 4 is scheduling: the customer picks a day and the time the appointment
- * starts. Once the CRM is connected, only times it has free are shown (its start window, days
- * off, existing bookings and how many crews are free); until then, start times come from the
+ * starts. Once the CRM is connected, only times someone can take are shown (its open hours,
+ * days off, each person's working hours and time off, and existing bookings); until then, start
+ * times come from the
  * panel's Scheduling hours (9 AM to the last start at 4 PM, Monday to Saturday, by default).
  * Step 5 is contact details, now with a required preferred contact method (Text, Call or Email).
  * Connect it to the CRM in the panel under "CRM Connection": paste a Supabase project URL and
@@ -29,8 +30,9 @@ import { addPropertyControls, ControlType, RenderTarget } from "framer"
  * /exec URL into Submit URL.
  *
  * @framerSupportedLayoutWidth any-prefer-fixed
- * @framerSupportedLayoutHeight auto
+ * @framerSupportedLayoutHeight any-prefer-fixed
  * @framerIntrinsicWidth 560
+ * @framerIntrinsicHeight 760
  */
 
 // ─────────────────────────────────────────────────────────────
@@ -117,13 +119,13 @@ export function vehicleTier(
 const RETIRED_TEXT: Record<string, RegExp> = {
     step3Subtitle: /condition sets .*price/i,
     step4Subtitle: /quote will be sent|text you to confirm and schedule/i,
-    finePrint: /based on .*lens condition|quotes are firm/i,
     doneMessage:
         /firm quote|offer the next available appointment times|confirm a time on \{when\}/i,
     totalLabel: /^(starting|estimated) total$/i,
     submitLabel: /^request my quote$/i,
     standardTierLabel: /^(compact to mid-?size|cars (&|and) small suvs)$/i,
     premiumTierLabel: /^truck ?\/ ?luxury ?\/ ?performance$/i,
+    agreementText: /I understand this service isn't free/i,
 }
 // Schedule wording from the version that also offered "Request a day"
 const RETIRED_SCHEDULE_TEXT: Record<string, RegExp> = {
@@ -382,7 +384,7 @@ function minutesOfDay(iso: string, tz: string) {
 /**
  * Start times from the panel's hours (Scheduling group). Used until a backend is connected,
  * and as a fallback if live openings can't be loaded. Only open/closed is known here: the
- * backend is what knows about other bookings and crews.
+ * backend is what knows about other bookings and who's working.
  */
 type HoursT = {
     days: boolean[] // Sunday … Saturday
@@ -496,12 +498,61 @@ async function fetchAvailability(
     if (!res.ok || !res.body) throw new Error(`availability ${res.status}`)
     return normalizeDays(res.body, from, count)
 }
+/**
+ * Every error message: text and a 1px border in the error color, on a 12% tint of it, so it
+ * stands out (same as the CRM's error boxes).
+ */
+/** The agreement's words, with each policy name linked to its page (when there is one)
+ *  and the client's total in bold. */
+function linkPolicies(
+    text: string,
+    links: [string, string | undefined][],
+    color: string,
+    bold?: string
+) {
+    let parts: React.ReactNode[] = [text]
+    if (bold && text.includes(bold)) {
+        const [before, ...rest] = text.split(bold)
+        parts = [before, <b key="total">{bold}</b>, rest.join(bold)]
+    }
+    links.forEach(([words, url], i) => {
+        if (!url) return
+        parts = parts.flatMap((part) => {
+            if (typeof part !== "string" || !part.includes(words)) return [part]
+            const [before, ...rest] = part.split(words)
+            return [
+                before,
+                <a
+                    key={`l${i}`}
+                    href={url}
+                    target="_blank"
+                    rel="noopener"
+                    style={{ color, textDecoration: "underline", textUnderlineOffset: 2 }}
+                >
+                    {words}
+                </a>,
+                rest.join(words),
+            ]
+        })
+    })
+    return parts
+}
+function errorBox(color: string): React.CSSProperties {
+    return {
+        color,
+        border: `1px solid ${color}`,
+        background: `color-mix(in srgb, ${color} 12%, transparent)`,
+        padding: "10px 12px",
+    }
+}
+
 type BookingResult = {
     ok: boolean
     id?: string
-    status?: "scheduled" | "requested"
+    status?: "scheduled" | "requested" | "confirmed"
     startsAt?: string
-    error?: "slot_taken" | "rate_limited" | "failed"
+    /** slot_taken, rate_limited, tech_unavailable, failed… */
+    error?: string
     demo?: boolean
     when?: string
 }
@@ -568,6 +619,29 @@ async function sendToCrm(
         return { ok: false, error: "rate_limited" }
     if (!res.ok || b.ok === false) return { ok: false, error: "failed" }
     return { ok: true, id: b.id, status: b.status, startsAt: b.startsAt }
+}
+type AreaCheck = { ok: boolean; cities?: string[]; phone?: string }
+/** Is the address inside a service area? null if the check couldn't run (the booking decides). */
+async function checkArea(conn: Conn, address: string): Promise<AreaCheck | null> {
+    if (conn.kind !== "supabase") return null
+    try {
+        const res = await fetchJson(
+            `${conn.base}/rest/v1/rpc/service_area_check`,
+            { method: "POST", headers: crmHeaders(conn), body: JSON.stringify({ p_address: address }) },
+            8000
+        )
+        return res.ok && res.body && typeof res.body.ok === "boolean" ? res.body : null
+    } catch (e) {
+        return null
+    }
+}
+/** "San Ramon, Danville and Alamo" */
+function listWords(xs: string[]) {
+    return xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`
+}
+function phoneText(digits: string) {
+    const d = String(digits || "").replace(/\D/g, "").slice(-10)
+    return d.length === 10 ? `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}` : ""
 }
 function newRequestId() {
     const c: any = typeof crypto !== "undefined" ? crypto : null
@@ -664,6 +738,11 @@ function loadPlaces(apiKey: string): Promise<any> {
 // and is wiped by a refresh, a closed tab or a new visit. Nothing is written to the browser.
 let memoryDraft: any = null
 const OLD_STORAGE_KEY = "regen-quote-draft-v1"
+/** Picking an option, a day, a time or a contact method fades in instead of snapping. */
+const SELECT_FADE =
+    "background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.25s ease, color 0.2s ease"
+/** Saved with each booking next to the agreement's words. Change it when the Terms change. */
+const AGREEMENT_VERSION = "2026-12-08"
 const BLANK = {
     step: 1,
     year: "",
@@ -681,6 +760,7 @@ const BLANK = {
     tried1: false,
     tried4: false, // schedule step
     tried5: false, // contact step
+    agree: false, // the booking agreement box on the last step
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -710,6 +790,7 @@ export default function RegenQuoteForm(props: any) {
         totalLabelFont,
         buttonFont,
         noteFont,
+        agreementFont,
         suggestionFont,
         suggestionHintFont,
         addressDropdown,
@@ -728,6 +809,8 @@ export default function RegenQuoteForm(props: any) {
         previewVehicle,
         previewDropdown,
         submitUrl,
+        termsUrl,
+        cancellationUrl,
         googleApiKey,
         onSubmit,
         crm,
@@ -738,11 +821,12 @@ export default function RegenQuoteForm(props: any) {
         scheduleLabelFont,
         source,
         authToken,
+        onReview,
         clearLabel,
         clearConfirmLabel,
     } = props
     const conn = React.useMemo(
-        () => resolveConnection({ ...DEFAULT_CRM, ...(crm || {}) }),
+        () => resolveConnection(crmSettings(crm)),
         [crm?.url, crm?.key, crm?.mode]
     )
     const sc = { ...DEFAULT_SCHEDULING, ...(scheduling || {}) }
@@ -834,6 +918,7 @@ export default function RegenQuoteForm(props: any) {
             ...memoryDraft,
             slot: "",
             step: Math.min(memoryDraft.step || 1, 4),
+            agree: false,
             tried1: false,
             tried4: false,
             tried5: false,
@@ -859,10 +944,11 @@ export default function RegenQuoteForm(props: any) {
         email: /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(s.email).trim()),
         address: clean(s.address).length >= 6,
         contactMethod: ["text", "call", "email"].includes(s.contactMethod),
+        agree: !!s.agree,
     }
     const step1ok = v.year && v.make && v.model
     const step5ok =
-        v.name && v.phone && v.email && v.address && v.contactMethod
+        v.name && v.phone && v.email && v.address && v.contactMethod && v.agree
 
     // ── pricing ──
     const pv = clean(previewVehicle ?? "2012 Toyota Prius").split(" ")
@@ -874,6 +960,11 @@ export default function RegenQuoteForm(props: any) {
     const tier = vehicleTier(vMake, vModel)
     const base = tier === "premium" ? p.premiumPrice : p.standardPrice
     const total = base + (s.service === "headfog" ? p.fogPrice : 0)
+    // The booking agreement, with the client's own total in it.
+    const agreementWords = String(t.agreementText || DEFAULT_TEXT.agreementText).replace(
+        /\{total\}/g,
+        `$${total}`
+    )
     const vehicleLabel = [clean(vYear), clean(vMake), clean(vModel)]
         .filter(Boolean)
         .join(" ")
@@ -948,6 +1039,51 @@ export default function RegenQuoteForm(props: any) {
     const previewStep = onCanvas ? Number(pickedStep) || 0 : 0
     const step = previewStep ? Math.min(previewStep, STEPS) : s.step
     const showDone = onCanvas ? pickedStep === "done" : done
+
+    // ── fit the screen: the card is never taller than the window (minus the site header) ──
+    const fitScreen = b.fitScreen ?? DEFAULT_BEHAVIOR.fitScreen
+    const maxH = Math.max(360, Number(b.maxHeight ?? DEFAULT_BEHAVIOR.maxHeight) || DEFAULT_BEHAVIOR.maxHeight)
+    const screenGap = Math.max(0, Number(b.scrollOffset ?? DEFAULT_BEHAVIOR.scrollOffset) || 0) + 24
+    const capFor = (vh: string) =>
+        `max(${Math.min(440, maxH)}px, min(${maxH}px, calc(${vh} - ${screenGap}px)))`
+    // --rq-max-h lets a page that holds the form (the CRM's sheet) set the height itself.
+    const fitCss = !fitScreen
+        ? ""
+        : onCanvas
+          ? `.${scope} { max-height: var(--rq-max-h, ${maxH}px); }`
+          : `.${scope} { max-height: var(--rq-max-h, ${capFor("100vh")}); }
+             @supports (height: 100svh) { .${scope} { max-height: var(--rq-max-h, ${capFor("100svh")}); } }`
+    const bodyRef = React.useRef<HTMLDivElement | null>(null)
+    // The step on screen; its content scrolls when it's taller than the card.
+    const stepNow = React.useRef(step)
+    stepNow.current = step
+    const activeLayer = () => stepRefs.current[stepNow.current] || null
+    // A soft fade at the bottom while there's more of the step below.
+    const checkBodyMore = () => {
+        const box = bodyRef.current
+        if (!box) return
+        for (const el of Array.from(box.children) as HTMLElement[]) {
+            const more = el === activeLayer() && el.scrollHeight - el.scrollTop - el.clientHeight > 4
+            if ((el.dataset.more === "true") !== more) el.dataset.more = more ? "true" : "false"
+        }
+    }
+    // Each step starts at its top.
+    React.useEffect(() => {
+        const el = activeLayer()
+        if (el) el.scrollTop = 0
+        checkBodyMore()
+    }, [step, showDone])
+    React.useEffect(() => {
+        const el = bodyRef.current
+        if (!el || typeof ResizeObserver === "undefined") return
+        const ro = new ResizeObserver(() => checkBodyMore())
+        ro.observe(el)
+        for (const layerEl of Array.from(el.children)) {
+            ro.observe(layerEl)
+            for (const part of Array.from(layerEl.children)) ro.observe(part)
+        }
+        return () => ro.disconnect()
+    }, [])
 
     // ── scheduling (step 4) ──
     // Live times need a connected backend. Until then, start times come from the panel's hours.
@@ -1075,6 +1211,15 @@ export default function RegenQuoteForm(props: any) {
     const dropdownPreview = onCanvas && !!(previewDropdown ?? b.previewDropdown)
     const sugg = dropdownPreview ? previewSugg : suggState
     const showSugg = dropdownPreview || (addrOpen && sugg.length > 0)
+    // Address suggestions open under the field: bring them into the form's scroll view.
+    React.useEffect(() => {
+        if (!showSugg || onCanvas) return
+        const box = activeLayer()
+        const list = box?.querySelector('[role="listbox"]') as HTMLElement | null
+        if (!list || !box) return
+        const over = list.getBoundingClientRect().bottom - box.getBoundingClientRect().bottom
+        if (over > 0) box.scrollBy({ top: over + 8, behavior: "smooth" })
+    }, [showSugg, sugg.length])
     React.useEffect(
         () => () => {
             if (debounceRef.current) clearTimeout(debounceRef.current)
@@ -1224,6 +1369,29 @@ export default function RegenQuoteForm(props: any) {
             focusFirstInvalid()
             return
         }
+        // The CRM picks who's going before it saves (a slide bar books it as confirmed).
+        if (onReview) {
+            const picked = daySlots.find((x: any) => x.start === s.slot)
+            const dur = picked
+                ? Math.round((Date.parse(picked.end) - Date.parse(picked.start)) / 60000)
+                : 0
+            onReview(
+                {
+                    slotStart: s.slot,
+                    minutes:
+                        dur > 0
+                            ? dur
+                            : (tier === "premium" ? JOB_MINUTES.premium : JOB_MINUTES.standard) +
+                              (fog ? JOB_MINUTES.fog : 0),
+                    when: whenText,
+                    name: clean(s.name),
+                    email: clean(s.email),
+                    vehicle: vehicleLabel,
+                },
+                (extra: Record<string, unknown>) => submit(extra)
+            )
+            return
+        }
         busyRef.current = true
         try {
             await submit()
@@ -1325,7 +1493,8 @@ export default function RegenQuoteForm(props: any) {
         requestIdRef.current = ""
         setDone(true)
     }
-    async function submit() {
+    /** Sends the booking. Resolves to the result (the CRM's review step waits on it). */
+    async function submit(extra?: Record<string, unknown>): Promise<BookingResult> {
         setSending(true)
         setSendError("")
         setScheduleNotice("")
@@ -1374,6 +1543,14 @@ export default function RegenQuoteForm(props: any) {
                 address: clean(s.address),
                 preferred: s.contactMethod,
             },
+            // What the client agreed to on the last step, word for word, with their total.
+            agreement: {
+                accepted: true,
+                text: agreementWords,
+                version: AGREEMENT_VERSION,
+                totalCents: Math.round(total * 100),
+            },
+            ...(extra || {}),
         }
         // Flat copy for Google Sheets / Formspree / Zapier: one column per field.
         const payload: Record<string, string> = {
@@ -1385,6 +1562,7 @@ export default function RegenQuoteForm(props: any) {
             service: serviceLabel,
             condition: conditionLabel,
             price: `$${total}`,
+            agreement: agreementWords,
             name: clean(s.name),
             phone: formatPhone(s.phone),
             email: clean(s.email),
@@ -1403,13 +1581,32 @@ export default function RegenQuoteForm(props: any) {
         try {
             // A bot filled the hidden field: act as if it went through, send nothing.
             if (trapRef.current && trapRef.current.value) {
-                finishSend({ ok: true, status: fallbackStatus, demo: true })
-                return
+                const r: BookingResult = { ok: true, status: fallbackStatus, demo: true }
+                finishSend(r)
+                return r
             }
+            // Nowhere to send it: only fine on the Framer canvas. On the site, say it failed
+            // instead of showing "You're booked" for a booking nobody will see.
+            if (conn.kind === "none" && !submitUrl && !onCanvas)
+                throw new Error("not_connected")
             let res: BookingResult = {
                 ok: true,
                 status: fallbackStatus,
                 demo: conn.kind === "none",
+            }
+            // Customers outside the service area can't book online: they text for a quote.
+            // (The team books anyone from the CRM.)
+            const outside = (area: AreaCheck | null) => {
+                const cities = area?.cities?.length ? listWords(area.cities) : "our area"
+                const phone = phoneText(area?.phone || "") || "us"
+                setSendError(
+                    t.outOfAreaMessage.replace(/\{cities\}/g, cities).replace(/\{phone\}/g, phone)
+                )
+                return { ok: false, error: "out_of_area" } as BookingResult
+            }
+            if (conn.kind === "supabase" && !authToken) {
+                const area = await checkArea(conn, clean(s.address))
+                if (area && !area.ok) return outside(area)
             }
             if (conn.kind !== "none") {
                 res = await sendToCrm(conn, booking, fileRef.current, authToken)
@@ -1421,7 +1618,13 @@ export default function RegenQuoteForm(props: any) {
                         setS((prev: any) => ({ ...prev, slot: "", step: 4 }))
                         setAvail((a) => ({ ...a, at: 0, state: "idle" }))
                         setAvailNonce((n) => n + 1)
-                        return
+                        return res
+                    }
+                    if (res.error === "out_of_area")
+                        return outside(await checkArea(conn, clean(s.address)))
+                    if (extra) {
+                        // The review step says what went wrong; the form stays as it was.
+                        return res
                     }
                     throw new Error(res.error || "failed")
                 }
@@ -1434,9 +1637,12 @@ export default function RegenQuoteForm(props: any) {
                     if (conn.kind === "none") throw e
                 }
             }
-            finishSend({ ...res, when: whenText })
+            const out = { ...res, when: whenText }
+            finishSend(out)
+            return out
         } catch (e) {
             setSendError(t.sendErrorMessage)
+            return { ok: false, error: "failed" }
         } finally {
             setSending(false)
         }
@@ -1528,13 +1734,28 @@ export default function RegenQuoteForm(props: any) {
     const tt = (k: keyof typeof DEFAULT_CASE) => (tc[k] || "none") as any
     const inputBorderFor = (ok: boolean, tried: boolean) =>
         !ok && tried ? c.error : c.inputBorder
-    const layer = (show: boolean, gap: number): React.CSSProperties => ({
-        gridArea: "1 / 1",
+    // The steps sit side by side in a flex row and each one after the first slides back over
+    // the first (negative margin), so they share one spot and the row is as tall as the tallest
+    // step. A flex row (not a grid) so every browser, Safari included, sizes them to the card's
+    // height when the card has a fixed height: Continue then always stays inside the card.
+    const layer = (show: boolean, gap: number, first = false): React.CSSProperties => ({
+        flex: "0 0 auto",
+        // Only the first step counts toward the card's natural width; the others take its width.
+        width: first ? "calc(100% + 6px)" : 0,
+        minWidth: "calc(100% + 6px)",
+        boxSizing: "border-box",
         visibility: show ? "inherit" : "hidden",
         display: "flex",
         flexDirection: "column",
         gap,
-        minWidth: 0,
+        // Each step scrolls on its own when the card is capped to the screen. The 3px padding
+        // keeps focus rings from being cut off, without moving anything.
+        minHeight: 0,
+        overflowY: show ? "auto" : "hidden",
+        overflowX: "hidden",
+        padding: 3,
+        margin: -3,
+        marginLeft: first ? -3 : "calc(-100% - 3px)",
     })
 
     const fLabel = font(
@@ -1575,6 +1796,14 @@ export default function RegenQuoteForm(props: any) {
         },
         sT
     )
+    // The booking agreement box: its own font, and its own size on phones if set.
+    const fAgree = font(
+        agreementFont,
+        { fontSize: 12, fontWeight: 500, lineHeight: "1.45em" },
+        compact && r.agreementSize > 0 ? 1 : sT
+    )
+    if (compact && r.agreementSize > 0) fAgree.fontSize = `${r.agreementSize}px`
+    const agreeBox = compact ? 20 : 22
     const fNote = font(
         noteFont,
         {
@@ -1614,16 +1843,15 @@ export default function RegenQuoteForm(props: any) {
         sT
     )
 
-    const fDay = font(
-        dayFont,
-        { fontSize: 22, fontWeight: 700, lineHeight: "1em" },
-        sT
-    )
-    const fSlot = font(
-        slotFont,
-        { fontSize: 15, fontWeight: 700, lineHeight: "1em" },
-        sT
-    )
+    // Day numbers and times: always capitals (Anton on the site and in the CRM).
+    const fDay = {
+        ...font(dayFont, { fontSize: 22, fontWeight: 700, lineHeight: "1em" }, sT),
+        textTransform: "uppercase" as const,
+    }
+    const fSlot = {
+        ...font(slotFont, { fontSize: 15, fontWeight: 700, lineHeight: "1em" }, sT),
+        textTransform: "uppercase" as const,
+    }
     const fSched = font(
         scheduleLabelFont,
         {
@@ -1909,6 +2137,7 @@ export default function RegenQuoteForm(props: any) {
                 border: `${z.optionBorderWidth}px solid ${selected ? c.optionSelectedBorder : c.optionBorder}`,
                 background: selected ? c.selectedBg : c.optionBg,
                 boxShadow: selected ? `0 0 22px ${c.glow}` : "none",
+                transition: SELECT_FADE,
                 color: c.text,
                 textAlign: "left",
                 cursor: "pointer",
@@ -1928,6 +2157,7 @@ export default function RegenQuoteForm(props: any) {
                     borderRadius: z.radius,
                     background: selected ? c.accent : "transparent",
                     border: selected ? "none" : `1px solid ${c.iconBoxBorder}`,
+                    transition: SELECT_FADE,
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
@@ -2007,11 +2237,13 @@ export default function RegenQuoteForm(props: any) {
         </button>
     )
 
-    const showTotal = step >= 2
+    // The price shows once the customer has picked their package (step 2), then stays out of
+    // the way until the booking is sent (the "You're booked" screen shows it again).
+    const showTotal = step === 2 && !!s.service
     const totalText = step === 2 && !s.service ? `$${base}` : `$${total}`
     const buttonLabel = sending
         ? "Sending…"
-        : step === STEPS
+        : step === STEPS && !onReview
           ? conn.kind !== "none"
               ? st.bookLabel
               : t.submitLabel
@@ -2095,6 +2327,7 @@ export default function RegenQuoteForm(props: any) {
         opacity: enabled ? 1 : 0.5,
         cursor: enabled ? "pointer" : "not-allowed",
         boxShadow: selected ? `0 0 18px ${c.glow}` : "none",
+        transition: SELECT_FADE,
         font: "inherit",
         ...extra,
     })
@@ -2119,11 +2352,17 @@ export default function RegenQuoteForm(props: any) {
     return (
         <div
             ref={rootRef}
-            className={scope}
+            className={`${scope} rq-form`}
             style={{
                 width: "100%",
+                // Fills a fixed height set on the canvas: the steps stay at the top, the price
+                // and buttons at the bottom, and the step's own content scrolls in between.
+                // With Fit height, it's as tall as the tallest step.
+                height: "100%",
                 boxSizing: "border-box",
                 position: "relative",
+                display: "flex",
+                flexDirection: "column",
                 background: c.background,
                 border: `${z.cardBorderWidth}px solid ${c.cardBorder}`,
                 borderRadius: z.radius,
@@ -2145,6 +2384,12 @@ export default function RegenQuoteForm(props: any) {
                 .${scope} .rq-drop:focus-within { border-color: ${c.focusBorder} !important; }
                 .${scope} .rq-strip::-webkit-scrollbar { display: none; }
                 .${scope} button:disabled { pointer-events: none; }
+                ${fitCss}
+                .${scope} .rq-body > * { scrollbar-width: thin; scrollbar-color: ${c.divider} transparent; }
+                .${scope} .rq-body > * > * { flex-shrink: 0; }
+                .${scope} .rq-body > *::-webkit-scrollbar { width: 6px; }
+                .${scope} .rq-body > *::-webkit-scrollbar-thumb { background: ${c.divider}; border-radius: 3px; }
+                .${scope} .rq-body > [data-more="true"] { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent); }
             `}</style>
 
             {/* A real <form> lets browsers autofill name, phone, email and address. */}
@@ -2157,7 +2402,16 @@ export default function RegenQuoteForm(props: any) {
                     e.preventDefault()
                     next()
                 }}
-                style={{ display: "grid", margin: 0 }}
+                style={{
+                    // The form and the Done screen share one spot (Done slides back over the
+                    // form), so the card keeps its height when it switches.
+                    display: "flex",
+                    alignItems: "stretch",
+                    flex: "1 1 auto",
+                    minWidth: 0,
+                    minHeight: 0,
+                    margin: 0,
+                }}
             >
                 {/* Spam trap: people never see or fill this; bots do. Its name is one autofill won't touch. */}
                 <input
@@ -2180,17 +2434,19 @@ export default function RegenQuoteForm(props: any) {
                 />
                 <div
                     style={{
-                        gridArea: "1 / 1",
+                        flex: "0 0 auto",
+                        width: "100%",
                         visibility: showDone ? "hidden" : "inherit",
                         display: "flex",
                         flexDirection: "column",
                         gap: z.sectionGap,
                         minWidth: 0,
+                        minHeight: 0,
                     }}
                     aria-hidden={showDone}
                 >
                     {/* Stepper */}
-                    <div style={{ display: "flex", alignItems: "center" }}>
+                    <div style={{ display: "flex", alignItems: "center", flex: "none" }}>
                         {[1, 2, 3, 4, 5].map((n) => {
                             const isActive = n === step,
                                 isDone = n < step,
@@ -2279,6 +2535,7 @@ export default function RegenQuoteForm(props: any) {
                             display: "flex",
                             flexDirection: "column",
                             gap: z.headerGap,
+                            flex: "none",
                         }}
                     >
                         <div
@@ -2348,11 +2605,19 @@ export default function RegenQuoteForm(props: any) {
                         </div>
                     </div>
 
-                    {/* Body: all steps share one cell, so the card is always as tall as the tallest step */}
+                    {/* Body: all steps share one spot, so the card is always as tall as the tallest step.
+                        When the card is capped to the screen, only this part scrolls: the steps,
+                        title, price and Continue stay in view. At its end, the page scrolls on. */}
                     <div
+                        ref={bodyRef}
+                        className="rq-body"
+                        onScrollCapture={checkBodyMore}
                         style={{
-                            display: "grid",
+                            display: "flex",
+                            alignItems: "stretch",
                             minWidth: 0,
+                            flex: "1 1 auto",
+                            minHeight: 0,
                             marginTop: z.headerGap - z.sectionGap,
                         }}
                     >
@@ -2361,7 +2626,7 @@ export default function RegenQuoteForm(props: any) {
                             ref={(el) => {
                                 stepRefs.current[1] = el
                             }}
-                            style={layer(step === 1, z.fieldGap)}
+                            style={layer(step === 1, z.fieldGap, true)}
                             aria-hidden={step !== 1}
                         >
                             {stepHeader(1, z.fieldGap)}
@@ -2438,11 +2703,9 @@ export default function RegenQuoteForm(props: any) {
                                     ...fNote,
                                     margin: 0,
                                     textTransform: tt("notes"),
-                                    color: c.error,
-                                    visibility:
-                                        s.tried1 && !step1ok
-                                            ? "inherit"
-                                            : "hidden",
+                                    ...errorBox(c.error),
+                                    display:
+                                        s.tried1 && !step1ok ? "block" : "none",
                                 }}
                             >
                                 {t.step1Error}
@@ -2839,7 +3102,7 @@ export default function RegenQuoteForm(props: any) {
                                     ...fNote,
                                     margin: 0,
                                     textTransform: tt("notes"),
-                                    color: c.error,
+                                    ...errorBox(c.error),
                                     display: schedNote ? "flex" : "none",
                                     flexWrap: "wrap",
                                     alignItems: "center",
@@ -3018,6 +3281,7 @@ export default function RegenQuoteForm(props: any) {
                                                     boxShadow: sel
                                                         ? `0 0 18px ${c.glow}`
                                                         : "none",
+                                                    transition: SELECT_FADE,
                                                     color: sel ? c.onAccent : c.text,
                                                     cursor: "pointer",
                                                     display: "flex",
@@ -3259,7 +3523,7 @@ export default function RegenQuoteForm(props: any) {
                                     minHeight: z.inputHeight + 12,
                                     padding: `10px ${z.inputPaddingX}px`,
                                     boxSizing: "border-box",
-                                    border: `1px dashed ${fileName ? c.accent : c.uploadBorder}`,
+                                    border: `${z.inputBorderWidth}px solid ${fileName ? c.accent : c.inputBorder}`,
                                     borderRadius: z.radius,
                                     background: c.inputBg,
                                     cursor: "pointer",
@@ -3342,30 +3606,83 @@ export default function RegenQuoteForm(props: any) {
                                     </span>
                                 </span>
                             </label>
+                            {/* Booking agreement: required. Its words (with the total) are saved with the booking. */}
+                            <label
+                                style={{
+                                    position: "relative",
+                                    display: "flex",
+                                    alignItems: "flex-start",
+                                    gap: compact ? 10 : 12,
+                                    cursor: "pointer",
+                                }}
+                            >
+                                <input
+                                    type="checkbox"
+                                    checked={!!s.agree}
+                                    onChange={(e) => set({ agree: e.target.checked })}
+                                    aria-invalid={s.tried5 && !v.agree}
+                                    style={{
+                                        position: "absolute",
+                                        left: 0,
+                                        top: 0,
+                                        width: agreeBox,
+                                        height: agreeBox,
+                                        margin: 0,
+                                        opacity: 0,
+                                        cursor: "pointer",
+                                    }}
+                                />
+                                <span
+                                    aria-hidden="true"
+                                    style={{
+                                        width: agreeBox,
+                                        height: agreeBox,
+                                        flex: `0 0 ${agreeBox}px`,
+                                        boxSizing: "border-box",
+                                        borderRadius: Math.min(z.radius, 6),
+                                        border: s.agree
+                                            ? `1px solid ${c.accent}`
+                                            : `1px solid ${inputBorderFor(v.agree, s.tried5)}`,
+                                        background: s.agree ? c.accent : c.inputBg,
+                                        transition: SELECT_FADE,
+                                        display: "flex",
+                                        alignItems: "center",
+                                        justifyContent: "center",
+                                        pointerEvents: "none",
+                                    }}
+                                >
+                                    {s.agree ? (
+                                        <Icon d={ICON.check} size={agreeBox - 6} color={c.onAccent} width={2.4} />
+                                    ) : null}
+                                </span>
+                                <span
+                                    style={{
+                                        ...fAgree,
+                                        textTransform: tt("notes"),
+                                        color: s.tried5 && !v.agree ? c.error : c.text,
+                                        paddingTop: 1,
+                                    }}
+                                >
+                                    {linkPolicies(agreementWords, [
+                                        ["Terms of Service", termsUrl],
+                                        ["Reschedule & Cancellation Policy", cancellationUrl],
+                                    ], c.accent, `$${total}`)}
+                                </span>
+                            </label>
                             <p
                                 role="alert"
                                 style={{
                                     ...fNote,
                                     margin: 0,
                                     textTransform: tt("notes"),
-                                    color: c.error,
-                                    visibility:
+                                    ...errorBox(c.error),
+                                    display:
                                         (s.tried5 && !step5ok) || sendError
-                                            ? "inherit"
-                                            : "hidden",
+                                            ? "block"
+                                            : "none",
                                 }}
                             >
                                 {sendError || t.step4Error}
-                            </p>
-                            <p
-                                style={{
-                                    ...fNote,
-                                    margin: 0,
-                                    textTransform: tt("notes"),
-                                    color: c.muted,
-                                }}
-                            >
-                                {t.finePrint}
                             </p>
                         </div>
                     </div>
@@ -3374,43 +3691,55 @@ export default function RegenQuoteForm(props: any) {
                     <div
                         style={{
                             display: "flex",
+                            flex: "none",
                             flexDirection: "column",
-                            gap: z.footerGap,
-                            paddingTop: z.footerPaddingTop,
-                            borderTop: `1px solid ${c.divider}`,
                         }}
                     >
+                        {/* The price and its line fold away when there's no price to show */}
                         <div
                             style={{
-                                display: "flex",
-                                alignItems: "center",
-                                justifyContent: "space-between",
-                                gap: 12,
-                                visibility: showTotal ? "inherit" : "hidden",
+                                display: "grid",
+                                gridTemplateRows: showTotal ? "1fr" : "0fr",
+                                opacity: showTotal ? 1 : 0,
+                                transition: "grid-template-rows 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease",
                             }}
                             aria-hidden={!showTotal}
                         >
-                            <span
-                                style={{
-                                    ...font(
-                                        totalLabelFont,
-                                        {
-                                            fontSize: 11,
-                                            fontWeight: 600,
-                                            letterSpacing: "0.12em",
-                                            lineHeight: "1.3em",
-                                        },
-                                        sT
-                                    ),
-                                    textTransform: tt("totalLabel"),
-                                    color: c.muted,
-                                }}
-                            >
-                                {t.totalLabel}
-                            </span>
-                            <span style={{ ...fPrice, color: c.accent }}>
-                                {totalText}
-                            </span>
+                            <div style={{ minHeight: 0, overflow: "hidden" }}>
+                                <div
+                                    style={{
+                                        display: "flex",
+                                        alignItems: "center",
+                                        justifyContent: "space-between",
+                                        gap: 12,
+                                        paddingTop: z.footerPaddingTop,
+                                        paddingBottom: z.footerGap,
+                                        borderTop: `1px solid ${c.divider}`,
+                                    }}
+                                >
+                                    <span
+                                        style={{
+                                            ...font(
+                                                totalLabelFont,
+                                                {
+                                                    fontSize: 11,
+                                                    fontWeight: 600,
+                                                    letterSpacing: "0.12em",
+                                                    lineHeight: "1.3em",
+                                                },
+                                                sT
+                                            ),
+                                            textTransform: tt("totalLabel"),
+                                            color: c.muted,
+                                        }}
+                                    >
+                                        {t.totalLabel}
+                                    </span>
+                                    <span style={{ ...fPrice, color: c.accent }}>
+                                        {totalText}
+                                    </span>
+                                </div>
+                            </div>
                         </div>
                         <div
                             style={{
@@ -3549,15 +3878,20 @@ export default function RegenQuoteForm(props: any) {
                     </div>
                 </div>
 
-                {/* DONE screen (same grid cell, same height) */}
+                {/* DONE screen (same spot, same height) */}
                 <div
                     style={{
-                        gridArea: "1 / 1",
+                        flex: "0 0 auto",
+                        width: 0,
+                        minWidth: "100%",
+                        marginLeft: "-100%",
                         visibility: showDone ? "inherit" : "hidden",
                         display: "flex",
                         flexDirection: "column",
                         alignItems: "center",
-                        justifyContent: "center",
+                        justifyContent: "safe center",
+                        minHeight: 0,
+                        overflowY: "auto",
                         textAlign: "center",
                         gap: 16,
                     }}
@@ -3809,7 +4143,7 @@ const DEFAULT_COLORS = {
     backText: "#C9CFC2",
     placeholder: "#6E7668",
     disabledText: "#8A9384",
-    error: "#FF8A7A",
+    error: "#D23235",
     // borders
     cardBorder: "#252D23",
     divider: "#1E251C",
@@ -3823,7 +4157,6 @@ const DEFAULT_COLORS = {
     iconBoxBorder: "#343E31",
     infoBorder: "#1E251C",
     chipBorder: "#1E251C",
-    uploadBorder: "#3A4537",
 }
 const DEFAULT_SIZES = {
     padding: 28,
@@ -3874,12 +4207,14 @@ const DEFAULT_TEXT = {
     continueLabel: "Continue",
     submitLabel: "Request appointment",
     selectOptionLabel: "Select an option",
-    finePrint:
-        "Your price is set by your vehicle, not lens condition. Texts are about your appointment only. Reply STOP to opt out.",
     doneTitle: "Request received",
     doneMessage: "We'll {contact} you shortly to confirm your appointment on {when}.",
     sendErrorMessage:
         "Something went wrong sending your request. Please call or text (760) 333-7716.",
+    outOfAreaMessage:
+        "We only book online in {cities}. Outside that? Text us your city at {phone} and we'll send you a custom quote.",
+    agreementText:
+        "I agree to the Terms of Service and will pay {total} when the job is done. Unpaid balances may be sent to collections.",
 }
 const DEFAULT_LABELS = {
     year: "Year",
@@ -3976,10 +4311,24 @@ const DEFAULT_SCHEDULING = {
     interval: 60,
     noticeHours: 2,
 }
+// Regen Light's CRM. Built in, so the form books into the CRM even when the panel fields are
+// empty (Framer keeps the old empty values on a form that was already on the page).
+// The key is the public (publishable) one: it can only read open times and make bookings.
 const DEFAULT_CRM = {
-    url: "",
-    key: "",
+    url: "https://wlnpjbceqkczpovbhmhz.supabase.co",
+    key: "sb_publishable_VQmuQwMC18q0PijamBpvhg_xejOktOD",
     mode: "auto",
+}
+/** Panel values win only when filled in; an empty field means "use the built-in CRM". */
+function crmSettings(crm: any) {
+    const url = String(crm?.url || "").trim()
+    const key = String(crm?.key || "").trim()
+    if (!url) return { ...DEFAULT_CRM, key: key || DEFAULT_CRM.key }
+    return {
+        url,
+        key: key || (url.replace(/\/+$/, "") === DEFAULT_CRM.url ? DEFAULT_CRM.key : ""),
+        mode: crm?.mode || "auto",
+    }
 }
 const DEFAULT_DONE_SUMMARY = {
     show: true,
@@ -4012,7 +4361,7 @@ const DEFAULT_DONE_BUTTON = {
     glow: true,
 }
 const DEFAULT_BACK_BUTTON = {
-    position: "top",
+    position: "bottom",
     label: "Back",
     gap: 10,
     height: 52,
@@ -4067,6 +4416,7 @@ const DEFAULT_VEHICLE_BAR = {
 }
 const DEFAULT_MOBILE = {
     breakpoint: 480,
+    agreementSize: 0, // px on phones; 0 = the Agreement font x Text Size
     headingScale: 0.82,
     textScale: 0.9,
     priceScale: 0.7,
@@ -4109,6 +4459,8 @@ const DEFAULT_BEHAVIOR = {
     showAsterisk: true,
     rememberProgress: true,
     scrollOffset: 96,
+    fitScreen: false,
+    maxHeight: 760,
     biasLat: 37.7799,
     biasLng: -121.978,
 }
@@ -4258,6 +4610,9 @@ addPropertyControls(RegenQuoteForm, {
     noteFont: fontControl("Notes & Errors", 12, "Medium", {
         lineHeight: "1.5em",
     }),
+    agreementFont: fontControl("Agreement", 12, "Medium", {
+        lineHeight: "1.45em",
+    }),
     suggestionFont: fontControl("Address List", 14, "SemiBold", {
         lineHeight: "1.3em",
     }),
@@ -4304,6 +4659,17 @@ addPropertyControls(RegenQuoteForm, {
                 max: 1,
                 step: 0.01,
                 displayStepper: true,
+            },
+            agreementSize: {
+                type: ControlType.Number,
+                title: "Agreement Size",
+                defaultValue: DEFAULT_MOBILE.agreementSize,
+                min: 0,
+                max: 20,
+                step: 0.5,
+                unit: "px",
+                displayStepper: true,
+                description: "0 = Agreement font × Text Size",
             },
             padding: num("Padding", DEFAULT_MOBILE.padding, 0, 60),
             paddingTop: {
@@ -4945,7 +5311,6 @@ addPropertyControls(RegenQuoteForm, {
             iconBoxBorder: col("Icon Box", DEFAULT_COLORS.iconBoxBorder),
             infoBorder: col("Info Box", DEFAULT_COLORS.infoBorder),
             chipBorder: col("Vehicle Bar", DEFAULT_COLORS.chipBorder),
-            uploadBorder: col("Photo Upload", DEFAULT_COLORS.uploadBorder),
         },
     },
     pricing: {
@@ -5046,10 +5411,11 @@ addPropertyControls(RegenQuoteForm, {
                 continueLabel: "Continue",
                 submitLabel: "Submit (Not Connected)",
                 selectOptionLabel: "Disabled Button",
-                finePrint: "Fine Print",
                 doneTitle: "Done Title (To Confirm)",
                 doneMessage: "Done Message (To Confirm)",
                 sendErrorMessage: "Send Error",
+                outOfAreaMessage: "Outside Area",
+                agreementText: "Agreement ({total})",
             },
             [
                 "step1Subtitle",
@@ -5057,9 +5423,10 @@ addPropertyControls(RegenQuoteForm, {
                 "step2Subtitle",
                 "step3Subtitle",
                 "step4Subtitle",
-                "finePrint",
                 "doneMessage",
                 "sendErrorMessage",
+                "outOfAreaMessage",
+                "agreementText",
             ]
         ),
     },
@@ -5099,7 +5466,7 @@ addPropertyControls(RegenQuoteForm, {
         type: ControlType.Object,
         title: "Scheduling",
         description:
-            "Start times offered until the CRM is connected. Once it is, its hours, days off, bookings and crews decide.",
+            "Start times offered until the CRM is connected. Once it is, its open hours, days off, bookings and each person's working hours decide.",
         controls: {
             timezone: {
                 type: ControlType.String,
@@ -5160,18 +5527,19 @@ addPropertyControls(RegenQuoteForm, {
         type: ControlType.Object,
         title: "CRM Connection",
         description:
-            "Where open times come from and bookings go. Supabase: paste the project URL and its publishable (anon) key. Your own server: paste its base URL (see booking/README.md). Never paste a secret or service-role key.",
+            "Where open times come from and bookings go. Leave both empty to use Regen Light's CRM (built in). Supabase: paste the project URL and its publishable (anon) key. Your own server: paste its base URL (see booking/README.md). Never paste a secret or service-role key.",
         controls: {
+            // Regen Light's CRM (Supabase project RegenCRM); the key is the public one.
             url: {
                 type: ControlType.String,
                 title: "URL",
-                defaultValue: "",
+                defaultValue: "https://wlnpjbceqkczpovbhmhz.supabase.co",
                 placeholder: "https://xxxx.supabase.co",
             },
             key: {
                 type: ControlType.String,
                 title: "Public Key",
-                defaultValue: "",
+                defaultValue: "sb_publishable_VQmuQwMC18q0PijamBpvhg_xejOktOD",
                 placeholder: "sb_publishable_… or eyJ…",
             },
             mode: {
@@ -5216,6 +5584,24 @@ addPropertyControls(RegenQuoteForm, {
                 description:
                     "Each Continue scrolls back to the top of the form, leaving this much room above it (the height of a fixed site header).",
             },
+            fitScreen: {
+                type: ControlType.Boolean,
+                title: "Fit Screen",
+                defaultValue: false,
+                description:
+                    "Also keeps the form within the window (minus Scroll Gap). Usually leave off and set the height on the canvas instead.",
+            },
+            maxHeight: {
+                type: ControlType.Number,
+                title: "Max Height",
+                defaultValue: DEFAULT_BEHAVIOR.maxHeight,
+                min: 440,
+                max: 1400,
+                step: 10,
+                unit: "px",
+                displayStepper: true,
+                hidden: (p: any) => p.fitScreen === false,
+            },
             biasLat: {
                 type: ControlType.Number,
                 title: "Area Lat",
@@ -5238,7 +5624,17 @@ addPropertyControls(RegenQuoteForm, {
         defaultValue: "",
         placeholder: "https://script.google.com/macros/s/…/exec",
         description:
-            "Optional extra copy of every request (Google Sheet + Gmail: the Apps Script web app's /exec URL; Formspree, Zapier and Make work too). Works with or without the CRM connection. Leave both empty to test (nothing is sent).",
+            "Optional extra copy of every request (Google Sheet + Gmail: the Apps Script web app's /exec URL; Formspree, Zapier and Make work too). Works alongside the CRM connection.",
+    },
+    termsUrl: {
+        type: ControlType.Link,
+        title: "Terms Link",
+        description: "Your Terms of Service page. \"Terms of Service\" in the agreement box opens it.",
+    },
+    cancellationUrl: {
+        type: ControlType.Link,
+        title: "Cancel Policy Link",
+        description: "Your Reschedule & Cancellation page, linked the same way.",
     },
     googleApiKey: {
         type: ControlType.String,
