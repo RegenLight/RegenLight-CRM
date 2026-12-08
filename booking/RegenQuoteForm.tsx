@@ -502,6 +502,31 @@ async function fetchAvailability(
  * Every error message: text and a 1px border in the error color, on a 12% tint of it, so it
  * stands out (same as the CRM's error boxes).
  */
+/** The agreement's words, with each policy name linked to its page (when there is one). */
+function linkPolicies(text: string, links: [string, string | undefined][], color: string) {
+    let parts: React.ReactNode[] = [text]
+    links.forEach(([words, url], i) => {
+        if (!url) return
+        parts = parts.flatMap((part) => {
+            if (typeof part !== "string" || !part.includes(words)) return [part]
+            const [before, ...rest] = part.split(words)
+            return [
+                before,
+                <a
+                    key={`l${i}`}
+                    href={url}
+                    target="_blank"
+                    rel="noopener"
+                    style={{ color, textDecoration: "underline", textUnderlineOffset: 2 }}
+                >
+                    {words}
+                </a>,
+                rest.join(words),
+            ]
+        })
+    })
+    return parts
+}
 function errorBox(color: string): React.CSSProperties {
     return {
         color,
@@ -703,6 +728,8 @@ function loadPlaces(apiKey: string): Promise<any> {
 // and is wiped by a refresh, a closed tab or a new visit. Nothing is written to the browser.
 let memoryDraft: any = null
 const OLD_STORAGE_KEY = "regen-quote-draft-v1"
+/** Saved with each booking next to the agreement's words. Change it when the Terms change. */
+const AGREEMENT_VERSION = "2026-12-08"
 const BLANK = {
     step: 1,
     year: "",
@@ -720,6 +747,7 @@ const BLANK = {
     tried1: false,
     tried4: false, // schedule step
     tried5: false, // contact step
+    agree: false, // the booking agreement box on the last step
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -767,6 +795,8 @@ export default function RegenQuoteForm(props: any) {
         previewVehicle,
         previewDropdown,
         submitUrl,
+        termsUrl,
+        cancellationUrl,
         googleApiKey,
         onSubmit,
         crm,
@@ -874,6 +904,7 @@ export default function RegenQuoteForm(props: any) {
             ...memoryDraft,
             slot: "",
             step: Math.min(memoryDraft.step || 1, 4),
+            agree: false,
             tried1: false,
             tried4: false,
             tried5: false,
@@ -899,10 +930,11 @@ export default function RegenQuoteForm(props: any) {
         email: /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(s.email).trim()),
         address: clean(s.address).length >= 6,
         contactMethod: ["text", "call", "email"].includes(s.contactMethod),
+        agree: !!s.agree,
     }
     const step1ok = v.year && v.make && v.model
     const step5ok =
-        v.name && v.phone && v.email && v.address && v.contactMethod
+        v.name && v.phone && v.email && v.address && v.contactMethod && v.agree
 
     // ── pricing ──
     const pv = clean(previewVehicle ?? "2012 Toyota Prius").split(" ")
@@ -914,6 +946,11 @@ export default function RegenQuoteForm(props: any) {
     const tier = vehicleTier(vMake, vModel)
     const base = tier === "premium" ? p.premiumPrice : p.standardPrice
     const total = base + (s.service === "headfog" ? p.fogPrice : 0)
+    // The booking agreement, with the client's own total in it.
+    const agreementWords = String(t.agreementText || DEFAULT_TEXT.agreementText).replace(
+        /\{total\}/g,
+        `$${total}`
+    )
     const vehicleLabel = [clean(vYear), clean(vMake), clean(vModel)]
         .filter(Boolean)
         .join(" ")
@@ -1492,6 +1529,13 @@ export default function RegenQuoteForm(props: any) {
                 address: clean(s.address),
                 preferred: s.contactMethod,
             },
+            // What the client agreed to on the last step, word for word, with their total.
+            agreement: {
+                accepted: true,
+                text: agreementWords,
+                version: AGREEMENT_VERSION,
+                totalCents: Math.round(total * 100),
+            },
             ...(extra || {}),
         }
         // Flat copy for Google Sheets / Formspree / Zapier: one column per field.
@@ -1504,6 +1548,7 @@ export default function RegenQuoteForm(props: any) {
             service: serviceLabel,
             condition: conditionLabel,
             price: `$${total}`,
+            agreement: agreementWords,
             name: clean(s.name),
             phone: formatPhone(s.phone),
             email: clean(s.email),
@@ -3535,6 +3580,68 @@ export default function RegenQuoteForm(props: any) {
                                     </span>
                                 </span>
                             </label>
+                            {/* Booking agreement: required. Its words (with the total) are saved with the booking. */}
+                            <label
+                                style={{
+                                    position: "relative",
+                                    display: "flex",
+                                    alignItems: "flex-start",
+                                    gap: 12,
+                                    cursor: "pointer",
+                                }}
+                            >
+                                <input
+                                    type="checkbox"
+                                    checked={!!s.agree}
+                                    onChange={(e) => set({ agree: e.target.checked })}
+                                    aria-invalid={s.tried5 && !v.agree}
+                                    style={{
+                                        position: "absolute",
+                                        left: 0,
+                                        top: 0,
+                                        width: 24,
+                                        height: 24,
+                                        margin: 0,
+                                        opacity: 0,
+                                        cursor: "pointer",
+                                    }}
+                                />
+                                <span
+                                    aria-hidden="true"
+                                    style={{
+                                        width: 24,
+                                        height: 24,
+                                        flex: "0 0 24px",
+                                        boxSizing: "border-box",
+                                        borderRadius: Math.min(z.radius, 6),
+                                        border: s.agree
+                                            ? `1px solid ${c.accent}`
+                                            : `1px solid ${inputBorderFor(v.agree, s.tried5)}`,
+                                        background: s.agree ? c.accent : c.inputBg,
+                                        display: "flex",
+                                        alignItems: "center",
+                                        justifyContent: "center",
+                                        pointerEvents: "none",
+                                    }}
+                                >
+                                    {s.agree ? (
+                                        <Icon d={ICON.check} size={16} color={c.onAccent} width={2.4} />
+                                    ) : null}
+                                </span>
+                                <span
+                                    style={{
+                                        ...fNote,
+                                        textTransform: tt("notes"),
+                                        color: s.tried5 && !v.agree ? c.error : c.text,
+                                        paddingTop: 2,
+                                    }}
+                                >
+                                    {linkPolicies(agreementWords, [
+                                        ["Terms of Service", termsUrl],
+                                        ["Reschedule & Cancellation Policy", cancellationUrl],
+                                    ], c.accent)}
+                                </span>
+                            </label>
                             <p
                                 role="alert"
                                 style={{
@@ -4092,6 +4199,8 @@ const DEFAULT_TEXT = {
         "Something went wrong sending your request. Please call or text (760) 333-7716.",
     outOfAreaMessage:
         "We only book online in {cities}. Outside that? Text us your city at {phone} and we'll send you a custom quote.",
+    agreementText:
+        "I agree to the Terms of Service and the Reschedule & Cancellation Policy. I understand this service isn't free: I'll pay {total} when the job is done, and nothing is due before then. The price changes only if I'm outside the service area, my vehicle details are wrong, or I add work, and I'll be told before work starts. If I don't pay, RegenLight may add late fees and take legal action to collect.",
 }
 const DEFAULT_LABELS = {
     year: "Year",
@@ -5279,6 +5388,7 @@ addPropertyControls(RegenQuoteForm, {
                 doneMessage: "Done Message (To Confirm)",
                 sendErrorMessage: "Send Error",
                 outOfAreaMessage: "Outside Area",
+                agreementText: "Agreement ({total})",
             },
             [
                 "step1Subtitle",
@@ -5290,6 +5400,7 @@ addPropertyControls(RegenQuoteForm, {
                 "doneMessage",
                 "sendErrorMessage",
                 "outOfAreaMessage",
+                "agreementText",
             ]
         ),
     },
@@ -5488,6 +5599,16 @@ addPropertyControls(RegenQuoteForm, {
         placeholder: "https://script.google.com/macros/s/…/exec",
         description:
             "Optional extra copy of every request (Google Sheet + Gmail: the Apps Script web app's /exec URL; Formspree, Zapier and Make work too). Works alongside the CRM connection.",
+    },
+    termsUrl: {
+        type: ControlType.Link,
+        title: "Terms Link",
+        description: "Your Terms of Service page. \"Terms of Service\" in the agreement box opens it.",
+    },
+    cancellationUrl: {
+        type: ControlType.Link,
+        title: "Cancel Policy Link",
+        description: "Your Reschedule & Cancellation page, linked the same way.",
     },
     googleApiKey: {
         type: ControlType.String,

@@ -189,6 +189,8 @@ const STAFF_TEXT = {
     doneTitle: "Appointment saved",
     doneMessage: "Saved for {when}. Preferred contact: {contact}.",
     sendErrorMessage: "Couldn't save the booking. Check the connection and try again.",
+    agreementText:
+        "The client agreed to pay {total} when the job is done, and to the Terms of Service and the Reschedule & Cancellation Policy, including late fees and collection if unpaid.",
 }
 const STAFF_SCHEDULE_TEXT = {
     subtitle: "Pick the day and the time the appointment starts.",

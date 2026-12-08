@@ -225,6 +225,7 @@ function details(job, team, history) {
       ${contactRows.filter(Boolean).join('')}
       ${carHistoryRow(job, history)}
       ${job.notes ? `<li><span class="jd-rows__icon">${ICONS.note}</span><span class="jd-rows__text"><b>${esc(job.notes)}</b><span>Notes</span></span></li>` : ''}
+      ${job.agreedAt ? `<li><span class="jd-rows__icon">${ICONS.shield}</span><span class="jd-rows__text"><b>${esc(`Agreed to pay · ${shortDay(job.agreedAt)}, ${clock(job.agreedAt)}`)}</b><span>${esc(job.agreementText)}</span></span></li>` : ''}
     </ul>`;
 }
 

@@ -41,6 +41,8 @@ export function bookingConfirmed(d: {
   address: string;
   total: string;
   warrantyMonths: number;
+  /** What the client agreed to when booking, word for word, and when ("Dec 8, 2026, 10:14 AM"). */
+  agreement?: { text: string; at: string } | null;
 }): Email {
   const name = first(d.clientName) || 'there';
   const b = d.business;
@@ -68,6 +70,10 @@ export function bookingConfirmed(d: {
       d.warrantyMonths ? `Includes a ${d.warrantyMonths}-month warranty.` : '',
       '',
       `${d.tech} will come to you. We'll send a reminder before your appointment.`,
+      d.agreement ? '' : false,
+      d.agreement ? `Your booking agreement (accepted ${d.agreement.at}):` : false,
+      d.agreement ? `"${d.agreement.text}"` : false,
+      d.agreement ? '' : false,
       b.phone ? `Need to change anything? Call or text ${prettyPhone(b.phone)}, or just reply to this email.` : 'Need to change anything? Just reply to this email.',
       '',
       `Thanks for booking with ${b.name}!`,
@@ -82,6 +88,9 @@ export function bookingConfirmed(d: {
       sections: [
         details(rows),
         para(`We'll send a reminder before your appointment. ${change}`, { html: true }),
+        ...(d.agreement
+          ? [para(`Your booking agreement, accepted ${d.agreement.at}: “${d.agreement.text}”`)]
+          : []),
       ],
       footer: foot(b, `You're getting this because you booked with ${b.name}.`),
     }),

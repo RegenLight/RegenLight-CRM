@@ -58,7 +58,7 @@ const JOB_FIELDS = [
   'notes', 'paid_at', 'paid_cents', 'paid_method', 'tip_cents', 'assigned_to', 'started_at', 'completed_at',
   'work_seconds', 'timer_started_at', 'checklist', 'cover_side', 'share_token', 'link_sent_at', 'created_at',
   'customer_id', 'materials_used', 'extra_steps', 'materials_applied_at', 'materials_cost_cents',
-  'offered_times', 'offered_at', 'callout_tech', 'callout_reason', 'callout_at',
+  'offered_times', 'offered_at', 'callout_tech', 'callout_reason', 'callout_at', 'agreed_at', 'agreement_text',
   'vehicle:vehicles(id,year,make,model,tier)',
 ].join(',');
 
@@ -83,6 +83,8 @@ function fromRow(row, photos = []) {
     preferredContact: row.preferred_contact,
     bookingPhoto: row.photo_path,
     notes: row.notes ?? '',
+    agreedAt: date(row.agreed_at),
+    agreementText: row.agreement_text ?? '',
     paidAt: date(row.paid_at),
     paidCents: row.paid_cents,
     paidMethod: row.paid_method,

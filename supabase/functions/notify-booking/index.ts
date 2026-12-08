@@ -61,7 +61,7 @@ Deno.serve(async (req) => {
 
   const { data: job } = await admin
     .from('appointments')
-    .select('id, status, service, starts_at, duration_minutes, price_cents, contact_name, contact_email, service_address, assigned_to, vehicle:vehicles(year,make,model)')
+    .select('id, status, service, starts_at, duration_minutes, price_cents, contact_name, contact_email, service_address, assigned_to, agreed_at, agreement_text, vehicle:vehicles(year,make,model)')
     .eq('id', jobId)
     .maybeSingle();
   if (!job) return reply(404, { error: 'not_found', message: 'That job isn’t there any more.' });
@@ -113,6 +113,12 @@ Deno.serve(async (req) => {
     address: job.service_address ?? '',
     total,
     warrantyMonths: warranty,
+    agreement: job.agreed_at && job.agreement_text
+      ? {
+          text: String(job.agreement_text),
+          at: new Date(job.agreed_at).toLocaleString('en-US', { timeZone: tz, month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }),
+        }
+      : null,
   });
 
   const sent = await sendMail({
