@@ -3,8 +3,7 @@
 //   POST { token, action: 'start', tip_cents }
 //     Makes (or reuses) a Stripe invoice for the job: the service, fog lights and tip as
 //     lines, on the client's Stripe customer. Returns what Stripe's payment forms need, and
-//     which ways to pay the invoice takes: card (with Apple Pay and Google Pay), and Klarna
-//     and Affirm when they're turned on in Stripe.
+//     which ways to pay the invoice takes: card (with Apple Pay and Google Pay) and Link.
 //   POST { token, action: 'confirm' }
 //     After the card goes through: checks the invoice with Stripe and marks the job paid.
 //     (The stripe-webhook function does the same, in case the page is closed first.)
@@ -21,10 +20,10 @@ const ALLOWED_ORIGINS = new Set([
 ]);
 const TOKEN = /^[0-9a-f]{32}$/;
 const REUSABLE = new Set(['requires_payment_method', 'requires_confirmation', 'requires_action']);
-// Card covers Apple Pay and Google Pay. Klarna and Affirm only work once they're turned on in
-// the Stripe dashboard: if Stripe refuses them, invoices fall back to card only.
-const WITH_LATER = ['card', 'klarna', 'affirm'];
-let laterOff = false;
+// Card covers Apple Pay and Google Pay. Link is for clients with a Link account: if Stripe
+// refuses it, invoices fall back to card only. No bank, no Klarna.
+const WITH_LINK = ['card', 'link'];
+let linkOff = false;
 const sameTypes = (a: string[] = [], b: string[]) => [...a].sort().join() === [...b].sort().join();
 
 function cors(req: Request) {
@@ -100,7 +99,7 @@ Deno.serve(async (req) => {
       }
       const pi = old.payment_intent;
       const types = old.payment_settings?.payment_method_types ?? ['card'];
-      const wanted = laterOff ? ['card'] : WITH_LATER;
+      const wanted = linkOff ? ['card'] : WITH_LINK;
       if (old.status === 'open' && job.stripe_invoice_tip_cents === tip && pi && REUSABLE.has(pi.status) && sameTypes(types, wanted)) {
         return reply(200, { client_secret: pi.client_secret, publishable_key: publishable, amount_cents: old.amount_due, methods: types });
       }
@@ -156,14 +155,14 @@ Deno.serve(async (req) => {
         throw error;
       }
     };
-    let methods = laterOff ? ['card'] : WITH_LATER;
+    let methods = linkOff ? ['card'] : WITH_LINK;
     let final;
     try {
       final = await build(methods);
     } catch (error) {
       if (methods.length === 1) throw error;
-      console.warn('job-pay: Klarna/Affirm not available, card only', (error as Error).message);
-      laterOff = true;
+      console.warn('job-pay: Link not available, card only', (error as Error).message);
+      linkOff = true;
       methods = ['card'];
       final = await build(methods);
     }

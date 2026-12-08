@@ -595,7 +595,7 @@ img.is-mirrored {
   min-height: 120px;
 }
 
-/* The ways to pay: our own tabs, square logos, lime when picked (like the tips) */
+/* The two ways to pay: our own tabs, square logos, lime when picked (like the tips) */
 .r-ways {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
@@ -663,25 +663,31 @@ img.is-mirrored {
   height: 18px;
 }
 
-.r-logo--klarna {
-  background: #ffb3c7;
-  font: 800 0.875rem/1 'Helvetica Neue', Arial, sans-serif;
-}
-
-.r-logo--affirm {
-  background: #4a4af4;
-  color: #fff;
-  font: 700 1.0625rem/1 'Helvetica Neue', Arial, sans-serif;
-  padding-bottom: 3px;
-}
-
 .r-logo--bare {
   width: auto;
   height: auto;
   background: none;
 }
 
-/* The sample's stand-in for the Apple Pay and Google Pay buttons */
+/* Link's button above the card fields, then "or pay by card" */
+.r-pay__or {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: var(--pl-space-16) 0;
+  font-size: 0.8125rem;
+  color: var(--pl-color-text-tertiary);
+}
+
+.r-pay__or::before,
+.r-pay__or::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--pl-color-border-neutral);
+}
+
+/* The sample's stand-in for the Apple Pay, Google Pay and Link buttons */
 .r-mock--wallet {
   display: flex;
   flex-direction: column;
@@ -702,6 +708,16 @@ img.is-mirrored {
 
 .r-wallet b {
   font-weight: 500;
+}
+
+.r-wallet--link {
+  width: 100%;
+  background: #00d66f;
+  color: #011e0f;
+}
+
+.r-wallet--link b {
+  font-weight: 800;
 }
 
 .r-wallet svg {
