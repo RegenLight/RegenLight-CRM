@@ -20,6 +20,7 @@ import { jobPage, picker, slider, STATUS, faces } from './pages/job.js';
 import { getStaffAvailability, notifyBooking, getBusiness } from './data/records.js';
 import { photoUrl } from './data/api.js';
 import { CLIENT_PAGES, clientPage } from './pages/clients.js';
+import { MONEY_PAGES } from './pages/money.js';
 import { avatar, mapsAttrs, ICONS, shortDay, clock, ask, dragScroll } from './pages/ui.js';
 import { swipeUp, wipe } from './swipeup.js';
 
@@ -681,6 +682,7 @@ const VIEWS = {
 const PAGES = {
   ...SETTINGS_PAGES,
   ...CLIENT_PAGES,
+  ...MONEY_PAGES,
   'app-settings/team': teamPage,
   profile: profilePage,
 };
