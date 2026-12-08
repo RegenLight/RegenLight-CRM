@@ -668,6 +668,7 @@ img {
 
 .time-box__time {
   font-family: var(--pl-font-display);
+  text-transform: uppercase;
   font-size: 1em;
   line-height: 1.1;
   color: var(--pl-color-accent);
@@ -735,6 +736,7 @@ img {
   flex: none;
   padding: 0 var(--pl-space-8) 0 var(--pl-space-12);
   font-family: var(--pl-font-display);
+  text-transform: uppercase;
   font-size: max(1.125rem, min(var(--pl-font-display-l), 7.2cqi));
   line-height: 1.1;
   text-align: right;
@@ -810,6 +812,7 @@ img {
 
 .todo-card__count {
   font-family: var(--pl-font-display);
+  text-transform: uppercase;
   font-size: max(1.5rem, min(var(--pl-font-display-xl), 36cqi));
   line-height: 1.1;
   color: var(--pl-color-accent);
@@ -1132,6 +1135,7 @@ img {
 .stock-row__count {
   flex: none;
   font-family: var(--pl-font-display);
+  text-transform: uppercase;
   font-size: 1.5rem;
   line-height: 1;
   text-align: right;
@@ -2742,6 +2746,7 @@ fieldset.field {
 .jd-head__price {
   flex: none;
   font-family: var(--pl-font-display);
+  text-transform: uppercase;
   font-size: var(--pl-font-display-l);
   line-height: 1;
   color: var(--pl-color-accent);
@@ -3072,6 +3077,7 @@ fieldset.field {
 
 .jd-timer__clock {
   font-family: var(--pl-font-display);
+  text-transform: uppercase;
   font-size: var(--pl-font-display-xl);
   line-height: 1;
   font-variant-numeric: tabular-nums;
@@ -3857,6 +3863,7 @@ fieldset.field {
 
 .cl-job__end b {
   font-family: var(--pl-font-display);
+  text-transform: uppercase;
   font-weight: 400;
   font-size: var(--pl-font-display-s);
   color: var(--pl-color-accent);
@@ -4090,6 +4097,7 @@ a.jd-rows__hint,
 
 .jc-grit b {
   font-family: var(--pl-font-display);
+  text-transform: uppercase;
   font-weight: 400;
   font-size: 1.375rem;
   line-height: 1;
@@ -4605,6 +4613,7 @@ a.jd-rows__hint,
   height: 44px;
   overflow: hidden;
   font-family: var(--pl-font-display);
+  text-transform: uppercase;
   font-size: 1.0625rem;
   color: var(--pl-color-accent);
   background: var(--pl-color-bg-surface);
@@ -4855,6 +4864,7 @@ button.jd-slot {
   width: 40px;
   height: 40px;
   font-family: var(--pl-font-display);
+  text-transform: uppercase;
   font-size: 1.25rem;
   color: var(--pl-color-text-on-accent);
   background: var(--pl-color-accent);
@@ -5266,7 +5276,10 @@ a.cl-filter {
   box-shadow: 3px 0 0 var(--pl-color-accent);
 }
 
-.is-dragging {
+/* The checklist chip or step being dragged (not the photo slider or chip rows, which use
+   is-dragging too). */
+.cs-chip.is-dragging,
+.cs-step.is-dragging {
   opacity: 0.35;
 }
 
@@ -5430,6 +5443,7 @@ body.is-dragging-cs * {
 
 .mn-big {
   font-family: var(--pl-font-display);
+  text-transform: uppercase;
   font-size: clamp(3rem, 2.4rem + 3vw, 4.5rem);
   line-height: 0.95;
   font-variant-numeric: tabular-nums;
@@ -5634,6 +5648,7 @@ body.is-dragging-cs * {
 
 .mn-item__cost b {
   font-family: var(--pl-font-display);
+  text-transform: uppercase;
   font-weight: 400;
   font-size: 1.25rem;
 }

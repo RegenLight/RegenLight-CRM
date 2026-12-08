@@ -436,6 +436,7 @@ img.is-mirrored {
 
 .r-total b {
   font-family: var(--pl-font-display);
+  text-transform: uppercase;
   font-weight: 400;
   font-size: 2rem;
   font-variant-numeric: tabular-nums;
@@ -506,6 +507,7 @@ img.is-mirrored {
 
 .r-tips b {
   font-family: var(--pl-font-display);
+  text-transform: uppercase;
   font-weight: 400;
   font-size: 1.5rem;
 }
@@ -577,6 +579,7 @@ img.is-mirrored {
 
 .r-pay__amount b {
   font-family: var(--pl-font-display);
+  text-transform: uppercase;
   font-weight: 400;
   font-size: clamp(2.5rem, 2rem + 2.4vw, 3.25rem);
   line-height: 1;

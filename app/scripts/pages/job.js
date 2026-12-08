@@ -828,6 +828,8 @@ export const jobPage = {
       // Nobody else on the team (or the list is admin-only): you can still put yourself on it.
       const crew = team.length ? team : [{ user_id: data.user.id, name: data.user.name, first_name: data.user.firstName, role: data.user.role ?? 'owner' }];
       Object.assign(state, { job, team: crew, business });
+      // Open while the job's being done; folded once it's finished (tap to read it).
+      checklistOpen = !['wrap', 'paid'].includes(stageOf(job));
       crew.forEach((m) => people.set(m.user_id, m));
     } catch (error) {
       el.innerHTML = `<section class="section"><p class="error-box">${esc(error.message || 'Couldn’t open the job.')}</p></section>`;
@@ -941,6 +943,7 @@ export const jobPage = {
         big: 'Restoration<br>complete',
         sub: `${job.clientName} · ${vehicleText(job.vehicle) || shortVehicle(job.vehicle)} · warranty starts today`,
         covered: async () => {
+          checklistOpen = false; // done: the checklist folds away
           await save(
             { status: 'completed', completedAt: now, workSeconds: elapsedSeconds(job, now.getTime()), timerStartedAt: null },
             'Job complete. Send them their results.',
@@ -1166,7 +1169,10 @@ export const jobPage = {
         if (await ask({ title: 'Mark as a no-show?', text: `${firstName(job.clientName) || 'The client'} wasn’t there for the job.`, yes: 'No-show', no: 'Go back' })) save({ status: 'no_show' }, 'Marked as a no-show.');
       } else if (what === 'reopen') save({ status: 'confirmed' }, 'Back on the schedule.');
       else if (what === 'reopen-day') {
-        if (await ask({ title: 'Back to job day?', text: 'Its payment and photos stay.', yes: 'Move back', no: 'Go back', tone: 'plain' })) save({ status: 'in_progress', completedAt: null, timerStartedAt: null });
+        if (await ask({ title: 'Back to job day?', text: 'Its payment and photos stay.', yes: 'Move back', no: 'Go back', tone: 'plain' })) {
+          checklistOpen = true;
+          save({ status: 'in_progress', completedAt: null, timerStartedAt: null });
+        }
       } else if (what === 'start') {
         save({ status: 'in_progress', startedAt: job.startedAt ?? now, timerStartedAt: now }, 'Timer started.');
         window.scrollTo(0, 0);

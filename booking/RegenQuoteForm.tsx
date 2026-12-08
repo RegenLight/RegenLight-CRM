@@ -1768,16 +1768,15 @@ export default function RegenQuoteForm(props: any) {
         sT
     )
 
-    const fDay = font(
-        dayFont,
-        { fontSize: 22, fontWeight: 700, lineHeight: "1em" },
-        sT
-    )
-    const fSlot = font(
-        slotFont,
-        { fontSize: 15, fontWeight: 700, lineHeight: "1em" },
-        sT
-    )
+    // Day numbers and times: always capitals (Anton on the site and in the CRM).
+    const fDay = {
+        ...font(dayFont, { fontSize: 22, fontWeight: 700, lineHeight: "1em" }, sT),
+        textTransform: "uppercase" as const,
+    }
+    const fSlot = {
+        ...font(slotFont, { fontSize: 15, fontWeight: 700, lineHeight: "1em" }, sT),
+        textTransform: "uppercase" as const,
+    }
     const fSched = font(
         scheduleLabelFont,
         {
