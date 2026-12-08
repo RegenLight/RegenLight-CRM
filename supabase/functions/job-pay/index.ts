@@ -2,7 +2,9 @@
 //
 //   POST { token, action: 'start', tip_cents }
 //     Makes (or reuses) a Stripe invoice for the job: the service, fog lights and tip as
-//     lines, on the client's Stripe customer. Returns what Stripe's card form needs.
+//     lines, on the client's Stripe customer. Returns what Stripe's payment forms need, and
+//     which ways to pay the invoice takes: card (with Apple Pay and Google Pay), and Klarna
+//     and Affirm when they're turned on in Stripe.
 //   POST { token, action: 'confirm' }
 //     After the card goes through: checks the invoice with Stripe and marks the job paid.
 //     (The stripe-webhook function does the same, in case the page is closed first.)
@@ -19,6 +21,11 @@ const ALLOWED_ORIGINS = new Set([
 ]);
 const TOKEN = /^[0-9a-f]{32}$/;
 const REUSABLE = new Set(['requires_payment_method', 'requires_confirmation', 'requires_action']);
+// Card covers Apple Pay and Google Pay. Klarna and Affirm only work once they're turned on in
+// the Stripe dashboard: if Stripe refuses them, invoices fall back to card only.
+const WITH_LATER = ['card', 'klarna', 'affirm'];
+let laterOff = false;
+const sameTypes = (a: string[] = [], b: string[]) => [...a].sort().join() === [...b].sort().join();
 
 function cors(req: Request) {
   const origin = req.headers.get('Origin') ?? '';
@@ -92,8 +99,10 @@ Deno.serve(async (req) => {
         return reply(409, { error: 'already_paid' });
       }
       const pi = old.payment_intent;
-      if (old.status === 'open' && job.stripe_invoice_tip_cents === tip && pi && REUSABLE.has(pi.status)) {
-        return reply(200, { client_secret: pi.client_secret, publishable_key: publishable, amount_cents: old.amount_due });
+      const types = old.payment_settings?.payment_method_types ?? ['card'];
+      const wanted = laterOff ? ['card'] : WITH_LATER;
+      if (old.status === 'open' && job.stripe_invoice_tip_cents === tip && pi && REUSABLE.has(pi.status) && sameTypes(types, wanted)) {
+        return reply(200, { client_secret: pi.client_secret, publishable_key: publishable, amount_cents: old.amount_due, methods: types });
       }
       if (old.status === 'open') await stripe('POST', `invoices/${old.id}/void`).catch(() => {});
       else if (old.status === 'draft') await stripe('DELETE', `invoices/${old.id}`).catch(() => {});
@@ -121,27 +130,43 @@ Deno.serve(async (req) => {
     // The invoice: one line per thing they're paying for.
     const { data: settings } = await admin.from('business_settings').select('fog_price_cents, business_name').maybeSingle();
     const fog = job.service === 'headfog' ? Math.min(settings?.fog_price_cents ?? 0, job.price_cents) : 0;
-    const invoice = await stripe('POST', 'invoices', {
-      customer: customerId,
-      collection_method: 'charge_automatically',
-      auto_advance: false,
-      pending_invoice_items_behavior: 'exclude',
-      description: `${settings?.business_name ?? 'Regen Light'}: Headlight Restoration${vehicle ? `, ${vehicle}` : ''}`,
-      metadata: { appointment_id: job.id, tip_cents: String(tip) },
-      payment_settings: { payment_method_types: ['card'] },
-    });
     const lines = [
       { amount: job.price_cents - fog, description: `Headlight Restoration${vehicle ? ` · ${vehicle}` : ''}` },
       fog > 0 && { amount: fog, description: 'Fog Light Restoration' },
       tip > 0 && { amount: tip, description: 'Tip' },
     ].filter(Boolean) as { amount: number; description: string }[];
-    for (const line of lines) {
-      await stripe('POST', 'invoiceitems', { customer: customerId, invoice: invoice.id, currency: 'usd', ...line });
+    // Make, fill and finalize the invoice for these ways to pay.
+    const build = async (types: string[]) => {
+      const invoice = await stripe('POST', 'invoices', {
+        customer: customerId,
+        collection_method: 'charge_automatically',
+        auto_advance: false,
+        pending_invoice_items_behavior: 'exclude',
+        description: `${settings?.business_name ?? 'Regen Light'}: Headlight Restoration${vehicle ? `, ${vehicle}` : ''}`,
+        metadata: { appointment_id: job.id, tip_cents: String(tip) },
+        payment_settings: { payment_method_types: types },
+      });
+      try {
+        for (const line of lines) {
+          await stripe('POST', 'invoiceitems', { customer: customerId, invoice: invoice.id, currency: 'usd', ...line });
+        }
+        return await stripe('POST', `invoices/${invoice.id}/finalize`, { auto_advance: false, expand: ['payment_intent'] });
+      } catch (error) {
+        await stripe('DELETE', `invoices/${invoice.id}`).catch(() => {});
+        throw error;
+      }
+    };
+    let methods = laterOff ? ['card'] : WITH_LATER;
+    let final;
+    try {
+      final = await build(methods);
+    } catch (error) {
+      if (methods.length === 1) throw error;
+      console.warn('job-pay: Klarna/Affirm not available, card only', (error as Error).message);
+      laterOff = true;
+      methods = ['card'];
+      final = await build(methods);
     }
-    const final = await stripe('POST', `invoices/${invoice.id}/finalize`, {
-      auto_advance: false,
-      expand: ['payment_intent'],
-    });
     await admin
       .from('appointments')
       .update({ stripe_invoice_id: final.id, stripe_invoice_tip_cents: tip })
@@ -150,6 +175,7 @@ Deno.serve(async (req) => {
       client_secret: final.payment_intent?.client_secret,
       publishable_key: publishable,
       amount_cents: final.amount_due,
+      methods,
     });
   } catch (error) {
     console.error('job-pay', error);

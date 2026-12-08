@@ -47,7 +47,18 @@ const ICON = {
   star: svg('M12 3l2.7 5.8 6.3.7-4.7 4.3 1.3 6.2L12 17l-5.6 3 1.3-6.2L3 9.5l6.3-.7z'),
   down: svg('M12 4v12M6 11l6 6 6-6M4 20h16', 16),
   back: svg('M15 5l-7 7 7 7'),
+  card: svg('M3 6h18v12H3zM3 10h18M7 15h4'),
 };
+
+/* Square logos for the ways to pay. */
+const LOGO = {
+  apple: '<span class="r-logo r-logo--apple"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#000" d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg></span>',
+  google: '<span class="r-logo r-logo--google"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg></span>',
+  klarna: '<span class="r-logo r-logo--klarna" aria-hidden="true">K.</span>',
+  affirm: '<span class="r-logo r-logo--affirm" aria-hidden="true">a</span>',
+  card: `<span class="r-logo r-logo--card">${svg('M3 6h18v12H3zM3 10h18M7 15h4')}</span>`,
+};
+const LATER = ['klarna', 'affirm'];
 
 /* ---------- reading the job ---------- */
 
@@ -136,7 +147,7 @@ async function fetchJob(token) {
 
 /* ---------- the page ---------- */
 
-const state = { side: null, step: 'bill', tip: null, other: '' };
+const state = { side: null, step: 'bill', tip: null, other: '', way: 'card' };
 let job = null;
 
 /** Before/after pairs by side, the side shown first leading. */
@@ -266,15 +277,58 @@ function payCard() {
   }
   const fog = j.fog_cents || 0;
   const parts = [`Restoration ${money(j.price_cents - fog)}`, fog && `Fog Lights ${money(fog)}`, tipCents() && `tip ${money(tipCents())}`].filter(Boolean);
+  const loading = job.sample ? sampleWay() : '<p class="r-small" data-show="pay-loading">Loading…</p>';
   return `<section class="r-card r-pay" aria-label="Secure checkout">
     <div class="r-card__head"><p class="r-eyebrow">Secure checkout</p>${back}</div>
     <div class="r-pay__amount"><b>${money(total)}</b><span>${esc(parts.join(' + '))}</span></div>
-    <div class="r-pay__element" id="pay-element">${job.sample ? sampleCardForm() : '<p class="r-small" data-show="pay-loading">Loading the secure card form…</p>'}</div>
+    ${ways()}
+    <div class="r-pay__element" id="pay-element">${loading}</div>
     <p class="r-error" role="alert" data-show="pay-error" hidden></p>
-    <button class="r-cta" type="button" data-pay${job.sample ? '' : ' disabled'}><span>Pay ${money(total)}</span><i>${ICON.lock}</i></button>
-    <p class="r-pay__secure">${ICON.lock} Secured by Stripe. Your card details go straight to Stripe, never to us.</p>
-    ${job.sample ? '<p class="r-small r-center">Sample page: no card is charged.</p>' : ''}
+    ${state.way === 'wallet' ? '' : `<button class="r-cta" type="button" data-pay${job.sample ? '' : ' disabled'}><span>${payLabel(total)}</span><i>${ICON.lock}</i></button>`}
+    <p class="r-pay__secure">${ICON.lock} Secured by Stripe. Your payment details go straight to Stripe, never to us.</p>
+    ${job.sample ? '<p class="r-small r-center">Sample page: nothing is charged.</p>' : ''}
   </section>`;
+}
+
+/** Which ways to pay the invoice takes (Klarna and Affirm only once Stripe has them on). */
+function laterTypes() {
+  const methods = job.sample ? ['card', ...LATER] : (checkout?.methods ?? []);
+  return LATER.filter((m) => methods.includes(m) && !checkout?.laterOff);
+}
+
+/** Our own row of ways to pay: Card · Apple / Google Pay · Pay over time. */
+function ways() {
+  const later = laterTypes();
+  if (state.way === 'later' && !later.length) state.way = 'card';
+  const tab = (way, logos, label) =>
+    `<button type="button" data-way="${way}" aria-pressed="${state.way === way}"><span class="r-ways__logos">${logos}</span><b>${label}</b></button>`;
+  return `<div class="r-ways" role="group" aria-label="How to pay">
+    ${tab('card', LOGO.card, 'Card')}
+    ${tab('wallet', LOGO.apple + LOGO.google, 'Apple / Google Pay')}
+    ${later.length ? tab('later', later.map((m) => LOGO[m]).join(''), 'Pay over time') : ''}
+  </div>`;
+}
+
+function payLabel(total) {
+  if (state.way !== 'later') return `Pay ${money(total)}`;
+  const pick = checkout?.picked ?? (laterTypes().length === 1 ? laterTypes()[0] : null);
+  return pick ? `Continue to ${pick === 'klarna' ? 'Klarna' : 'Affirm'}` : 'Continue';
+}
+
+/** The sample's stand-in for each way to pay (no Stripe needed). */
+function sampleWay() {
+  if (state.way === 'wallet') {
+    return `<div class="r-mock r-mock--wallet">
+      <button type="button" class="r-wallet" data-pay>Pay with ${LOGO.google.replace('r-logo ', 'r-logo r-logo--bare ')}<b>Pay</b></button>
+      <button type="button" class="r-wallet" data-pay>${LOGO.apple.replace('r-logo ', 'r-logo r-logo--bare ')}<b>Pay</b></button>
+    </div>`;
+  }
+  if (state.way === 'later') {
+    return `<div class="r-mock">
+      <p class="r-text">Split it into payments with Klarna or Affirm. You choose a plan on their page, then come straight back here.</p>
+    </div>`;
+  }
+  return sampleCardForm();
 }
 
 /** What Stripe's card form looks like on this page, drawn for the sample (no Stripe needed). */
@@ -372,7 +426,7 @@ async function callPay(body) {
   return res.json().catch(() => ({ error: 'bad_response' }));
 }
 
-let checkout = null; // { tip, stripe, elements }
+let checkout = null; // { tip, stripe, secret, amount, methods, way, elements, picked }
 let starting = null;
 
 function payError(text) {
@@ -382,7 +436,9 @@ function payError(text) {
   box.hidden = !text;
 }
 
-/** Puts Stripe's card form on the page (making the invoice first if the tip changed). */
+const RETURN_URL = () => `${location.origin}${location.pathname}?paid=1`;
+
+/** Makes the invoice (again if the tip changed), then shows the chosen way to pay. */
 async function startCheckout() {
   const tip = tipCents();
   if (!checkout || checkout.tip !== tip) {
@@ -396,31 +452,114 @@ async function startCheckout() {
       if (res.error === 'already_paid') return reload();
       if (!res.client_secret || !Stripe) {
         page.querySelector('[data-show="pay-loading"]')?.remove();
-        return payError(res.message || 'The card form didn’t load. Check your connection and try again.');
+        return payError(res.message || 'Checkout didn’t load. Check your connection and try again.');
       }
-      const stripe = Stripe(res.publishable_key);
-      checkout = { tip, stripe, elements: stripe.elements({ clientSecret: res.client_secret, appearance: APPEARANCE, fonts: FONTS }) };
+      checkout = {
+        tip,
+        stripe: Stripe(res.publishable_key),
+        secret: res.client_secret,
+        amount: res.amount_cents,
+        methods: res.methods ?? ['card'],
+      };
+      page.querySelector('.r-ways')?.insertAdjacentHTML('afterend', ways());
+      page.querySelector('.r-ways')?.remove();
     })()
-      .catch(() => payError('The card form didn’t load. Check your connection and try again.'))
+      .catch(() => payError('Checkout didn’t load. Check your connection and try again.'))
       .finally(() => (starting = null));
     await starting;
     if (!checkout || checkout.tip !== tip) return;
   }
+  mountWay();
+}
+
+/**
+ * One Stripe form per way to pay, each limited to just its own methods: no bank, no Link.
+ *   card    Stripe's card fields
+ *   wallet  the Apple Pay and Google Pay buttons (where the phone or browser has them)
+ *   later   Klarna and Affirm
+ */
+function mountWay() {
   const box = page.querySelector('#pay-element');
-  if (!box || box.dataset.mounted) return;
-  box.dataset.mounted = '1';
-  checkout.elements.getElement('payment')?.destroy();
-  const element = checkout.elements.create('payment', {
-    layout: 'tabs',
-    wallets: { applePay: 'auto', googlePay: 'auto' },
-    terms: { card: 'never' },
+  if (!box || !checkout || box.dataset.mounted === state.way) return;
+  box.dataset.mounted = state.way;
+  const way = state.way;
+  const types = way === 'later' ? laterTypes() : ['card'];
+  const elements = checkout.stripe.elements({
+    mode: 'payment',
+    amount: checkout.amount,
+    currency: 'usd',
+    paymentMethodTypes: types,
+    appearance: APPEARANCE,
+    fonts: FONTS,
   });
-  element.on('ready', () => {
+  Object.assign(checkout, { way, elements, picked: null });
+  const ready = () => {
     page.querySelector('[data-show="pay-loading"]')?.remove();
     const button = page.querySelector('[data-pay]');
     if (button) button.disabled = false;
+  };
+  if (way === 'wallet') {
+    const element = elements.create('expressCheckout', {
+      paymentMethods: { applePay: 'always', googlePay: 'always', link: 'never', paypal: 'never', amazonPay: 'never' },
+      buttonType: { googlePay: 'pay', applePay: 'plain' },
+      buttonTheme: { googlePay: 'white', applePay: 'white' },
+      buttonHeight: 52,
+      layout: { maxColumns: 1, maxRows: 2, overflow: 'never' },
+    });
+    element.on('ready', ({ availablePaymentMethods }) => {
+      ready();
+      if (!availablePaymentMethods || !Object.values(availablePaymentMethods).some(Boolean)) {
+        box.insertAdjacentHTML('beforeend', '<p class="r-small" data-show="no-wallet">Apple Pay and Google Pay aren’t set up in this browser. Open this page on your phone, or pay by card.</p>');
+      }
+    });
+    element.on('loaderror', () => {
+      ready();
+      payError('Apple Pay and Google Pay didn’t load. Pay by card instead.');
+    });
+    element.on('confirm', async (event) => {
+      payError('');
+      const { error } = await confirm();
+      if (error) {
+        event.paymentFailed?.({ reason: 'fail' });
+        return payError(error.message || 'The payment didn’t go through. Try again or pay by card.');
+      }
+      await finishPaid();
+    });
+    element.mount(box);
+    return;
+  }
+  const element = elements.create('payment', {
+    layout: 'tabs',
+    wallets: { applePay: 'never', googlePay: 'never' },
+    terms: { card: 'never' },
+  });
+  element.on('ready', ready);
+  element.on('change', (event) => {
+    if (way !== 'later' || !event.value?.type) return;
+    checkout.picked = event.value.type;
+    const label = page.querySelector('[data-pay] span');
+    if (label) label.textContent = payLabel();
+  });
+  element.on('loaderror', () => {
+    page.querySelector('[data-show="pay-loading"]')?.remove();
+    if (way === 'later') {
+      // Not open to this payment (amount, or not turned on): card only.
+      checkout.laterOff = true;
+      state.way = 'card';
+      render();
+      return payError('Pay over time isn’t available for this payment. Pay by card instead.');
+    }
+    payError('Checkout didn’t load. Check your connection and try again.');
   });
   element.mount(box);
+}
+
+/** Sends the payment to Stripe (Klarna and Affirm go to their page and come back). */
+async function confirm() {
+  const { elements, stripe, secret } = checkout;
+  const submitted = await elements.submit();
+  if (submitted.error) return submitted;
+  return stripe.confirmPayment({ elements, clientSecret: secret, confirmParams: { return_url: RETURN_URL() }, redirect: 'if_required' });
 }
 
 async function pay(button) {
@@ -432,17 +571,13 @@ async function pay(button) {
     page.querySelector('.r-card')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
     return;
   }
-  if (!checkout) return;
+  if (!checkout?.elements) return;
   button.disabled = true;
   const label = button.querySelector('span');
   const was = label.textContent;
-  label.textContent = 'Paying…';
+  label.textContent = state.way === 'later' ? 'One moment…' : 'Paying…';
   payError('');
-  const { error } = await checkout.stripe.confirmPayment({
-    elements: checkout.elements,
-    confirmParams: { return_url: `${location.origin}${location.pathname}?paid=1` },
-    redirect: 'if_required',
-  });
+  const { error } = await confirm();
   if (error) {
     payError(error.message || 'The payment didn’t go through. Try again or use another card.');
     label.textContent = was;
@@ -518,10 +653,6 @@ function render() {
     <footer class="r-section r-foot">
       ${months > 0 ? `<p><b>Your ${term} warranty.</b> If these lenses turn yellow again before ${esc(longDate(j.warranty_until))}, we’ll restore them one more time for free. That’s one free redo during the warranty. Cracks, deep chips and moisture inside the housing aren’t covered.</p>` : ''}
       ${b.footer ? `<p>${esc(b.footer)}</p>` : ''}
-      ${b.phone || b.website ? `<p class="r-foot__biz">${[
-        b.phone ? `<a href="tel:${esc(b.phone.replace(/[^\d+]/g, ''))}">${esc(b.phone)}</a>` : '',
-        b.website ? `<a href="${esc(b.website)}" target="_blank" rel="noopener">${esc(b.website.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''))}</a>` : '',
-      ].filter(Boolean).join(' · ')}</p>` : ''}
     </footer>
     <div class="r-legal">
       <p>© ${new Date().getFullYear()} ${esc(b.name || 'Regen Light')}. All rights reserved.</p>
@@ -624,6 +755,10 @@ page.addEventListener('click', (event) => {
     state.tip = el.dataset.tip === 'other' ? 'other' : Number(el.dataset.tip);
     render();
     if (state.tip === 'other') page.querySelector('#other-tip')?.focus();
+  } else if (el.dataset.way) {
+    if (state.way === el.dataset.way) return;
+    state.way = el.dataset.way;
+    render();
   } else if (el.hasAttribute('data-pay')) {
     pay(el);
   }
@@ -638,9 +773,14 @@ fetchJob(tokenFromUrl())
       job = result;
       render();
       // Back from the bank's card check: finish up.
-      if (back.has('payment_intent') && back.get('redirect_status') === 'succeeded' && !job.job.paid) {
+      if (back.has('payment_intent') && !job.job.paid) {
         history.replaceState(null, '', location.pathname);
-        finishPaid();
+        if (['succeeded', 'processing'].includes(back.get('redirect_status'))) finishPaid();
+        else {
+          state.step = 'checkout';
+          render();
+          payError('That payment didn’t go through. Try again or pick another way to pay.');
+        }
       }
     } else if (result.error === 'not_ready') {
       message('Almost there', 'Your results show here as soon as the job is finished.');

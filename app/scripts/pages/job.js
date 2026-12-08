@@ -1227,7 +1227,11 @@ export const jobPage = {
           ctx.toast(button.dataset.how === 'text' ? 'No phone number on this job.' : 'No email address on this job.', 'error');
           return;
         }
-        copy(state.message);
+        // Open the text or email app ourselves: saving "sent" redraws the page, and a link
+        // that's gone from the page before the browser follows it does nothing.
+        event.preventDefault();
+        copy(state.message, button.dataset.how === 'email' ? 'Opening your email app. The message is copied too.' : undefined);
+        window.location.href = button.getAttribute('href');
         if (!job.linkSentAt) save({ linkSentAt: now });
       } else if (what === 'unpay') {
         if (await ask({ title: 'Undo this payment?', text: 'The job goes back to unpaid.', yes: 'Undo payment', no: 'Keep it' })) save({ paidAt: null, paidCents: null, paidMethod: null, tipCents: 0 }, 'Payment removed.');
