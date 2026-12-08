@@ -234,8 +234,8 @@ export function schedule(data, now) {
   const active = data.jobs.filter((j) => ACTIVE.has(j.status));
   const todayJobs = active.filter((j) => j.start >= today && j.start < tomorrow);
   const weekJobs = active.filter((j) => j.start >= today && j.start < weekEnd);
-  // Waiting on you: website bookings nobody has confirmed yet.
-  const requests = active.filter((j) => j.status === 'scheduled' && j.end > now);
+  // New requests: bookings nobody has confirmed or offered other times for yet (Jobs → Requests).
+  const requests = active.filter((j) => jobStage(j, now) === 'requests');
   // Over, but never marked done (or still marked in progress).
   const toClose = active.filter((j) => OPEN.has(j.status) && j.end <= now);
   const unpaid = active.filter((j) => j.status === 'completed' && !j.paid);
