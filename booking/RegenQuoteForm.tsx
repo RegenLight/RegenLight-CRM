@@ -126,6 +126,7 @@ const RETIRED_TEXT: Record<string, RegExp> = {
     submitLabel: /^request my quote$/i,
     standardTierLabel: /^(compact to mid-?size|cars (&|and) small suvs)$/i,
     premiumTierLabel: /^truck ?\/ ?luxury ?\/ ?performance$/i,
+    agreementText: /I understand this service isn't free/i,
 }
 // Schedule wording from the version that also offered "Request a day"
 const RETIRED_SCHEDULE_TEXT: Record<string, RegExp> = {
@@ -502,9 +503,19 @@ async function fetchAvailability(
  * Every error message: text and a 1px border in the error color, on a 12% tint of it, so it
  * stands out (same as the CRM's error boxes).
  */
-/** The agreement's words, with each policy name linked to its page (when there is one). */
-function linkPolicies(text: string, links: [string, string | undefined][], color: string) {
+/** The agreement's words, with each policy name linked to its page (when there is one)
+ *  and the client's total in bold. */
+function linkPolicies(
+    text: string,
+    links: [string, string | undefined][],
+    color: string,
+    bold?: string
+) {
     let parts: React.ReactNode[] = [text]
+    if (bold && text.includes(bold)) {
+        const [before, ...rest] = text.split(bold)
+        parts = [before, <b key="total">{bold}</b>, rest.join(bold)]
+    }
     links.forEach(([words, url], i) => {
         if (!url) return
         parts = parts.flatMap((part) => {
@@ -3639,7 +3650,7 @@ export default function RegenQuoteForm(props: any) {
                                     {linkPolicies(agreementWords, [
                                         ["Terms of Service", termsUrl],
                                         ["Reschedule & Cancellation Policy", cancellationUrl],
-                                    ], c.accent)}
+                                    ], c.accent, `$${total}`)}
                                 </span>
                             </label>
                             <p
@@ -4200,7 +4211,7 @@ const DEFAULT_TEXT = {
     outOfAreaMessage:
         "We only book online in {cities}. Outside that? Text us your city at {phone} and we'll send you a custom quote.",
     agreementText:
-        "I agree to the Terms of Service and the Reschedule & Cancellation Policy. I understand this service isn't free: I'll pay {total} when the job is done, and nothing is due before then. The price changes only if I'm outside the service area, my vehicle details are wrong, or I add work, and I'll be told before work starts. If I don't pay, RegenLight may add late fees and take legal action to collect.",
+        "I agree to the Terms of Service and will pay {total} when the job is done. Unpaid balances may be sent to collections.",
 }
 const DEFAULT_LABELS = {
     year: "Year",
