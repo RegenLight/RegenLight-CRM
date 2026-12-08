@@ -119,7 +119,7 @@ export function vehicleTier(
 const RETIRED_TEXT: Record<string, RegExp> = {
     step3Subtitle: /condition sets .*price/i,
     step4Subtitle: /quote will be sent|text you to confirm and schedule/i,
-    finePrint: /based on .*lens condition|quotes are firm/i,
+    finePrint: /based on .*lens condition|quotes are firm|set by your vehicle, not lens condition/i,
     doneMessage:
         /firm quote|offer the next available appointment times|confirm a time on \{when\}/i,
     totalLabel: /^(starting|estimated) total$/i,
@@ -788,6 +788,7 @@ export default function RegenQuoteForm(props: any) {
         totalLabelFont,
         buttonFont,
         noteFont,
+        agreementFont,
         suggestionFont,
         suggestionHintFont,
         addressDropdown,
@@ -1793,6 +1794,14 @@ export default function RegenQuoteForm(props: any) {
         },
         sT
     )
+    // The booking agreement box: its own font, and its own size on phones if set.
+    const fAgree = font(
+        agreementFont,
+        { fontSize: 12, fontWeight: 500, lineHeight: "1.45em" },
+        compact && r.agreementSize > 0 ? 1 : sT
+    )
+    if (compact && r.agreementSize > 0) fAgree.fontSize = `${r.agreementSize}px`
+    const agreeBox = compact ? 20 : 22
     const fNote = font(
         noteFont,
         {
@@ -3597,7 +3606,7 @@ export default function RegenQuoteForm(props: any) {
                                     position: "relative",
                                     display: "flex",
                                     alignItems: "flex-start",
-                                    gap: 12,
+                                    gap: compact ? 10 : 12,
                                     cursor: "pointer",
                                 }}
                             >
@@ -3610,8 +3619,8 @@ export default function RegenQuoteForm(props: any) {
                                         position: "absolute",
                                         left: 0,
                                         top: 0,
-                                        width: 24,
-                                        height: 24,
+                                        width: agreeBox,
+                                        height: agreeBox,
                                         margin: 0,
                                         opacity: 0,
                                         cursor: "pointer",
@@ -3620,9 +3629,9 @@ export default function RegenQuoteForm(props: any) {
                                 <span
                                     aria-hidden="true"
                                     style={{
-                                        width: 24,
-                                        height: 24,
-                                        flex: "0 0 24px",
+                                        width: agreeBox,
+                                        height: agreeBox,
+                                        flex: `0 0 ${agreeBox}px`,
                                         boxSizing: "border-box",
                                         borderRadius: Math.min(z.radius, 6),
                                         border: s.agree
@@ -3636,15 +3645,15 @@ export default function RegenQuoteForm(props: any) {
                                     }}
                                 >
                                     {s.agree ? (
-                                        <Icon d={ICON.check} size={16} color={c.onAccent} width={2.4} />
+                                        <Icon d={ICON.check} size={agreeBox - 6} color={c.onAccent} width={2.4} />
                                     ) : null}
                                 </span>
                                 <span
                                     style={{
-                                        ...fNote,
+                                        ...fAgree,
                                         textTransform: tt("notes"),
                                         color: s.tried5 && !v.agree ? c.error : c.text,
-                                        paddingTop: 2,
+                                        paddingTop: 1,
                                     }}
                                 >
                                     {linkPolicies(agreementWords, [
@@ -3668,16 +3677,18 @@ export default function RegenQuoteForm(props: any) {
                             >
                                 {sendError || t.step4Error}
                             </p>
-                            <p
-                                style={{
-                                    ...fNote,
-                                    margin: 0,
-                                    textTransform: tt("notes"),
-                                    color: c.muted,
-                                }}
-                            >
-                                {t.finePrint}
-                            </p>
+                            {clean(t.finePrint) ? (
+                                <p
+                                    style={{
+                                        ...fNote,
+                                        margin: 0,
+                                        textTransform: tt("notes"),
+                                        color: c.muted,
+                                    }}
+                                >
+                                    {t.finePrint}
+                                </p>
+                            ) : null}
                         </div>
                     </div>
 
@@ -4202,8 +4213,7 @@ const DEFAULT_TEXT = {
     continueLabel: "Continue",
     submitLabel: "Request appointment",
     selectOptionLabel: "Select an option",
-    finePrint:
-        "Your price is set by your vehicle, not lens condition. Texts are about your appointment only. Reply STOP to opt out.",
+    finePrint: "Texts are about your appointment only. Reply STOP to opt out.",
     doneTitle: "Request received",
     doneMessage: "We'll {contact} you shortly to confirm your appointment on {when}.",
     sendErrorMessage:
@@ -4413,6 +4423,7 @@ const DEFAULT_VEHICLE_BAR = {
 }
 const DEFAULT_MOBILE = {
     breakpoint: 480,
+    agreementSize: 0, // px on phones; 0 = the Agreement font x Text Size
     headingScale: 0.82,
     textScale: 0.9,
     priceScale: 0.7,
@@ -4606,6 +4617,9 @@ addPropertyControls(RegenQuoteForm, {
     noteFont: fontControl("Notes & Errors", 12, "Medium", {
         lineHeight: "1.5em",
     }),
+    agreementFont: fontControl("Agreement", 12, "Medium", {
+        lineHeight: "1.45em",
+    }),
     suggestionFont: fontControl("Address List", 14, "SemiBold", {
         lineHeight: "1.3em",
     }),
@@ -4652,6 +4666,17 @@ addPropertyControls(RegenQuoteForm, {
                 max: 1,
                 step: 0.01,
                 displayStepper: true,
+            },
+            agreementSize: {
+                type: ControlType.Number,
+                title: "Agreement Size",
+                defaultValue: DEFAULT_MOBILE.agreementSize,
+                min: 0,
+                max: 20,
+                step: 0.5,
+                unit: "px",
+                displayStepper: true,
+                description: "0 = Agreement font × Text Size",
             },
             padding: num("Padding", DEFAULT_MOBILE.padding, 0, 60),
             paddingTop: {

@@ -184,7 +184,7 @@ const THEME = {
 // Same form, worded for staff booking on a customer's behalf
 const STAFF_TEXT = {
     step4Subtitle: "Where we'll meet the customer, and how they'd like to hear from us.",
-    finePrint: "Price follows the vehicle, same as the website.",
+    finePrint: "",
     submitLabel: "Save appointment",
     doneTitle: "Appointment saved",
     doneMessage: "Saved for {when}. Preferred contact: {contact}.",
