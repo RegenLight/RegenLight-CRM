@@ -302,7 +302,7 @@ function ways() {
 function sampleWay() {
   if (state.way === 'wallet') {
     return `<div class="r-mock r-mock--wallet">
-      <button type="button" class="r-wallet" data-pay>Pay with ${LOGO.google.replace('r-logo ', 'r-logo r-logo--bare ')}<b>Pay</b></button>
+      <button type="button" class="r-wallet" data-pay>${LOGO.google.replace('r-logo ', 'r-logo r-logo--bare ')}<b>Pay</b></button>
       <button type="button" class="r-wallet" data-pay>${LOGO.apple.replace('r-logo ', 'r-logo r-logo--bare ')}<b>Pay</b></button>
     </div>`;
   }
@@ -491,7 +491,7 @@ function mountForms() {
   const express = (elements, paymentMethods, onReady) => {
     const element = elements.create('expressCheckout', {
       paymentMethods: { applePay: 'never', googlePay: 'never', link: 'never', paypal: 'never', amazonPay: 'never', klarna: 'never', ...paymentMethods },
-      buttonType: { googlePay: 'pay', applePay: 'plain' },
+      buttonType: { googlePay: 'plain', applePay: 'plain' }, // the Google Pay and Apple Pay marks
       buttonHeight: 52,
       layout: { maxColumns: 1, maxRows: 0, overflow: 'never' },
     });
