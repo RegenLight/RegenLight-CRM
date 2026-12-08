@@ -19,7 +19,7 @@ import { esc, field, checkbox, panel, formError, saveButton, button, showError, 
 export const SECTIONS = [
   { id: 'business', label: 'Business', text: 'Name and contact, services and prices, branding.', live: true },
   { id: 'booking', label: 'Booking', text: 'Online booking, hours, days off and the cities you cover.', live: true },
-  { id: 'payments', label: 'Payments', text: 'Deposits, payment methods, tips and receipts.' },
+  { id: 'payments', label: 'Payments', text: 'Online payments, tips, and the other ways you take.', live: true },
   { id: 'messages', label: 'Messages', text: 'The texts the CRM fills in, and who hears about bookings.', live: true },
   { id: 'team', label: 'Team & workers', text: 'Invite people, set roles, turn access off.', live: true },
   { id: 'inventory', label: 'Inventory & checklist', text: 'Materials, stock and prices, and the steps on every job.', live: true },
@@ -42,11 +42,11 @@ export const settingsHome = {
                   <span class="settings-link__title">${esc(s.label)}</span>
                   <span class="settings-link__desc">${esc(s.text)}</span>
                 </span>
-                <span class="chip ${s.live ? 'chip--accent' : 'chip--muted'}">${s.live ? 'Live' : 'Saved for later'}</span>
+                ${s.live ? '' : '<span class="chip chip--muted">Saved for later</span>'}
               </a>
             </li>`).join('')}
         </ul>
-        <p class="field__hint">Live: changes the CRM and the booking form right away. Saved for later: kept now, used when that feature is connected.</p>
+        ${SECTIONS.every((s) => s.live) ? '' : '<p class="field__hint">Saved for later: kept now, used when that feature is connected.</p>'}
       </section>`;
   },
 };
@@ -145,30 +145,26 @@ const FORMS = {
   },
   payments: {
     title: 'Payments',
-    intro: 'Saved now, and used once card payments are connected.',
+    intro: 'Once a job’s done, the client pays on their results page by card, Apple Pay or Google Pay. It shows as Paid here by itself.',
     groups: [
       {
-        title: 'Collecting',
+        title: 'Tips',
         fields: [
-          { json: 'payments', key: 'collect', label: 'When customers pay', type: 'select', default: 'after', options: [['after', 'After the job'], ['deposit', 'Deposit when booking, rest after'], ['upfront', 'In full when booking']] },
-          { json: 'payments', key: 'deposit_percent', label: 'Deposit (%)', type: 'number', default: 25, min: 0, max: 100 },
+          { json: 'payments', key: 'tips', label: 'Ask for a tip', type: 'bool', default: true },
+          { json: 'payments', key: 'tip_presets', label: 'Tip choices (%)', default: '15, 20, 25', maxlength: 40, hint: 'Up to three, separated with commas.' },
+        ],
+      },
+      {
+        title: 'Other ways you take',
+        fields: [
           {
             json: 'payments',
             key: 'methods',
-            label: 'Payment methods you take',
+            label: 'When you mark a job paid',
             type: 'multi',
             default: ['card', 'cash'],
             options: [['card', 'Card'], ['cash', 'Cash'], ['check', 'Check'], ['zelle', 'Zelle'], ['venmo', 'Venmo'], ['cashapp', 'Cash App']],
           },
-        ],
-      },
-      {
-        title: 'Tips and receipts',
-        fields: [
-          { json: 'payments', key: 'tips', label: 'Ask for a tip', type: 'bool', default: true },
-          { json: 'payments', key: 'tip_presets', label: 'Tip choices (%)', default: '15, 20, 25', maxlength: 40, hint: 'Separate with commas.' },
-          { json: 'payments', key: 'receipts', label: 'Send receipts by', type: 'select', default: 'email', options: [['email', 'Email'], ['text', 'Text'], ['both', 'Email and text'], ['none', 'Don’t send']] },
-          { json: 'payments', key: 'refund_days', label: 'Refunds within (days)', type: 'number', default: 30, min: 0, max: 365 },
         ],
       },
     ],
