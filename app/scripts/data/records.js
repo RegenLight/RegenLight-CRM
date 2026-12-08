@@ -737,3 +737,65 @@ export async function getJobLabor(data, jobs) {
   const rows = await rpc('job_labor', { p_ids: jobs.map((j) => j.id) });
   return new Map(rows.map((r) => [r.id, r.labor_cents ?? 0]));
 }
+
+/* ---------- marketing (owner and admins) ---------- */
+
+const yearsAgo = (y, m = 0) => {
+  const d = new Date();
+  d.setFullYear(d.getFullYear() - y, d.getMonth() - m);
+  return d.toISOString();
+};
+const SAMPLE_MARKETING = [
+  ['Maria Lopez', 'maria@example.com', '9255550101', 3, 1, '2021 Toyota Camry'],
+  ['Devon Price', 'devon@example.com', '9255550102', 2, 9, '2017 Ford F-150'],
+  ['Kim Nguyen', '', '9255550103', 2, 2, '2015 Honda Civic'],
+  ['Chris Allen', 'chris@example.com', '', 1, 4, '2019 Tesla Model 3'],
+  ['Pat Morgan', 'pat@example.com', '9255550105', 0, 6, '2020 Jeep Wrangler'],
+  ['Sam Ortiz', 'sam.o@example.com', '9255550106', 0, 1, '2016 Lexus RX 350'],
+].map(([name, email, phone, y, m, car], i) => ({
+  id: `c-${i + 1}`, name, email: email || null, phone_digits: phone || null, opted_out: i === 5,
+  jobs: 1, last_service: yearsAgo(y, m), car, last_emailed: null, last_texted: null,
+}));
+let sampleSends = [];
+
+/** Clients you could reach, with their last service: [{ id, name, email, phone_digits, opted_out, jobs, last_service, car, last_emailed, last_texted }]. */
+export async function getMarketingClients(data) {
+  if (data.mode !== 'live') return SAMPLE_MARKETING.map((c) => ({ ...c }));
+  return rpc('marketing_clients');
+}
+
+/** Past sends with how many got each: [{ id, subject, created_at, emailed, failed }]. */
+export async function getMarketingSends(data) {
+  if (data.mode !== 'live') return [...sampleSends];
+  const rows = await rest('marketing_sends?select=id,subject,created_at,marketing_recipients(error)&order=created_at.desc&limit=20');
+  return rows.map((r) => ({
+    id: r.id,
+    subject: r.subject,
+    created_at: r.created_at,
+    emailed: r.marketing_recipients.filter((x) => !x.error).length,
+    failed: r.marketing_recipients.filter((x) => x.error).length,
+  }));
+}
+
+/** Sends one batch (up to 25). Returns { send_id, sent, failed, skipped, message }. */
+export async function sendMarketing(data, payload) {
+  if (data.mode !== 'live') {
+    const ids = payload.customer_ids ?? [];
+    const sent = SAMPLE_MARKETING.filter((c) => ids.includes(c.id) && c.email && !c.opted_out).length;
+    if (payload.action === 'send') {
+      const id = payload.send_id ?? `s-${Date.now()}`;
+      const had = sampleSends.find((s) => s.id === id);
+      if (had) had.emailed += sent;
+      else sampleSends = [{ id, subject: payload.draft.subject, created_at: new Date().toISOString(), emailed: sent, failed: 0 }, ...sampleSends];
+      return { send_id: id, sent, failed: 0, skipped: ids.length - sent, sample: true };
+    }
+    return { ok: true, to: data.user.email ?? 'you', sample: true };
+  }
+  return invoke('marketing', payload);
+}
+
+/** Notes that a client was texted from the Marketing tab. */
+export async function logMarketingText(data, customerId) {
+  if (data.mode !== 'live') return;
+  await rest('marketing_recipients', { method: 'POST', body: { customer_id: customerId, channel: 'text' }, headers: { Prefer: 'return=minimal' } });
+}

@@ -416,3 +416,45 @@ export function passwordReset(d: { business: Business; firstName: string; email?
   };
 }
 
+
+/* ───────────── To past clients: a message the owner wrote (Marketing tab) ───────────── */
+
+/** {first_name} in the owner's words becomes each client's first name ("there" if unknown). */
+export const personalize = (text: string, name: string) =>
+  String(text ?? '').replace(/\{\s*first[_ ]?name\s*\}/gi, first(name) || 'there');
+
+export function marketingEmail(d: {
+  business: Business;
+  clientName: string;
+  subject: string;
+  headline?: string | null;
+  message: string;
+  button?: { text: string; url: string } | null;
+  unsubscribeUrl: string;
+}): Email {
+  const subject = personalize(d.subject, d.clientName);
+  const message = personalize(d.message, d.clientName).trim();
+  const paragraphs = message.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
+  const heading = personalize(d.headline || d.subject, d.clientName);
+  return {
+    subject,
+    text: lines([
+      ...paragraphs.flatMap((p) => [p, '']),
+      d.button && `${d.button.text}: ${d.button.url}`,
+      '',
+      `${d.business.name || 'Regen Light'}`,
+      `Unsubscribe: ${d.unsubscribeUrl}`,
+    ]),
+    html: page({
+      preheader: paragraphs[0]?.slice(0, 120) ?? subject,
+      eyebrow: '',
+      heading,
+      sections: paragraphs.map((p) => para(p.replace(/\n/g, ' '), { color: '#f8f7ef', size: 16 })),
+      cta: d.button ? { text: d.button.text, href: d.button.url } : undefined,
+      footer: {
+        ...foot(d.business, `You’re getting this because ${d.business.name || 'we'} worked on your car.`),
+        unsubscribe: d.unsubscribeUrl,
+      },
+    }),
+  };
+}

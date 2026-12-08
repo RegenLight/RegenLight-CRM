@@ -20,6 +20,8 @@ export type Mail = {
   subject: string;
   text: string;
   html: string;
+  /** Extra headers, e.g. List-Unsubscribe on marketing emails. */
+  headers?: Record<string, string>;
 };
 
 const gmail = () => {
@@ -89,6 +91,7 @@ export async function sendMail(m: Mail): Promise<{ ok: true } | { ok: false; mes
         subject: m.subject,
         text: m.text,
         html,
+        headers: m.headers,
         attachments: images.map((i) => ({ filename: i.file, content: i.data, encoding: 'base64', cid: i.cid, contentDisposition: 'inline' as const })),
       });
       return { ok: true };
@@ -113,6 +116,7 @@ export async function sendMail(m: Mail): Promise<{ ok: true } | { ok: false; mes
       subject: m.subject,
       text: m.text,
       html,
+      headers: m.headers,
       attachments: images.length ? images.map((i) => ({ filename: i.file, content: i.data, content_id: i.cid })) : undefined,
     }),
   });

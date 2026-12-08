@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#010902">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>Email preferences · Regen Light</title>
+  <link rel="preload" href="/assets/fonts/anton-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/styles/tokens.css?v=20261208m">
+  <link rel="stylesheet" href="/styles/fonts.css?v=20261208m">
+  <link rel="stylesheet" href="/styles/results.css?v=20261208m">
+  <style>
+    .u-box { display: flex; flex-direction: column; gap: var(--pl-space-16); max-width: 480px; margin: 0 auto; padding: var(--pl-space-32) var(--pl-gutter); }
+    .u-box .r-cta { border: 0; cursor: pointer; font: inherit; }
+    .u-box .r-cta[disabled] { opacity: 0.6; }
+    .u-error { padding: 12px 14px; border: 1px solid var(--pl-color-danger, #d23235); background: rgba(210, 50, 53, 0.12); color: #ff5a5d; }
+  </style>
+</head>
+<body>
+  <header class="r-top">
+    <img class="r-top__logo" src="/assets/images/logo.svg" width="202" height="44" alt="Regen Light">
+  </header>
+  <main class="u-box" id="page" aria-live="polite"></main>
+  <script type="module">
+    import { config } from './config.js';
+    const page = document.getElementById('page');
+    const token = new URLSearchParams(location.search).get('t') ?? '';
+    const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+    const button = (text, ghost) => `<button class="r-cta${ghost ? ' r-cta--ghost' : ''}" type="button"><span>${esc(text)}</span></button>`;
+
+    async function call(body) {
+      const res = await fetch(`${config.crmUrl.replace(/\/+$/, '')}/functions/v1/marketing`, {
+        method: 'POST',
+        headers: { apikey: config.crmKey, 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.message || 'Something went wrong. Try again.');
+      return data;
+    }
+
+    function show(state, error = '') {
+      const done = state === 'out';
+      page.innerHTML = `
+        <h1 class="r-h1">${done ? 'You’re unsubscribed' : state === 'in' ? 'You’re back on the list' : 'Stop these emails?'}</h1>
+        <p class="r-text">${done ? 'You won’t get any more of these emails.' : state === 'in' ? 'Thanks. You’ll get our emails again.' : 'You won’t get news or reminders from us by email anymore.'}</p>
+        ${error ? `<p class="u-error" role="alert">${esc(error)}</p>` : ''}
+        ${state === 'ask' ? button('Unsubscribe') : done ? button('Resubscribe', true) : ''}`;
+      page.querySelector('button')?.addEventListener('click', async (e) => {
+        e.currentTarget.disabled = true;
+        try {
+          await call(state === 'ask' ? { unsubscribe: token } : { resubscribe: token });
+          show(state === 'ask' ? 'out' : 'in');
+        } catch (err) {
+          show(state, err.message);
+        }
+      });
+    }
+
+    if (!/^[0-9a-f-]{36}$/i.test(token)) {
+      page.innerHTML = '<h1 class="r-h1">This link isn’t complete</h1><p class="r-text">Use the Unsubscribe link at the bottom of the email.</p>';
+    } else {
+      show('ask');
+    }
+  </script>
+</body>
+</html>

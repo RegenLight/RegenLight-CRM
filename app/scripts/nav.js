@@ -58,6 +58,8 @@ export const NAV = [
       { id: 'materials', label: 'Materials' },
     ],
   },
+  // Owner and admins only (the tab is hidden for everyone else).
+  { id: 'marketing', label: 'Marketing', icon: 'mail-01', adminOnly: true },
   {
     id: 'app-settings',
     label: 'Settings',

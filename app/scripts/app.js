@@ -15,6 +15,7 @@ import {
 } from './data/auth.js';
 import { SETTINGS_PAGES, MOVED_SETTINGS } from './pages/settings.js';
 import { teamPage } from './pages/team.js';
+import { marketingPage } from './pages/marketing.js';
 import { profilePage } from './pages/profile.js';
 import { jobPage, picker, slider, STATUS, faces } from './pages/job.js';
 import { getStaffAvailability, notifyBooking, getBusiness } from './data/records.js';
@@ -684,6 +685,7 @@ const PAGES = {
   ...CLIENT_PAGES,
   ...MONEY_PAGES,
   'app-settings/team': teamPage,
+  marketing: marketingPage,
   profile: profilePage,
 };
 
@@ -823,6 +825,19 @@ function markCurrentNav(tab, section) {
 
 /* Desktop side bar footer: who's signed in and unread notifications. */
 function renderSidebarUser(data) {
+  // Tabs only the owner and admins use (Marketing).
+  NAV.filter((t) => t.adminOnly).forEach((t) => {
+    scrollerEl.querySelectorAll(`[data-tab="${t.id}"]`).forEach((link) => {
+      const group = link.closest('.tabbar__group') ?? link;
+      if (group.hidden === !data.user.isAdmin) return;
+      group.hidden = !data.user.isAdmin;
+      // After this script has finished loading (the tab bar's helpers are defined below).
+      requestAnimationFrame(() => {
+        layoutTabbar();
+        updateTabbarFades();
+      });
+    });
+  });
   const unread = data.unreadNotifications;
   const photo = document.querySelector('[data-user="initials"]');
   const inner = data.user.avatarUrl ? `<img class="avatar__img" src="${esc(data.user.avatarUrl)}" alt="">` : esc(data.user.initials);
@@ -852,7 +867,7 @@ function layoutTabbar() {
     scroller.style.removeProperty('--pl-nav-item-w');
     return;
   }
-  const items = scroller.querySelectorAll('.tabbar__item');
+  const items = scroller.querySelectorAll('.tabbar__group:not([hidden]) .tabbar__item');
   const style = getComputedStyle(scroller);
   const available = scroller.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
   const min = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--pl-nav-item-min')) || 72;

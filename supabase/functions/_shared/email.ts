@@ -202,11 +202,11 @@ export type Page = {
   heading: string;
   lead?: string;
   /** The big coloured block under the slant: the main fact (a day and time, "3 items"). */
-  block: { big: string; small?: string; tag?: string; /** small as typed (an email address), not in capitals */ plain?: boolean };
+  block?: { big: string; small?: string; tag?: string; /** small as typed (an email address), not in capitals */ plain?: boolean };
   /** Body html, in order. */
   sections: string[];
   cta?: { text: string; href: string };
-  footer: { business: string; phone?: string; website?: string; reason: string };
+  footer: { business: string; phone?: string; website?: string; reason: string; /** marketing: an unsubscribe link after the reason */ unsubscribe?: string };
 };
 
 export function page(o: Page) {
@@ -286,7 +286,7 @@ export function page(o: Page) {
           ${o.lead ? `<p style="margin:14px 0 0;${body(17, C.sage)}">${keep(esc(o.lead))}</p>` : ''}
         </td></tr>
 
-        <tr class="rl-ng"><td style="padding:0;line-height:0;font-size:0"><img src="cid:${t.slant}" width="598" height="40" alt="" style="display:block;width:100%;max-width:598px;height:auto;border:0"></td></tr>
+        ${o.block ? `<tr class="rl-ng"><td style="padding:0;line-height:0;font-size:0"><img src="cid:${t.slant}" width="598" height="40" alt="" style="display:block;width:100%;max-width:598px;height:auto;border:0"></td></tr>
         ${slant(t)}
         <tr><td bgcolor="${t.bg}" style="${fill(t.bg)};padding:0">${keep(
           (o.block.tag ? `<div style="margin:0 0 4px;${label(15, t.soft, 'line-height:1')}">${esc(o.block.tag)}</div>` : '') +
@@ -294,7 +294,7 @@ export function page(o: Page) {
             (o.block.small ? `<div style="margin:4px 0 0;${o.block.plain ? body(17, t.text, 'font-weight:700;line-height:1.2') : label(19, t.text, 'line-height:1')}">${o.block.plain && /@/.test(o.block.small) ? `<a href="mailto:${esc(o.block.small)}" style="color:${t.text};text-decoration:none">${esc(o.block.small)}</a>` : esc(o.block.small)}</div>` : ''),
           t.mode,
           { style: 'padding:24px 32px 24px', cls: 'rl-pad', div: true },
-        )}</td></tr>
+        )}</td></tr>` : ''}
 
         ${sections.length || o.cta ? `<tr><td class="rl-pad" style="padding:28px 32px 32px">
           ${sections.map((s, i) => `<div style="margin:${i ? '20px' : '0'} 0 0">${s}</div>`).join('')}
@@ -313,7 +313,7 @@ export function page(o: Page) {
         )}</td>
       </tr></table>
       <div style="height:1px;${fill(C.line)};margin:16px 0 14px;line-height:1px;font-size:0">&nbsp;</div>
-      <p style="margin:0;${body(12, C.dim, 'line-height:18px')}">${keep(esc(o.footer.reason))}</p>
+      <p style="margin:0;${body(12, C.dim, 'line-height:18px')}">${keep(esc(o.footer.reason) + (o.footer.unsubscribe ? ` <a href="${esc(o.footer.unsubscribe)}" style="color:${C.sage};text-decoration:underline">Unsubscribe</a>` : ''))}</p>
     </td></tr>
 
   </table>
