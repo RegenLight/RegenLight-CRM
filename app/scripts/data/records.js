@@ -530,7 +530,7 @@ export async function getSchedules(data) {
   const today = dayKey(new Date());
   const [hours, timeOff] = await Promise.all([
     rest('staff_hours?select=user_id,weekday,starts,ends&order=weekday'),
-    rest(`staff_time_off?select=id,user_id,starts_on,ends_on,kind,note&ends_on=gte.${today}&order=starts_on`),
+    rest(`staff_time_off?select=id,user_id,starts_on,ends_on,kind,note,status&ends_on=gte.${today}&order=starts_on`),
   ]);
   return { hours, timeOff };
 }
@@ -547,11 +547,22 @@ export async function saveHours(data, userId, rows) {
 
 export async function addTimeOff(data, row) {
   if (data.mode !== 'live') {
-    const saved = { ...row, id: `t-${Date.now()}` };
+    const saved = { status: ['owner', 'admin', 'manager'].includes(data.user.role) ? 'approved' : 'pending', ...row, id: `t-${Date.now()}` };
     sampleTimeOff.push(saved);
     return saved;
   }
-  const [saved] = await rest('staff_time_off?select=id,user_id,starts_on,ends_on,kind,note', { method: 'POST', body: row });
+  const [saved] = await rest('staff_time_off?select=id,user_id,starts_on,ends_on,kind,note,status', { method: 'POST', body: row });
+  return saved;
+}
+
+/** Approve or decline a time off request (owner, admins and managers). status: 'approved' | 'declined'. */
+export async function decideTimeOff(data, id, status) {
+  if (data.mode !== 'live') {
+    const t = sampleTimeOff.find((x) => x.id === id);
+    if (t) t.status = status;
+    return t;
+  }
+  const [saved] = await rest(`staff_time_off?id=eq.${encodeURIComponent(id)}&select=id,user_id,starts_on,ends_on,kind,note,status`, { method: 'PATCH', body: { status } });
   return saved;
 }
 

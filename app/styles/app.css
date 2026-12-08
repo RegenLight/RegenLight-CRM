@@ -5058,6 +5058,37 @@ button.jd-slot {
   color: var(--pl-color-text-secondary);
 }
 
+.sched__item .sched__tags {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.sched__item .tp-tag {
+  display: inline-flex;
+}
+
+.sched__item.is-declined {
+  opacity: 0.6;
+}
+
+.sched__item .sched__decide {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+}
+
+.sched__decide .jd-ghost {
+  min-height: 44px;
+  width: 100%;
+}
+
+.sched__requests {
+  margin-top: var(--pl-space-12);
+}
+
 .sched__form {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);

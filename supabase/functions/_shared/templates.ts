@@ -243,6 +243,80 @@ export function needsCoverage(d: {
   };
 }
 
+/* ───────────── To the team: an employee asked for time off ───────────── */
+
+export function timeOffRequest(d: {
+  business: Business;
+  name: string;
+  kind: string;
+  /** "Wed, Dec 24 – Fri, Dec 26" */
+  days: string;
+  count: number;
+  note: string | null;
+  /** Their jobs on those days, which someone else has to cover if it's approved */
+  jobs: { id: string; when: string; clientName: string; car: string }[];
+}): Email {
+  const n = d.jobs.length;
+  const link = `${PORTAL}#app-settings/team`;
+  return {
+    subject: `${d.name} asked for time off: ${d.days}`,
+    text: lines([
+      `${d.name} asked for ${d.kind.toLowerCase()} time off:`,
+      `${d.days} (${d.count} day${d.count === 1 ? '' : 's'})`,
+      d.note && `Note: ${d.note}`,
+      '',
+      n ? `${n === 1 ? 'This job needs' : `These ${n} jobs need`} someone else if you approve:` : 'They have no jobs on those days.',
+      ...d.jobs.map((j) => `• ${j.when} · ${j.clientName}${j.car ? ` · ${j.car}` : ''}\n  ${PORTAL}#jobs/upcoming/${j.id}`),
+      '',
+      `Approve or decline it: ${link}`,
+    ]),
+    html: page({
+      preheader: `${d.days}. ${n ? `${n} job${n === 1 ? '' : 's'} to cover.` : 'No jobs to cover.'}`,
+      eyebrow: 'Time off',
+      tone: 'amber',
+      tag: 'Request',
+      heading: `${first(d.name)} asked for time off`,
+      lead: `${d.kind}${d.note ? `: ${d.note}` : ''}. Approve or decline it in the CRM.`,
+      block: { tag: `${d.count} day${d.count === 1 ? '' : 's'}`, big: d.days, small: n ? `${n} job${n === 1 ? '' : 's'} to cover` : 'No jobs to cover' },
+      sections: n
+        ? [
+            para(n === 1 ? 'If you approve, this job needs someone else:' : `If you approve, these ${n} jobs need someone else:`),
+            list(d.jobs.map((j) => ({ title: j.when, sub: [j.clientName, j.car].filter(Boolean).join(' · '), tag: 'Cover', tagTone: 'amber', href: `${PORTAL}#jobs/upcoming/${j.id}` }))),
+          ]
+        : [],
+      cta: { text: 'Approve or decline', href: link },
+      footer: foot(d.business, 'Sent to the owner, admins and managers when someone on the team asks for time off.'),
+    }),
+  };
+}
+
+/* ───────────── To the employee: their time off was approved or declined ───────────── */
+
+export function timeOffDecided(d: { business: Business; firstName: string; approved: boolean; days: string; decidedBy: string }): Email {
+  return {
+    subject: `Time off ${d.approved ? 'approved' : 'declined'}: ${d.days}`,
+    text: lines([
+      `Hi ${d.firstName},`,
+      '',
+      d.approved ? `Your time off is approved: ${d.days}. You're off the schedule those days.` : `Your time off request for ${d.days} was declined. Talk to ${d.decidedBy} if you have questions.`,
+      '',
+      `${PORTAL}#app-settings/team`,
+    ]),
+    html: page({
+      preheader: d.approved ? `You're off ${d.days}.` : `Your request for ${d.days} was declined.`,
+      eyebrow: 'Time off',
+      tone: d.approved ? 'lime' : 'red',
+      tag: d.approved ? 'Approved' : 'Declined',
+      heading: d.approved ? 'Your time off is approved' : 'Your time off was declined',
+      lead: d.approved ? `You're off the schedule those days, ${d.firstName}.` : `Talk to ${d.decidedBy} if you have questions.`,
+      block: { tag: d.approved ? 'Off' : 'Declined', big: d.days, small: `By ${d.decidedBy}` },
+      sections: [],
+      cta: { text: 'Open the CRM', href: `${PORTAL}#app-settings/team` },
+      footer: foot(d.business, 'Sent when your time off request is approved or declined.'),
+    }),
+  };
+}
+
 /* ───────────── To the team: supplies running low ───────────── */
 
 export function materialsLow(d: {

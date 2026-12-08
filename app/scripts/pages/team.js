@@ -6,7 +6,7 @@
  * link opens the portal on "Set your password"; once saved, they're in.
  */
 import { rpc, invoke, photoUrl } from '../data/api.js';
-import { getSchedules, saveHours, addTimeOff, removeTimeOff } from '../data/records.js';
+import { getSchedules, saveHours, addTimeOff, removeTimeOff, decideTimeOff } from '../data/records.js';
 import { esc, field, panel, formError, saveButton, button, showError, busy, watchEdits, markSaved, avatar, ROLE_LABELS, ROLE_HELP, ask } from './ui.js';
 
 const day = (iso) => (iso ? new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '');
@@ -27,9 +27,23 @@ const KIND_TONE = { sick: 'red', vacation: 'sage', personal: 'sage', other: 'mut
 const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const dayText = (s) => new Date(`${s}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 
+// The owner, admins and managers book time off outright and decide requests.
+const decides = (me) => ['owner', 'admin', 'manager'].includes(me.role);
+
 function canSchedule(me, member) {
-  return member.active && (['owner', 'admin', 'manager'].includes(me.role) || member.user_id === me.id);
+  return member.active && (decides(me) || member.user_id === me.id);
 }
+
+const span = (t) => (t.starts_on === t.ends_on ? dayText(t.starts_on) : `${dayText(t.starts_on)} – ${dayText(t.ends_on)}`);
+const STATUS = {
+  pending: '<span class="tp-tag tp-tag--amber">Waiting</span>',
+  declined: '<span class="tp-tag tp-tag--muted">Declined</span>',
+};
+const decideButtons = (t, uid) => `
+            <span class="sched__decide">
+              <button class="jd-ghost" type="button" data-sched="decide" data-v="approved" data-id="${esc(t.id)}" data-uid="${esc(uid)}">Approve</button>
+              <button class="jd-ghost jd-ghost--danger" type="button" data-sched="decide" data-v="declined" data-id="${esc(t.id)}" data-uid="${esc(uid)}">Decline</button>
+            </span>`;
 
 function draftFrom(rows) {
   const days = {};
@@ -44,15 +58,10 @@ function draftFrom(rows) {
 
 const timeSelect = (value, attrs) => `<select class="field__input field__select" ${attrs}>${TIMES.map((t) => `<option value="${t}"${t === value ? ' selected' : ''}>${timeText(t)}</option>`).join('')}</select>`;
 
-function schedBlock(m, st) {
+function hoursBlock(m, st) {
   const draft = st.drafts.get(m.user_id);
-  const off = st.timeOff.filter((t) => t.user_id === m.user_id);
-  const kind = st.kinds.get(m.user_id) ?? 'vacation';
-  const today = ymd(new Date());
   const first = m.first_name || m.name;
   return `
-      <div class="sched" data-sched-for="${esc(m.user_id)}">
-        <div class="sched__h"><span>Works</span></div>
         <div class="jc-two" role="group" aria-label="${esc(first)} works">
           <button type="button" data-sched="mode" data-v="0" aria-pressed="${!draft.custom}">Business hours</button>
           <button type="button" data-sched="mode" data-v="1" aria-pressed="${draft.custom}">Set days & hours</button>
@@ -64,25 +73,72 @@ function schedBlock(m, st) {
             <button type="button" data-sched="day" data-d="${d}" aria-pressed="${day.on}">${name}</button>
             ${day.on ? `<div class="sched__times">${timeSelect(day.starts, `data-sched-time="starts" data-d="${d}" aria-label="${name} start"`)}<span>to</span>${timeSelect(day.ends, `data-sched-time="ends" data-d="${d}" aria-label="${name} end"`)}</div>` : '<span class="sched__off">Day off</span>'}
           </div>`;
-        }).join('')}</div>` : '<p class="sched__off">Can take any job the business is open for (Settings → Booking → Hours).</p>'}
-        ${button('Save hours', { action: 'save-hours', tone: 'primary', extra: ' data-sched="save-hours"' })}
+        }).join('')}</div>` : '<p class="sched__off">Any time the business is open.</p>'}
+        ${button('Save', { action: 'save-hours', tone: 'primary', extra: ' data-sched="save-hours"' })}`;
+}
 
-        <div class="sched__h"><span>Time off</span><span>${off.length ? `${off.length} coming up` : ''}</span></div>
-        ${off.length ? `<ul class="sched__list">${off.map((t) => `
-          <li class="sched__item">
-            <span class="tp-tag tp-tag--${KIND_TONE[t.kind] ?? 'muted'}">${esc(KINDS[t.kind] ?? t.kind)}</span>
-            <span><b>${esc(t.starts_on === t.ends_on ? dayText(t.starts_on) : `${dayText(t.starts_on)} – ${dayText(t.ends_on)}`)}</b>${t.note ? `<span>${esc(t.note)}</span>` : ''}</span>
-            <button class="jd-icon-btn" type="button" data-sched="del-off" data-id="${esc(t.id)}" aria-label="Remove this time off">×</button>
-          </li>`).join('')}</ul>` : '<p class="sched__off">Nothing booked off.</p>'}
+function offBlock(m, st, me) {
+  const off = st.timeOff.filter((t) => t.user_id === m.user_id);
+  const kind = st.kinds.get(m.user_id) ?? 'vacation';
+  const today = ymd(new Date());
+  const first = m.first_name || m.name;
+  const boss = decides(me);
+  return `
+        ${off.length ? `<ul class="sched__list">${off.map((t) => {
+          const status = t.status ?? 'approved';
+          const remove = boss || status !== 'approved'
+            ? `<button class="jd-icon-btn" type="button" data-sched="del-off" data-id="${esc(t.id)}" aria-label="${status === 'pending' && !boss ? 'Take back this request' : 'Remove this time off'}">×</button>`
+            : '<span></span>';
+          return `
+          <li class="sched__item${status === 'declined' ? ' is-declined' : ''}">
+            <span class="sched__tags"><span class="tp-tag tp-tag--${KIND_TONE[t.kind] ?? 'muted'}">${esc(KINDS[t.kind] ?? t.kind)}</span>${STATUS[status] ?? ''}</span>
+            <span><b>${esc(span(t))}</b>${t.note ? `<span>${esc(t.note)}</span>` : ''}</span>
+            ${remove}
+            ${boss && status === 'pending' ? decideButtons(t, m.user_id) : ''}
+          </li>`;
+        }).join('')}</ul>` : '<p class="sched__off">No time off coming up.</p>'}
         <div class="sched__form">
           <div class="jd-chips" role="group" aria-label="Kind of time off">${Object.entries(KINDS).map(([k, label]) => `<button type="button" data-sched="kind" data-k="${k}" aria-pressed="${kind === k}">${label}</button>`).join('')}</div>
           <label class="field"><span class="field__label">From</span><input class="field__input" type="date" min="${today}" value="${today}" data-off="from"></label>
           <label class="field"><span class="field__label">To</span><input class="field__input" type="date" min="${today}" value="${today}" data-off="to"></label>
-          <label class="field field--wide"><span class="field__label">Note (optional)</span><input class="field__input" maxlength="100" data-off="note" placeholder="e.g. Doctor’s appointment"></label>
-          <div class="sched__go">${button(`Book ${first} off`, { action: 'add-off', tone: 'primary', extra: ' data-sched="add-off"' })}</div>
+          <label class="field field--wide"><span class="field__label">Note (optional)</span><input class="field__input" maxlength="100" data-off="note"></label>
+          <div class="sched__go">${button(boss ? `Book ${first} off` : 'Send request', { action: 'add-off', tone: 'primary', extra: ' data-sched="add-off"' })}</div>
+        </div>`;
+}
+
+function schedBlock(m, st, me) {
+  const tab = st.tab.get(m.user_id) ?? 'hours';
+  const waiting = st.timeOff.filter((t) => t.user_id === m.user_id && t.status === 'pending').length;
+  return `
+      <div class="sched" data-sched-for="${esc(m.user_id)}">
+        <div class="jc-two sched__tabs" role="group" aria-label="${esc(m.first_name || m.name)}">
+          <button type="button" data-sched="tab" data-v="hours" aria-pressed="${tab === 'hours'}">Availability</button>
+          <button type="button" data-sched="tab" data-v="off" aria-pressed="${tab === 'off'}">Time off${waiting ? ` (${waiting})` : ''}</button>
         </div>
+        ${tab === 'hours' ? hoursBlock(m, st) : offBlock(m, st, me)}
         <p class="error-box sched__error" role="alert" hidden></p>
       </div>`;
+}
+
+/** Requests waiting on a decision, for the owner, admins and managers. */
+function requestsBlock(team, st, me) {
+  if (!decides(me)) return '';
+  const waiting = st.timeOff.filter((t) => t.status === 'pending');
+  if (!waiting.length) return '';
+  return `
+      <section class="section">
+        <h2 class="panel__title">Time off requests</h2>
+        <ul class="sched__list sched__requests">${waiting.map((t) => {
+          const m = team.find((x) => x.user_id === t.user_id);
+          return `
+          <li class="sched__item">
+            <span class="sched__tags"><span class="tp-tag tp-tag--${KIND_TONE[t.kind] ?? 'muted'}">${esc(KINDS[t.kind] ?? t.kind)}</span></span>
+            <span><b>${esc(m?.name ?? 'Someone')} · ${esc(span(t))}</b>${t.note ? `<span>${esc(t.note)}</span>` : ''}</span>
+            <span></span>
+            ${decideButtons(t, t.user_id)}
+          </li>`;
+        }).join('')}</ul>
+      </section>`;
 }
 
 function canManage(me, member) {
@@ -127,9 +183,7 @@ function memberCard(m, me, st) {
         </div>
       </div>
       ${manage}
-      ${st && canSchedule(me, m) ? `
-      <button class="jd-ghost sched__toggle" type="button" data-sched="open" aria-expanded="${st.open.has(m.user_id)}">${esc(st.open.has(m.user_id) ? 'Hide hours & time off' : 'Hours & time off')}</button>
-      ${st.open.has(m.user_id) ? schedBlock(m, st) : ''}` : ''}
+      ${st && canSchedule(me, m) ? schedBlock(m, st, me) : ''}
     </li>`;
 }
 
@@ -143,7 +197,7 @@ export const teamPage = {
     const root = outer.appendChild(document.createElement('div'));
     root.innerHTML = '<div class="section"><p class="empty-state">Loading the team…</p></div>';
     let team;
-    const st = { drafts: new Map(), timeOff: [], kinds: new Map(), open: new Set() };
+    const st = { drafts: new Map(), timeOff: [], kinds: new Map(), tab: new Map() };
     try {
       team = await rpc('team_list');
       try {
@@ -179,8 +233,9 @@ export const teamPage = {
         </form>`, {
         hint: 'They get an email with a link to set their own password. Once they’ve set it they’re on the team and can sign in. You never see or send their password.',
       }) : ''}
+      <div data-requests>${requestsBlock(team, st, me)}</div>
       <section class="section">
-        <h2 class="panel__title">Everyone</h2>
+        <h2 class="panel__title">Employees</h2>
         <ul class="member-list">${team.map((m) => memberCard(m, me, st)).join('')}</ul>
       </section>
       ${panel('Roles', `<dl class="role-list">${Object.entries(ROLE_HELP).map(([r, text]) => `<div><dt>${ROLE_LABELS[r]}</dt><dd>${esc(text)}</dd></div>`).join('')}</dl>`)}`;
@@ -241,6 +296,9 @@ export const teamPage = {
       if (img) fresh.querySelector('.avatar').innerHTML = img.outerHTML;
       li.replaceWith(fresh);
     };
+    const redrawRequests = () => {
+      root.querySelector('[data-requests]').innerHTML = requestsBlock(team, st, me);
+    };
     const schedError = (uid, message) => {
       const box = root.querySelector(`[data-sched-for="${CSS.escape(uid)}"] .sched__error`);
       if (!box) return;
@@ -251,14 +309,27 @@ export const teamPage = {
     root.addEventListener('click', async (event) => {
       const btn = event.target.closest('[data-sched]');
       if (!btn) return;
-      const uid = btn.closest('[data-member]').dataset.member;
+      const uid = btn.dataset.uid ?? btn.closest('[data-member]').dataset.member;
       const m = team.find((t) => t.user_id === uid);
       const draft = st.drafts.get(uid);
       const what = btn.dataset.sched;
-      if (what === 'open') {
-        if (st.open.has(uid)) st.open.delete(uid);
-        else st.open.add(uid);
+      if (what === 'tab') {
+        st.tab.set(uid, btn.dataset.v);
         redraw(uid);
+      } else if (what === 'decide') {
+        const status = btn.dataset.v;
+        btn.closest('.sched__decide').querySelectorAll('button').forEach((b) => { b.disabled = true; });
+        try {
+          await decideTimeOff(data, btn.dataset.id, status);
+          const t = st.timeOff.find((x) => x.id === btn.dataset.id);
+          if (t) t.status = status;
+          redraw(uid);
+          redrawRequests();
+          ctx.toast(`${status === 'approved' ? 'Approved' : 'Declined'}. ${m.first_name || m.name} gets an email.`);
+        } catch (error) {
+          btn.closest('.sched__decide').querySelectorAll('button').forEach((b) => { b.disabled = false; });
+          ctx.toast(error.message, 'error');
+        }
       } else if (what === 'mode') {
         draft.custom = btn.dataset.v === '1';
         redraw(uid);
@@ -297,7 +368,10 @@ export const teamPage = {
           const saved = await addTimeOff(data, { user_id: uid, starts_on: from, ends_on: to, kind: st.kinds.get(uid) ?? 'vacation', note: note || null });
           st.timeOff = [...st.timeOff, saved].sort((a, b) => a.starts_on.localeCompare(b.starts_on));
           redraw(uid);
-          ctx.toast(`${m.first_name || m.name} is off ${from === to ? dayText(from) : `${dayText(from)} – ${dayText(to)}`}. They show as unavailable for jobs then.`);
+          redrawRequests();
+          ctx.toast(saved.status === 'pending'
+            ? 'Request sent. You’ll get an email once it’s decided.'
+            : `${m.first_name || m.name} is off ${span(saved)}.`);
         } catch (error) {
           btn.disabled = false;
           schedError(uid, error.message);
@@ -308,6 +382,7 @@ export const teamPage = {
           await removeTimeOff(data, btn.dataset.id);
           st.timeOff = st.timeOff.filter((t) => t.id !== btn.dataset.id);
           redraw(uid);
+          redrawRequests();
         } catch (error) {
           btn.disabled = false;
           schedError(uid, error.message);
