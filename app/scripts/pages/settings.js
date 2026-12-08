@@ -9,9 +9,9 @@
  * security). Inventory is open to the whole team, since workers use up the materials.
  */
 import { rest } from '../data/api.js';
-import { forgetBusiness, sampleTemplates } from '../data/records.js';
+import { forgetBusiness, sampleTemplates, SAMPLE_STEPS, SAMPLE_MATERIALS } from '../data/records.js';
 import { TEMPLATES, WORDS, templateText } from '../data/templates.js';
-import { esc, field, checkbox, panel, formError, saveButton, button, showError, busy, watchEdits, markSaved, readOnlyNote, ask } from './ui.js';
+import { esc, field, checkbox, panel, formError, saveButton, button, showError, busy, watchEdits, markSaved, readOnlyNote, ask, titleCase } from './ui.js';
 
 /* ---------- the landing page ---------- */
 
@@ -486,17 +486,22 @@ const schedulingPage = {
 /* ---------- lists of rows: service areas and inventory ---------- */
 
 /**
- * One small form per row (edit in place, Save / Remove), and a blank one to add a row.
- * spec: { table, order, fields: [{ key, label, type, ... }], toRow(form), empty, canEdit(data) }
+ * One small form per row (edit in place, Save / Remove), then a button at the bottom that
+ * opens a blank one to add a row.
+ * spec: { table, order, fields: [{ key, label, type, ... }], toRow(form), empty, canEdit(data),
+ *         sample (rows to show before the CRM is connected) }
  */
+const sampleRows = {};
+
 function listPage(spec) {
   const page = {
     head: (data) => ({ eyebrow: 'Settings', title: spec.title, summary: spec.summary?.(data) }),
     async mount(root, data, ctx) {
       root.innerHTML = loading('Loading…');
       let rows;
+      const live = data.mode === 'live' || !spec.sample;
       try {
-        rows = await rest(`${spec.table}?select=*&order=${spec.order}`);
+        rows = live ? await rest(`${spec.table}?select=*&order=${spec.order}`) : (sampleRows[spec.table] ??= spec.sample());
       } catch (error) {
         root.innerHTML = failed(error);
         return;
@@ -511,17 +516,33 @@ function listPage(spec) {
               : field({ ...f, name: f.key, value: r ? spec.show?.(f, r[f.key]) ?? r[f.key] ?? '' : f.default ?? '', disabled: !editable }))).join('')}
           </div>
           ${formError()}
-          ${editable ? `<div class="form__actions">${r ? `${saveButton('Save')}${button('Remove', { action: 'remove-row', tone: 'quiet' })}` : saveButton(spec.addLabel)}</div>` : ''}
+          ${editable ? `<div class="form__actions">${r ? `${saveButton('Save')}${button('Remove', { action: 'remove-row', tone: 'quiet' })}` : `${saveButton(spec.addLabel)}${button('Cancel', { action: 'cancel-add', tone: 'quiet' })}`}</div>` : ''}
         </form>`;
       root.innerHTML = `
         ${editable ? '' : `<div class="section">${readOnlyNote(data)}</div>`}
         ${spec.intro ? `<div class="section"><p class="field__hint">${esc(spec.intro)}</p></div>` : ''}
-        ${editable ? panel(spec.addTitle, rowForm(null)) : ''}
         <section class="section">
           <h2 class="panel__title">${esc(spec.listTitle)}</h2>
           ${rows.length ? `<div class="row-forms">${rows.map((r) => `<div class="panel panel--row${spec.flag?.(r) ? ' is-flagged' : ''}">${rowForm(r)}</div>`).join('')}</div>` : `<p class="empty-state">${esc(spec.empty)}</p>`}
-        </section>`;
+        </section>
+        ${editable ? `
+          <div class="section add-row" data-add-row>${button(`+ ${spec.addTitle}`, { action: 'open-add', tone: 'quiet' })}</div>
+          <div data-add-form hidden>${panel(spec.addTitle, rowForm(null))}</div>` : ''}`;
       watchEdits(root);
+      // The add form stays closed until you ask for it.
+      const addRow = root.querySelector('[data-add-row]');
+      const addForm = root.querySelector('[data-add-form]');
+      root.querySelector('[data-action="open-add"]')?.addEventListener('click', () => {
+        addRow.hidden = true;
+        addForm.hidden = false;
+        addForm.querySelector('input:not([type="hidden"])')?.focus();
+      });
+      root.querySelector('[data-action="cancel-add"]')?.addEventListener('click', () => {
+        addForm.querySelector('form').reset();
+        addForm.querySelector('form').removeAttribute('data-dirty');
+        addForm.hidden = true;
+        addRow.hidden = false;
+      });
 
       root.querySelectorAll('.row-form').forEach((form) => {
         const id = form.dataset.id;
@@ -536,7 +557,11 @@ function listPage(spec) {
           showError(form, '');
           const done = busy(form, id ? 'Saving…' : 'Adding…');
           try {
-            if (id) await rest(`${spec.table}?id=eq.${id}`, { method: 'PATCH', body });
+            if (!live) {
+              const list = sampleRows[spec.table];
+              if (id) Object.assign(list.find((r) => String(r.id) === id), body);
+              else list.push({ ...body, id: `new-${Date.now().toString(36)}` });
+            } else if (id) await rest(`${spec.table}?id=eq.${id}`, { method: 'PATCH', body });
             else await rest(spec.table, { method: 'POST', body });
             ctx.toast(id ? 'Saved.' : 'Added.');
             markSaved(form);
@@ -552,7 +577,8 @@ function listPage(spec) {
           if (!(await ask({ title: `Remove ${name}?`, yes: 'Remove', no: 'Keep it' }))) return;
           const done = busy(form, 'Removing…');
           try {
-            await rest(`${spec.table}?id=eq.${id}`, { method: 'DELETE' });
+            if (live) await rest(`${spec.table}?id=eq.${id}`, { method: 'DELETE' });
+            else sampleRows[spec.table] = sampleRows[spec.table].filter((r) => String(r.id) !== id);
             ctx.toast('Removed.');
             if (spec.after) await spec.after(ctx);
             page.mount(root, data, ctx);
@@ -632,23 +658,24 @@ const inventoryPage = listPage({
   columns: 4,
   addTitle: 'Add a material',
   addLabel: 'Add material',
+  sample: () => SAMPLE_MATERIALS.map((m) => ({ ...m, buy_url: null })),
   listTitle: 'Materials',
   empty: 'No materials added yet.',
   fields: [
     { key: 'name', label: 'Name', required: true, maxlength: 80, wide: true },
     { key: 'unit', label: 'Unit', default: 'each', maxlength: 20 },
-    { key: 'on_hand', label: 'On hand', type: 'number', min: 0, step: 'any', inputmode: 'decimal', default: 0 },
+    { key: 'on_hand', label: 'On hand', type: 'number', min: 0, step: 'any', inputmode: 'decimal', default: 0, hint: 'Single ones, not packs' },
     { key: 'reorder_at', label: 'Reorder at', type: 'number', min: 0, step: 'any', inputmode: 'decimal', default: 0 },
     { key: 'kind', label: 'On a job', type: 'select', default: 'item', options: [['item', 'Still has more / Finished it'], ['wear', 'Still good / Trashed'], ['count', 'Count how many (discs)']] },
-    { key: 'price_cents', label: 'Price you pay', type: 'money', default: '0.00', hint: 'Per pack if counted, else each' },
-    { key: 'per_pack', label: 'How many in a pack', type: 'number', min: 1, step: 1, inputmode: 'numeric', default: 1, hint: 'Counted materials only' },
     { key: 'buy_url', label: 'Where to buy it', type: 'url', maxlength: 1000, wide: true, placeholder: 'amazon.com/…', hint: 'Adds a Reorder button to the running-low email' },
+    { key: 'per_pack', label: 'How many in a pack', type: 'number', min: 1, step: 1, inputmode: 'numeric', default: 1, hint: 'Wool pads: 3. Discs: 50' },
+    { key: 'price_cents', label: 'Price for the pack', type: 'money', default: '0.00' },
   ],
-  show: (f, v) => (f.type === 'money' ? (Number(v) / 100).toFixed(2) : v),
+  show: (f, v) => (f.key === 'name' ? titleCase(v) : f.type === 'money' ? (Number(v) / 100).toFixed(2) : v),
   flag: (r) => Number(r.on_hand) <= Number(r.reorder_at),
   badge: (r) => (r && Number(r.on_hand) <= Number(r.reorder_at) ? '<p class="chip chip--warning">Reorder</p>' : ''),
   toRow: (form) => ({
-    name: text(form, 'name', 'name', { required: true }),
+    name: titleCase(text(form, 'name', 'name', { required: true })),
     unit: text(form, 'unit', 'unit') || 'each',
     on_hand: amount(form, 'on_hand', 'on hand'),
     reorder_at: amount(form, 'reorder_at', 'reorder at'),
@@ -676,37 +703,43 @@ function itemCostLine(m) {
   const done = (m.cars_per_unit ?? []).filter((n) => n > 0);
   const cars = done.length ? done.reduce((a, n) => a + n, 0) / done.length : m.est_cars || 20;
   const basis = done.length ? `from ${done.length} finished` : 'your first guess';
-  return `Lasts about ${Math.round(cars)} cars (${basis}) · $${(m.price_cents / Math.max(1, cars) / 100).toFixed(2)}/car`;
+  const one = m.price_cents / Math.max(1, m.per_pack);
+  return `Lasts about ${Math.round(cars)} cars (${basis}) · $${(one / Math.max(1, cars) / 100).toFixed(2)}/car`;
 }
 
-function itemForm(m, locked, { isNew = false, forStep = null } = {}) {
+function itemForm(m, locked, { isNew = false, forStep = null, usedIn = null } = {}) {
   const dis = locked ? ' disabled' : '';
   const count = m.kind === 'count';
+  const where = usedIn == null ? '' : usedIn.length
+    ? `<p class="cs-item__used">On ${usedIn.map(esc).join(', ')}</p>`
+    : '<p class="cs-item__used cs-item__used--loose">Not on any step, so jobs don’t track it</p>';
   return `
-    <form class="form cs-item${isNew ? ' cs-item--new' : ''}" data-item="${esc(m.id ?? '')}"${forStep != null ? ` data-for-step="${forStep}"` : ''} novalidate>
-      ${isNew ? '' : `<p class="cs-item__cost">${esc(itemCostLine(m))}</p>`}
+    <form class="form cs-item${isNew ? ' cs-item--new' : ''}${usedIn && !usedIn.length ? ' is-loose' : ''}" data-item="${esc(m.id ?? '')}"${forStep != null ? ` data-for-step="${forStep}"` : ''} novalidate>
+      ${isNew ? '<h3 class="cs-item__title">New item</h3>' : `<p class="cs-item__cost">${esc(itemCostLine(m))}</p>${where}`}
       <div class="form-grid cs-item__grid">
         <label class="field field--wide"><span class="field__label">Item</span>
-          <input class="field__input" name="name" maxlength="80" value="${esc(m.name)}" placeholder="Alcohol spray" required${dis}></label>
+          <input class="field__input" name="name" maxlength="80" value="${esc(titleCase(m.name))}" placeholder="Alcohol Spray" required${dis}></label>
         <label class="field field--wide"><span class="field__label">On a job, it’s</span>
           <select class="field__input field__select" name="kind"${dis}>${LOG_WAYS.map(([v, t]) => `<option value="${v}"${v === m.kind ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
         <label class="field"><span class="field__label">Unit</span>
-          <input class="field__input" name="unit" maxlength="20" value="${esc(m.unit ?? '')}" placeholder="${count ? 'disc' : 'bottle, refill, pad, towel'}"${dis}></label>
-        <label class="field"><span class="field__label">Price you pay</span>
-          <span class="field__money"><input class="field__input field__input--money" name="price" type="number" inputmode="decimal" step="0.01" min="0" value="${(Number(m.price_cents) / 100).toFixed(2)}"${dis}></span>
-          <span class="field__hint" data-hint="price">${count ? 'For one pack' : 'For one full bottle, refill or pad'}</span></label>
-        <label class="field" data-show="count"${count ? '' : ' hidden'}><span class="field__label">How many in a pack</span>
-          <input class="field__input" name="per_pack" type="number" inputmode="numeric" min="1" step="1" value="${Number(m.per_pack) || 1}"${dis}></label>
+          <input class="field__input" name="unit" maxlength="20" value="${esc(m.unit ?? '')}" placeholder="${count ? 'disc' : 'bottle'}"${dis}>
+          <span class="field__hint" data-hint="unit">${count ? 'disc, sheet' : 'bottle, pad, roll, towel'}</span></label>
         <label class="field" data-show="item"${count ? ' hidden' : ''}><span class="field__label">Cars one lasts</span>
           <input class="field__input" name="est_cars" type="number" inputmode="numeric" min="1" step="1" value="${Number(m.est_cars) || 20}"${dis}>
           <span class="field__hint">A first guess. Finishing a few makes it exact.</span></label>
         <label class="field"><span class="field__label">On hand</span>
-          <input class="field__input" name="on_hand" type="number" inputmode="decimal" min="0" step="any" value="${Number(m.on_hand) || 0}"${dis}></label>
+          <input class="field__input" name="on_hand" type="number" inputmode="decimal" min="0" step="any" value="${Number(m.on_hand) || 0}"${dis}>
+          <span class="field__hint">Single ones, not packs</span></label>
         <label class="field"><span class="field__label">Reorder at</span>
           <input class="field__input" name="reorder_at" type="number" inputmode="decimal" min="0" step="any" value="${Number(m.reorder_at) || 0}"${dis}></label>
         <label class="field field--wide"><span class="field__label">Where to buy it</span>
           <input class="field__input" name="buy_url" type="url" maxlength="1000" value="${esc(m.buy_url ?? '')}" placeholder="amazon.com/…" autocomplete="off" autocapitalize="off" spellcheck="false"${dis}>
           <span class="field__hint">Adds a Reorder button to the running-low email</span></label>
+        <label class="field"><span class="field__label">How many in a pack</span>
+          <input class="field__input" name="per_pack" type="number" inputmode="numeric" min="1" step="1" value="${Number(m.per_pack) || 1}"${dis}>
+          <span class="field__hint">Wool pads: 3. Discs: 50</span></label>
+        <label class="field"><span class="field__label">Price for the pack</span>
+          <span class="field__money"><input class="field__input field__input--money" name="price" type="number" inputmode="decimal" step="0.01" min="0" value="${(Number(m.price_cents) / 100).toFixed(2)}"${dis}></span></label>
       </div>
       ${formError()}
       ${locked ? '' : `<div class="form__actions">${isNew
@@ -725,7 +758,7 @@ function readItem(form) {
   };
   const kind = form.kind.value;
   return {
-    name,
+    name: titleCase(name),
     kind,
     unit: form.unit.value.trim() || (kind === 'count' ? 'each' : kind === 'wear' ? 'pad' : 'bottle'),
     price_cents: Math.round(num('price', 'the price') * 100),
@@ -737,86 +770,183 @@ function readItem(form) {
   };
 }
 
+/*
+ * Two tabs:
+ *   Steps   the order a job goes in, and which items each step logs. Drag a step by its
+ *           handle to reorder it; drag an item from "Your items" onto a step to log it there,
+ *           between steps to move it, or back onto "Your items" to take it off. Tapping works
+ *           too: "+ Add item" on a step, × on an item.
+ *   Items   every item: what it costs, how many come in a pack, where to buy it, how many
+ *           are on the shelf. "+ New item" at the bottom opens the form.
+ * An item no step logs is flagged in both tabs, so nothing you buy goes untracked.
+ */
+const sampleChecklist = { steps: null, items: null };
+let checklistListeners = null;
+
+/** Where the page reads and saves: the database, or (before it's connected) the sample. */
+function checklistStore(data) {
+  if (data.mode === 'live') {
+    return {
+      async load() {
+        const [row, mats] = await Promise.all([loadSettings(), rest(`materials?select=${ITEM_COLS}&order=sort,name`)]);
+        return { steps: Array.isArray(row.job_steps) ? row.job_steps : [], items: mats };
+      },
+      async saveSteps(steps) {
+        const [saved] = await rest('business_settings?id=eq.true', { method: 'PATCH', body: { job_steps: steps } });
+        if (!saved) throw new Error('Only the owner and admins can change this.');
+      },
+      async saveItem(id, body) {
+        const [row] = await rest(`materials?id=eq.${id}&select=${ITEM_COLS}`, { method: 'PATCH', body });
+        return row;
+      },
+      async addItem(body) {
+        const [row] = await rest(`materials?select=${ITEM_COLS}`, { method: 'POST', body });
+        return row;
+      },
+      removeItem: (id) => rest(`materials?id=eq.${id}`, { method: 'DELETE' }),
+    };
+  }
+  sampleChecklist.steps ??= SAMPLE_STEPS.map((st) => ({ ...st, materials: [...st.materials] }));
+  sampleChecklist.items ??= SAMPLE_MATERIALS.map((m) => ({ ...m }));
+  const copy = () => ({ steps: sampleChecklist.steps.map((st) => ({ ...st, materials: [...st.materials] })), items: sampleChecklist.items.map((m) => ({ ...m })) });
+  return {
+    load: async () => copy(),
+    async saveSteps(steps) {
+      sampleChecklist.steps = steps.map((st) => ({ ...st, materials: [...st.materials] }));
+    },
+    async saveItem(id, body) {
+      sampleChecklist.items = sampleChecklist.items.map((m) => (m.id === id ? { ...m, ...body } : m));
+      return sampleChecklist.items.find((m) => m.id === id);
+    },
+    async addItem(body) {
+      const row = { cars_on_current: 0, cars_per_unit: [], ...body, id: `s-new-${Date.now().toString(36)}` };
+      sampleChecklist.items.push(row);
+      return row;
+    },
+    async removeItem(id) {
+      sampleChecklist.items = sampleChecklist.items.filter((m) => m.id !== id);
+    },
+  };
+}
+
+const GRIP = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><g fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></g></svg>';
+
 const checklistPage = {
   head: () => ({
     eyebrow: 'Settings',
     title: 'Job checklist',
-    summary: 'The steps on every job and the items each step logs, so you know what each car used and what it cost.',
+    summary: 'The steps on every job, in order, and the items each one logs.',
   }),
   async mount(root, data, ctx) {
     root.innerHTML = loading('Loading…');
+    const store = checklistStore(data);
     let steps;
     let items;
     try {
-      const [row, mats] = await Promise.all([loadSettings(), rest(`materials?select=${ITEM_COLS}&order=sort,name`)]);
-      steps = (Array.isArray(row.job_steps) ? row.job_steps : []).map((st) => ({ ...st, materials: [...(st.materials ?? [])] }));
-      items = mats;
+      ({ steps, items } = await store.load());
+      steps = steps.map((st) => ({ ...st, materials: [...(st.materials ?? [])] }));
     } catch (error) {
       root.innerHTML = failed(error);
       return;
     }
     const locked = !data.user.isAdmin;
-    let newFor = null; // a step index (or 'list') with its "new item" form open
+    let tab = sessionStorage.getItem('checklist-tab') === 'items' ? 'items' : 'steps';
+    let picking = null; // the step whose "+ Add item" list is open
+    let newFor = null; // a step index, or 'list', with the new-item form open
 
-    const chips = (st, i) => `
-      <div class="cs-chips">
-        ${items.map((m) => `<button class="cs-chip" type="button" data-cs="toggle-item" data-i="${i}" data-id="${esc(m.id)}" aria-pressed="${st.materials.includes(m.id)}"${locked ? ' disabled' : ''}>${esc(m.name)}</button>`).join('')}
-        ${locked ? '' : `<button class="cs-chip cs-chip--new" type="button" data-cs="new-item" data-i="${i}">+ New item</button>`}
+    const item = (id) => items.find((m) => m.id === id);
+    const usedIn = (id) => steps.filter((st) => st.materials.includes(id));
+    const untracked = () => items.filter((m) => !usedIn(m.id).length);
+    const group = (fog) => steps.map((st, i) => (Boolean(st.fog) === fog ? i : -1)).filter((i) => i >= 0);
+    const name = (m) => esc(titleCase(m.name));
+
+    const stepItems = (st, i) => `
+      <div class="cs-chips cs-drop" data-step-items="${i}">
+        ${st.materials.map(item).filter(Boolean).map((m) => `
+          <span class="cs-chip cs-chip--on" data-drag="item" data-id="${esc(m.id)}" data-from="${i}">
+            <span>${name(m)}</span>
+            ${locked ? '' : `<button class="cs-chip__x" type="button" data-cs="take-off" data-i="${i}" data-id="${esc(m.id)}" aria-label="Take ${esc(titleCase(m.name))} off this step">×</button>`}
+          </span>`).join('')}
+        ${locked ? '' : `<button class="cs-chip cs-chip--new" type="button" data-cs="pick" data-i="${i}" aria-expanded="${picking === i}">+ Add item</button>`}
       </div>
+      ${picking === i ? `
+        <div class="cs-pick">
+          <p class="cs-step__logs">Tap to add:</p>
+          <div class="cs-chips">
+            ${items.filter((m) => !st.materials.includes(m.id)).map((m) => `<button class="cs-chip" type="button" data-cs="add-to" data-i="${i}" data-id="${esc(m.id)}">${name(m)}</button>`).join('')}
+            <button class="cs-chip cs-chip--new" type="button" data-cs="new-item" data-i="${i}">+ New item</button>
+          </div>
+        </div>` : ''}
       ${newFor === i ? itemForm(NEW_ITEM, false, { isNew: true, forStep: i }) : ''}`;
 
-    const stepCard = (st, i, group) => {
-      const first = group[0] === i;
-      const last = group[group.length - 1] === i;
+    const stepCard = (st, i, g) => `
+      <div class="panel cs-step" data-step="${i}" data-fog="${st.fog ? 1 : 0}">
+        <div class="cs-step__head">
+          ${locked ? '' : `<button class="cs-grip" type="button" data-drag="step" data-i="${i}" aria-label="Move ${esc(titleCase(st.label) || 'this step')}. Drag, or use the arrow keys.">${GRIP}</button>`}
+          <span class="cs-step__num">${g.indexOf(i) + 1}</span>
+          <label class="cs-step__label"><span class="visually-hidden">Step name</span>
+            <input class="field__input" name="label" maxlength="80" value="${esc(titleCase(st.label))}" placeholder="What gets done" data-i="${i}"${locked ? ' disabled' : ''}></label>
+          ${locked ? '' : `<button class="cs-icon" type="button" data-cs="remove" data-i="${i}" aria-label="Remove step">×</button>`}
+        </div>
+        ${stepItems(st, i)}
+      </div>`;
+
+    const stepGroup = (fog) => {
+      const g = group(fog);
       return `
-        <div class="panel cs-step" data-i="${i}">
-          <div class="cs-step__head">
-            <span class="cs-step__num">${group.indexOf(i) + 1}</span>
-            <label class="cs-step__label"><span class="visually-hidden">Step name</span>
-              <input class="field__input" name="label" maxlength="80" value="${esc(st.label)}" placeholder="What gets done" data-i="${i}"${locked ? ' disabled' : ''}></label>
-            ${locked ? '' : `<span class="cs-step__moves">
-              <button class="cs-icon" type="button" data-cs="up" data-i="${i}" aria-label="Move up"${first ? ' disabled' : ''}>↑</button>
-              <button class="cs-icon" type="button" data-cs="down" data-i="${i}" aria-label="Move down"${last ? ' disabled' : ''}>↓</button>
-              <button class="cs-icon" type="button" data-cs="remove" data-i="${i}" aria-label="Remove step">×</button>
-            </span>`}
-          </div>
-          <p class="cs-step__logs">${st.materials.length ? `Logs ${st.materials.length} item${st.materials.length === 1 ? '' : 's'}. Tap to add or take off:` : 'Just a check-off. Tap items it uses:'}</p>
-          ${chips(st, i)}
-        </div>`;
+        <section class="section cs-group" data-group="${fog ? 1 : 0}">
+          <div class="cs-group__head"><h2 class="panel__title">${fog ? 'Fog Lights add-on' : 'Every job'}</h2>
+            <span class="field__hint">${fog ? 'Only when Fog Lights were booked.' : 'In order.'}</span></div>
+          <div class="cs-steps">${g.map((i) => stepCard(steps[i], i, g)).join('') || `<p class="empty-state">${fog ? 'No Fog Lights steps.' : 'No steps yet.'}</p>`}</div>
+          ${locked ? '' : button(fog ? '+ Add a Fog Lights step' : '+ Add a step', { action: 'add-step', extra: ` data-fog="${fog ? 1 : 0}"` })}
+        </section>`;
     };
 
-    const group = (fog) => steps.map((st, i) => (Boolean(st.fog) === fog ? i : -1)).filter((i) => i >= 0);
+    const tray = () => {
+      const loose = untracked();
+      return `
+        <section class="section cs-group">
+          <div class="cs-group__head"><h2 class="panel__title">Your items</h2>
+            <span class="field__hint">${locked ? '' : 'Drag onto a step. Drag back here to take off.'}</span></div>
+          ${loose.length ? `<p class="cs-loose">${loose.length} not on any step yet, so ${loose.length === 1 ? 'it isn’t' : 'they aren’t'} tracked on jobs.</p>` : ''}
+          <div class="cs-chips cs-drop cs-tray" data-tray>
+            ${items.map((m) => `<span class="cs-chip${usedIn(m.id).length ? '' : ' cs-chip--loose'}" data-drag="item" data-id="${esc(m.id)}"><span>${name(m)}</span></span>`).join('') || '<p class="empty-state">No items yet. Add them in the Items tab.</p>'}
+          </div>
+        </section>`;
+    };
+
+    const itemsTab = () => {
+      const loose = untracked().length;
+      return `
+        <section class="section cs-group">
+          <div class="cs-group__head"><h2 class="panel__title">Items</h2>
+            <span class="field__hint">${items.length} item${items.length === 1 ? '' : 's'}${loose ? ` · ${loose} not on a step` : ''}</span></div>
+          <div class="cs-items">${items.map((m) => {
+            const where = usedIn(m.id).map((st) => titleCase(st.label));
+            return itemForm(m, locked, { usedIn: where });
+          }).join('') || '<p class="empty-state">No items yet.</p>'}</div>
+          ${locked ? '' : newFor === 'list' ? itemForm(NEW_ITEM, false, { isNew: true }) : button('+ New item', { action: 'new-item-list', tone: 'quiet', extra: ' data-wide' })}
+        </section>`;
+    };
 
     const draw = () => {
-      const every = group(false);
-      const fog = group(true);
       const y = window.scrollY;
       root.innerHTML = `
         ${locked ? `<div class="section">${readOnlyNote(data)}</div>` : ''}
-        <section class="section cs-group">
-          <div class="cs-group__head"><h2 class="panel__title">Every job</h2><span class="field__hint">In order. Changes save as you go.</span></div>
-          <div class="cs-steps">${every.map((i) => stepCard(steps[i], i, every)).join('') || '<p class="empty-state">No steps yet.</p>'}</div>
-          ${locked ? '' : button('+ Add a step', { action: 'add-step', extra: ' data-fog="0"' })}
-        </section>
-        <section class="section cs-group">
-          <div class="cs-group__head"><h2 class="panel__title">Fog Lights add-on</h2><span class="field__hint">Only on jobs where Fog Lights were booked.</span></div>
-          <div class="cs-steps">${fog.map((i) => stepCard(steps[i], i, fog)).join('') || '<p class="empty-state">No Fog Lights steps.</p>'}</div>
-          ${locked ? '' : button('+ Add a Fog Lights step', { action: 'add-step', extra: ' data-fog="1"' })}
-        </section>
-        <section class="section cs-group">
-          <div class="cs-group__head"><h2 class="panel__title">Items</h2><span class="field__hint">What steps log, what you pay, and how far it goes.</span></div>
-          ${newFor === 'list' ? itemForm(NEW_ITEM, false, { isNew: true }) : locked ? '' : button('+ New item', { action: 'new-item-list' })}
-          <div class="cs-items">${items.map((m) => itemForm(m, locked)).join('') || '<p class="empty-state">No items yet.</p>'}</div>
-        </section>`;
+        <div class="section section--tight">
+          <div class="cl-filters" role="tablist" aria-label="Checklist">
+            <button class="cl-filter" type="button" role="tab" data-cs="tab" data-tab="steps" aria-selected="${tab === 'steps'}" aria-pressed="${tab === 'steps'}">Steps<span>${steps.length}</span></button>
+            <button class="cl-filter" type="button" role="tab" data-cs="tab" data-tab="items" aria-selected="${tab === 'items'}" aria-pressed="${tab === 'items'}">Items<span>${items.length}</span></button>
+          </div>
+        </div>
+        ${tab === 'steps' ? `${stepGroup(false)}${stepGroup(true)}${tray()}` : itemsTab()}`;
       window.scrollTo(0, y);
     };
     draw();
 
     const saveSteps = async (done = 'Saved.') => {
       try {
-        const body = { job_steps: steps.map((st) => ({ key: st.key, label: st.label.trim() || 'Untitled step', fog: Boolean(st.fog), materials: st.materials })) };
-        const [saved] = await rest('business_settings?id=eq.true', { method: 'PATCH', body });
-        if (!saved) throw new Error('Only the owner and admins can change this.');
+        await store.saveSteps(steps.map((st) => ({ key: st.key, label: titleCase(st.label) || 'Untitled Step', fog: Boolean(st.fog), materials: st.materials })));
         forgetBusiness();
         if (done) ctx.toast(done);
       } catch (error) {
@@ -824,32 +954,245 @@ const checklistPage = {
       }
     };
 
+    /** Moves step i to sit before (or after) step j, in the same group. */
+    const moveStep = (i, j, after) => {
+      if (i === j) return false;
+      const [st] = steps.splice(i, 1);
+      let at = steps.indexOf(steps[j > i ? j - 1 : j]);
+      if (after) at += 1;
+      steps.splice(at, 0, st);
+      return true;
+    };
+
+    /** Puts an item on step i (at index `at`), taking it off step `from` if it came from one. */
+    const placeItem = (id, i, at, from) => {
+      const st = steps[i];
+      if (from != null && from !== i) steps[from].materials = steps[from].materials.filter((x) => x !== id);
+      const was = st.materials.indexOf(id);
+      if (was >= 0) {
+        st.materials.splice(was, 1);
+        if (at > was) at -= 1;
+      }
+      st.materials.splice(Math.max(0, Math.min(at ?? st.materials.length, st.materials.length)), 0, id);
+    };
+
+    /* ---------- drag and drop (mouse, pen and touch) ---------- */
+
+    // Steps drag by their handle straight away. Items drag with a mouse straight away, and with
+    // a finger after a short press, so swiping over them still scrolls the page.
+    let drag = null;
+    let press = null;
+    checklistListeners?.abort(); // the page was opened before: drop its window listeners
+    checklistListeners = new AbortController();
+    const on = { signal: checklistListeners.signal };
+    const tabbar = () => (matchMedia('(min-width: 1024px)').matches ? 0 : document.querySelector('.tabbar')?.offsetHeight ?? 0);
+
+    const clearMarks = () => root.querySelectorAll('.is-drop, .drop-before, .drop-after').forEach((el) => el.classList.remove('is-drop', 'drop-before', 'drop-after'));
+
+    function startDrag(el, e) {
+      const r = el.getBoundingClientRect();
+      const ghost = el.cloneNode(true);
+      ghost.classList.add('cs-ghost');
+      ghost.style.width = `${r.width}px`;
+      document.body.append(ghost);
+      drag = { el, kind: el.dataset.drag, ghost, dx: e.clientX - r.left, dy: e.clientY - r.top, x: e.clientX, y: e.clientY, target: null };
+      el.classList.add('is-dragging');
+      document.body.classList.add('is-dragging-cs');
+      moveDrag(e);
+      scrollLoop();
+    }
+
+    function moveDrag(e) {
+      drag.x = e.clientX;
+      drag.y = e.clientY;
+      drag.ghost.style.transform = `translate(${e.clientX - drag.dx}px, ${e.clientY - drag.dy}px)`;
+      clearMarks();
+      drag.target = null;
+      const under = document.elementFromPoint(e.clientX, e.clientY);
+      if (drag.kind === 'step') {
+        const card = under?.closest('.cs-step');
+        const from = Number(drag.el.dataset.i);
+        if (card && card.dataset.fog === drag.el.closest('.cs-step').dataset.fog && Number(card.dataset.step) !== from) {
+          const r = card.getBoundingClientRect();
+          const after = e.clientY > r.top + r.height / 2;
+          card.classList.add(after ? 'drop-after' : 'drop-before');
+          drag.target = { step: Number(card.dataset.step), after };
+        }
+        return;
+      }
+      if (under?.closest('[data-tray]')) {
+        if (drag.el.dataset.from != null) {
+          under.closest('[data-tray]').classList.add('is-drop');
+          drag.target = { tray: true };
+        }
+        return;
+      }
+      const card = under?.closest('.cs-step');
+      if (!card) return;
+      const i = Number(card.dataset.step);
+      const chips = [...card.querySelectorAll('[data-step-items] [data-drag="item"]')].filter((c) => c !== drag.el);
+      const over = under.closest('[data-drag="item"]');
+      let at = chips.length;
+      if (over && chips.includes(over)) {
+        const r = over.getBoundingClientRect();
+        const after = e.clientX > r.left + r.width / 2;
+        over.classList.add(after ? 'drop-after' : 'drop-before');
+        at = steps[i].materials.indexOf(over.dataset.id) + (after ? 1 : 0);
+      }
+      card.classList.add('is-drop');
+      drag.target = { step: i, at };
+    }
+
+    function scrollLoop() {
+      if (!drag) return;
+      const edge = 72;
+      const bottom = window.innerHeight - tabbar();
+      const speed = drag.y < edge ? -(edge - drag.y) / 4 : drag.y > bottom - edge ? (drag.y - (bottom - edge)) / 4 : 0;
+      if (speed) {
+        window.scrollBy(0, speed);
+        moveDrag({ clientX: drag.x, clientY: drag.y });
+      }
+      requestAnimationFrame(scrollLoop);
+    }
+
+    function endDrag(drop) {
+      const d = drag;
+      drag = null;
+      d.ghost.remove();
+      d.el.classList.remove('is-dragging');
+      document.body.classList.remove('is-dragging-cs');
+      clearMarks();
+      if (!drop || !d.target) return;
+      if (d.kind === 'step') {
+        if (moveStep(Number(d.el.dataset.i), d.target.step, d.target.after)) {
+          picking = null;
+          draw();
+          saveSteps(null);
+        }
+        return;
+      }
+      const id = d.el.dataset.id;
+      const from = d.el.dataset.from != null ? Number(d.el.dataset.from) : null;
+      if (d.target.tray) {
+        steps[from].materials = steps[from].materials.filter((x) => x !== id);
+        draw();
+        saveSteps(`${titleCase(item(id)?.name ?? 'Item')} taken off.`);
+        return;
+      }
+      const added = !steps[d.target.step].materials.includes(id);
+      placeItem(id, d.target.step, d.target.at, from);
+      draw();
+      saveSteps(added ? `${titleCase(item(id)?.name ?? 'Item')} added to ${titleCase(steps[d.target.step].label) || 'the step'}.` : null);
+    }
+
+    root.addEventListener('pointerdown', (e) => {
+      if (locked || drag || e.button > 0) return;
+      const el = e.target.closest('[data-drag]');
+      if (!el || e.target.closest('.cs-chip__x')) return;
+      const now = el.dataset.drag === 'step' || e.pointerType === 'mouse';
+      press = { el, id: e.pointerId, x: e.clientX, y: e.clientY, timer: null };
+      if (now) {
+        if (e.pointerType === 'mouse') e.preventDefault(); // no text selection
+        press.armed = true;
+      } else {
+        press.timer = setTimeout(() => {
+          if (!press) return;
+          press.armed = true;
+          navigator.vibrate?.(10);
+          startDrag(press.el, { clientX: press.x, clientY: press.y });
+        }, 280);
+      }
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (!root.isConnected) return;
+      if (drag) {
+        moveDrag(e);
+        return;
+      }
+      if (!press || e.pointerId !== press.id) return;
+      const far = Math.hypot(e.clientX - press.x, e.clientY - press.y) > 6;
+      if (!far) return;
+      if (press.armed) startDrag(press.el, e);
+      else {
+        clearTimeout(press.timer); // a swipe: let the page scroll
+        press = null;
+      }
+    }, on);
+    const lift = (drop) => (e) => {
+      if (press && e.pointerId === press.id) {
+        clearTimeout(press.timer);
+        press = null;
+      }
+      if (drag) endDrag(drop);
+    };
+    window.addEventListener('pointerup', lift(true), on);
+    window.addEventListener('pointercancel', lift(false), on);
+    // While dragging with a finger, the page doesn't scroll under it (it scrolls at the edges).
+    document.addEventListener('touchmove', (e) => {
+      if (drag) e.preventDefault();
+    }, { passive: false, ...on });
+    root.addEventListener('contextmenu', (e) => {
+      if (e.target.closest('[data-drag]')) e.preventDefault(); // no long-press menu on items
+    });
+    // A drag that ended on a button isn't a tap on it.
+    root.addEventListener('click', (e) => {
+      if (document.body.classList.contains('is-dragging-cs')) e.stopImmediatePropagation();
+    }, true);
+
+    // Keyboard: arrow keys on a step's handle move it.
+    root.addEventListener('keydown', (e) => {
+      const grip = e.target.closest('.cs-grip');
+      if (!grip || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+      e.preventDefault();
+      const i = Number(grip.dataset.i);
+      const g = group(Boolean(steps[i].fog));
+      const j = g[g.indexOf(i) + (e.key === 'ArrowUp' ? -1 : 1)];
+      if (j === undefined) return;
+      const st = steps[i];
+      moveStep(i, j, e.key === 'ArrowDown');
+      draw();
+      saveSteps(null);
+      root.querySelector(`.cs-grip[data-i="${steps.indexOf(st)}"]`)?.focus();
+    });
+
+    /* ---------- taps ---------- */
+
     root.addEventListener('click', async (event) => {
       const b = event.target.closest('[data-cs], [data-action]');
-      if (!b || locked) return;
-      const i = Number(b.dataset.i);
+      if (!b) return;
       const what = b.dataset.cs ?? b.dataset.action;
-      if (what === 'toggle-item') {
-        const st = steps[i];
-        const id = b.dataset.id;
-        st.materials = st.materials.includes(id) ? st.materials.filter((m) => m !== id) : [...st.materials, id];
+      if (what === 'tab') {
+        tab = b.dataset.tab;
+        sessionStorage.setItem('checklist-tab', tab);
+        picking = null;
+        newFor = null;
+        draw();
+        return;
+      }
+      if (locked) return;
+      const i = Number(b.dataset.i);
+      if (what === 'pick') {
+        picking = picking === i ? null : i;
+        newFor = null;
+        draw();
+      } else if (what === 'add-to') {
+        placeItem(b.dataset.id, i, null, null);
         draw();
         saveSteps(null);
-      } else if (what === 'up' || what === 'down') {
-        const g = group(Boolean(steps[i].fog));
-        const j = g[g.indexOf(i) + (what === 'up' ? -1 : 1)];
-        if (j === undefined) return;
-        [steps[i], steps[j]] = [steps[j], steps[i]];
+      } else if (what === 'take-off') {
+        steps[i].materials = steps[i].materials.filter((x) => x !== b.dataset.id);
         draw();
         saveSteps(null);
       } else if (what === 'remove') {
-        if (!(await ask({ title: 'Remove this step?', text: `“${steps[i].label || 'This step'}” comes off the checklist. Jobs already done keep theirs.`, yes: 'Remove', no: 'Keep it' }))) return;
+        if (!(await ask({ title: 'Remove this step?', text: `“${titleCase(steps[i].label) || 'This step'}” comes off the checklist. Jobs already done keep theirs.`, yes: 'Remove', no: 'Keep it' }))) return;
         steps.splice(i, 1);
+        picking = null;
         newFor = null;
         draw();
         saveSteps('Step removed.');
       } else if (what === 'add-step') {
         steps.push({ key: `s-${Date.now().toString(36)}`, label: '', fog: b.dataset.fog === '1', materials: [] });
+        picking = null;
         newFor = null;
         draw();
         root.querySelector(`input[name="label"][data-i="${steps.length - 1}"]`)?.focus();
@@ -866,11 +1209,11 @@ const checklistPage = {
         draw();
       } else if (what === 'remove-item') {
         const form = b.closest('form');
-        const m = items.find((x) => x.id === form.dataset.item);
-        if (!(await ask({ title: `Remove ${m?.name ?? 'this item'}?`, text: 'It comes off every step and out of inventory.', yes: 'Remove', no: 'Keep it' }))) return;
+        const m = item(form.dataset.item);
+        if (!(await ask({ title: `Remove ${titleCase(m?.name ?? 'this item')}?`, text: 'It comes off every step and out of inventory.', yes: 'Remove', no: 'Keep it' }))) return;
         const done = busy(form, 'Removing…');
         try {
-          await rest(`materials?id=eq.${m.id}`, { method: 'DELETE' });
+          await store.removeItem(m.id);
           items = items.filter((x) => x.id !== m.id);
           const used = steps.some((st) => st.materials.includes(m.id));
           steps.forEach((st) => (st.materials = st.materials.filter((id) => id !== m.id)));
@@ -885,20 +1228,21 @@ const checklistPage = {
       }
     });
 
-    // Step names save when you leave the box.
+    // Step names save when you leave the box, in Title Case.
     root.addEventListener('change', (event) => {
       const t = event.target;
       if (t.matches('input[name="label"][data-i]')) {
+        t.value = titleCase(t.value);
         steps[Number(t.dataset.i)].label = t.value;
-        saveSteps(t.value.trim() ? 'Saved.' : null);
+        saveSteps(t.value ? 'Saved.' : null);
         return;
       }
+      if (t.matches('.cs-item [name="name"]')) t.value = titleCase(t.value);
       if (t.matches('.cs-item [name="kind"]')) {
         const form = t.closest('form');
         const count = t.value === 'count';
-        form.querySelector('[data-show="count"]').hidden = !count;
         form.querySelector('[data-show="item"]').hidden = count;
-        form.querySelector('[data-hint="price"]').textContent = count ? 'For one pack' : 'For one full bottle, refill or pad';
+        form.querySelector('[data-hint="unit"]').textContent = count ? 'disc, sheet' : 'bottle, pad, roll, towel';
       }
     });
     root.addEventListener('input', (event) => {
@@ -922,11 +1266,11 @@ const checklistPage = {
       const done = busy(form, id ? 'Saving…' : 'Adding…');
       try {
         if (id) {
-          const [row] = await rest(`materials?id=eq.${id}&select=${ITEM_COLS}`, { method: 'PATCH', body });
+          const row = await store.saveItem(id, body);
           items = items.map((x) => (x.id === id ? row ?? { ...x, ...body } : x));
           ctx.toast('Saved.');
         } else {
-          const [row] = await rest(`materials?select=${ITEM_COLS}`, { method: 'POST', body: { ...body, sort: items.length + 100 } });
+          const row = await store.addItem({ ...body, sort: items.length + 100 });
           items.push(row);
           if (form.dataset.forStep !== undefined) {
             steps[Number(form.dataset.forStep)].materials.push(row.id);
@@ -934,6 +1278,7 @@ const checklistPage = {
           }
           ctx.toast(form.dataset.forStep !== undefined ? 'Item added to the step.' : 'Item added.');
           newFor = null;
+          picking = null;
         }
         draw();
         ctx.refresh();

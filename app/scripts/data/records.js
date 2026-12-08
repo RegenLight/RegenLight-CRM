@@ -18,36 +18,36 @@ const SAMPLE_PHOTOS = {
 
 /** The steps when Settings → Job checklist hasn't been set up. */
 export const DEFAULT_STEPS = [
-  { key: 'mask', label: 'Masked off paint & trim', fog: false, materials: [] },
-  { key: 'sand', label: 'Multi-stage sanding', fog: false, materials: [] },
-  { key: 'polish', label: '2-step compound & polish', fog: false, materials: [] },
-  { key: 'seal', label: 'UV-protective sealant', fog: false, materials: [] },
+  { key: 'mask', label: 'Masked Off Paint & Trim', fog: false, materials: [] },
+  { key: 'sand', label: 'Multi-Stage Sanding', fog: false, materials: [] },
+  { key: 'polish', label: '2-Step Compound & Polish', fog: false, materials: [] },
+  { key: 'seal', label: 'UV-Protective Sealant', fog: false, materials: [] },
   { key: 'fog', label: 'Fog Lights', fog: true, materials: [] },
 ];
 
 const grit = (g, price, per, onHand, low, sort) => ({
-  id: `s-${g}`, name: `${g} grit discs`, unit: 'disc', kind: 'count', price_cents: price, per_pack: per, on_hand: onHand, reorder_at: low, cars_on_current: 0, cars_per_unit: [], est_cars: 20, sort,
+  id: `s-${g}`, name: `${g} Grit Discs`, unit: 'disc', kind: 'count', price_cents: price, per_pack: per, on_hand: onHand, reorder_at: low, cars_on_current: 0, cars_per_unit: [], est_cars: 20, sort,
 });
 const item = (id, name, unit, price, onHand, low, current, history, sort, kind = 'item', est = 20) => ({
   id, name, unit, kind, price_cents: price, per_pack: 1, on_hand: onHand, reorder_at: low, cars_on_current: current, cars_per_unit: history, est_cars: est, sort,
 });
-const SAMPLE_MATERIALS = [
-  item('s-towel', 'Microfiber towels', 'towel', 150, 12, 4, 2, [], 0, 'wear', 10),
-  item('s-ipa', 'Alcohol spray', 'refill', 600, 2, 1, 6, [14], 0, 'item', 15),
-  item('s-tape', 'Masking tape', 'roll', 700, 3, 1, 3, [10, 8], 1),
+export const SAMPLE_MATERIALS = [
+  item('s-towel', 'Microfiber Towels', 'towel', 150, 12, 4, 2, [], 0, 'wear', 10),
+  item('s-ipa', 'Alcohol Spray', 'refill', 600, 2, 1, 6, [14], 0, 'item', 15),
+  item('s-tape', 'Masking Tape', 'roll', 700, 3, 1, 3, [10, 8], 1),
   grit(220, 3000, 30, 8, 10, 10), grit(320, 3000, 50, 34, 15, 11), grit(500, 3300, 100, 140, 40, 12),
   grit(800, 3300, 100, 95, 30, 13), grit(1500, 3000, 100, 110, 30, 14), grit(3000, 3000, 100, 72, 20, 15),
-  item('s-plastx', 'PlastX polish', 'bottle', 1400, 1, 1, 9, [22, 26], 20),
-  item('s-wool', 'Wool cutting pad', 'pad', 1200, 2, 2, 4, [6, 8, 7], 21, 'wear'),
-  item('s-3m', '3M polishing pad', 'pad', 900, 4, 2, 5, [11, 13], 22, 'wear'),
-  item('s-coat', 'Headlight Magic ceramic coat', 'bottle', 30000, 0, 1, 12, [40, 50, 30], 30),
+  item('s-plastx', 'PlastX Polish', 'bottle', 1400, 1, 1, 9, [22, 26], 20),
+  { ...item('s-wool', 'Wool Cutting Pad', 'pad', 2400, 2, 2, 4, [6, 8, 7], 21, 'wear'), per_pack: 3 },
+  item('s-3m', '3M Polishing Pad', 'pad', 900, 4, 2, 5, [11, 13], 22, 'wear'),
+  item('s-coat', 'Headlight Magic Ceramic Coat', 'bottle', 30000, 0, 1, 12, [40, 50, 30], 30),
 ];
-const SAMPLE_STEPS = [
-  { key: 'prep', label: 'Prep & clean the lenses', fog: false, materials: ['s-towel', 's-ipa'] },
-  { key: 'mask', label: 'Masked off paint & trim', fog: false, materials: ['s-tape'] },
-  { key: 'sand', label: 'Multi-stage sanding', fog: false, materials: ['s-220', 's-320', 's-500', 's-800', 's-1500', 's-3000'] },
-  { key: 'polish', label: '2-step compound & polish', fog: false, materials: ['s-plastx', 's-wool', 's-3m'] },
-  { key: 'seal', label: 'UV-protective sealant', fog: false, materials: ['s-coat'] },
+export const SAMPLE_STEPS = [
+  { key: 'prep', label: 'Prep & Clean the Lenses', fog: false, materials: ['s-towel', 's-ipa'] },
+  { key: 'mask', label: 'Masked Off Paint & Trim', fog: false, materials: ['s-tape'] },
+  { key: 'sand', label: 'Multi-Stage Sanding', fog: false, materials: ['s-220', 's-320', 's-500', 's-800', 's-1500', 's-3000'] },
+  { key: 'polish', label: '2-Step Compound & Polish', fog: false, materials: ['s-plastx', 's-wool', 's-3m'] },
+  { key: 'seal', label: 'UV-Protective Sealant', fog: false, materials: ['s-coat'] },
   { key: 'fog', label: 'Fog Lights', fog: true, materials: [] },
 ];
 const sampleUsage = () => ({ 's-towel': 'keep', 's-ipa': 'keep', 's-tape': 'keep', 's-320': 2, 's-500': 4, 's-800': 3, 's-1500': 3, 's-3000': 2, 's-plastx': 'keep', 's-wool': 'keep', 's-3m': 'keep', 's-coat': 'keep' });

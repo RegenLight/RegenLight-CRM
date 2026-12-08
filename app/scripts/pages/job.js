@@ -22,7 +22,7 @@ import {
 import { photoUrl } from '../data/api.js';
 import { fillTemplate } from '../data/templates.js';
 import { swipeUp } from '../swipeup.js';
-import { esc, money, clock, shortDay, longDay, dialable, mapsAttrs, ICONS, ROLE_LABELS, baCompare, baPlace, compareSlider, ask } from './ui.js';
+import { esc, money, clock, shortDay, longDay, dialable, mapsAttrs, ICONS, ROLE_LABELS, baCompare, baPlace, compareSlider, ask, titleCase } from './ui.js';
 import { addressPlace } from '../data/place.js';
 import { parseAddress } from '../data/store.js';
 
@@ -52,8 +52,14 @@ const avgCars = (m) => {
   const done = (m.cars_per_unit ?? []).filter((n) => n > 0);
   return done.length ? done.reduce((a, n) => a + n, 0) / done.length : m.est_cars || 20;
 };
-/** What one disc costs, or what an item costs per car (from how many cars past ones lasted). */
-const perOne = (m) => (m.kind === 'count' ? m.price_cents / Math.max(1, m.per_pack) : m.price_cents / Math.max(1, avgCars(m)));
+/**
+ * What one disc costs, or what an item costs per car (from how many cars past ones lasted).
+ * The price is for a pack (a 3-pack of pads, 50 discs, one bottle), so one is price / per_pack.
+ */
+const perOne = (m) => {
+  const one = m.price_cents / Math.max(1, m.per_pack);
+  return m.kind === 'count' ? one : one / Math.max(1, avgCars(m));
+};
 const stepMaterials = (step) => (step.materials ?? []).map(material).filter(Boolean);
 const gritOf = (m) => m.name.match(/^(\d+)\s*grit/i)?.[1];
 
@@ -550,7 +556,7 @@ function materialPanel(job, step, locked) {
         <div class="jc-mat__h"><span>${grits ? 'Discs used per grit' : `How many ${esc(unit)}s`} · tap − / + or type</span><span>${n} · ${money(Math.round(cost))}</span></div>
         ${counts.map((m) => `
         <div class="jc-grit${gritOf(m) ? '' : ' jc-grit--named'}">
-          <b>${esc(gritOf(m) ?? m.name)}</b>
+          <b>${esc(gritOf(m) ?? titleCase(m.name))}</b>
           <span>${money(Math.round(perOne(m)))}/${esc(m.unit || 'each')} · ${Number(m.on_hand)} left</span>
           <span class="jc-qty">
             <button type="button" data-job="count" data-mat="${esc(m.id)}" data-d="-1" aria-label="One less, ${esc(m.name)}"${dis || (used(m) ? '' : ' disabled')}>−</button>
@@ -565,7 +571,7 @@ function materialPanel(job, step, locked) {
     const cars = m.cars_on_current ?? 0;
     return `
         <div class="jc-item">
-          <div class="jc-item__text"><b>${esc(m.name)}</b><span>This ${esc(m.unit || 'one')} has done ${cars} car${cars === 1 ? '' : 's'} · ${money(Math.round(perOne(m)))}/car</span></div>
+          <div class="jc-item__text"><b>${esc(titleCase(m.name))}</b><span>This ${esc(m.unit || 'one')} has done ${cars} car${cars === 1 ? '' : 's'} · ${money(Math.round(perOne(m)))}/car</span></div>
           <div class="jc-two" role="group" aria-label="${esc(m.name)}">
             <button type="button" data-job="fin" data-mat="${esc(m.id)}" data-v="keep" aria-pressed="${v === 'keep'}"${dis}>${esc(keep)}</button>
             <button type="button" class="is-out" data-job="fin" data-mat="${esc(m.id)}" data-v="done" aria-pressed="${v === 'done'}"${dis}>${esc(out)}</button>
@@ -602,7 +608,7 @@ function checklistBlock(job, locked = false) {
         <div class="jc-step${on ? ' is-on' : ''}">
           <div class="jc-step__row">
             <button class="jc-check" type="button" role="checkbox" aria-checked="${on}" data-job="check" data-key="${esc(s.key)}"${locked ? ' disabled' : ''}>
-              <span class="jc-check__box">${ICONS.check}</span><span class="jc-check__t">${esc(s.label)}</span>${tag}
+              <span class="jc-check__box">${ICONS.check}</span><span class="jc-check__t">${esc(titleCase(s.label))}</span>${tag}
             </button>
             ${extraKeys.has(s.key) && !locked ? `<button class="jc-remove" type="button" data-job="remove-step" data-key="${esc(s.key)}" aria-label="Remove ${esc(s.label)}">×</button>` : ''}
           </div>

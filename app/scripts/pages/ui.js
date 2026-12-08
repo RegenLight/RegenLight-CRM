@@ -355,3 +355,16 @@ export function ask({ title, text = '', yes = 'Confirm', no = 'Go back', tone = 
     box.showModal();
   });
 }
+
+/*
+ * Names of checklist steps and items in Title Case: "prep & clean the lenses" →
+ * "Prep & Clean the Lenses", "2-step compound" → "2-Step Compound". Only first letters are
+ * raised, so "PlastX", "3M" and "UV" stay as typed. Small words stay small unless first.
+ */
+const SMALL_WORDS = new Set(['a', 'an', 'and', 'as', 'at', 'by', 'for', 'in', 'of', 'on', 'or', 'the', 'to', 'with']);
+export function titleCase(text = '') {
+  return String(text).replace(/\s+/g, ' ').trim().split(' ').map((word, i) => {
+    if (i > 0 && SMALL_WORDS.has(word.toLowerCase())) return word.toLowerCase();
+    return word.replace(/(^|-)([a-z])/g, (_, dash, ch) => dash + ch.toUpperCase());
+  }).join(' ');
+}
