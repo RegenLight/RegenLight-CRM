@@ -561,3 +561,95 @@ export async function removeTimeOff(data, id) {
   }
   await rest(`staff_time_off?id=eq.${encodeURIComponent(id)}`, { method: 'DELETE' });
 }
+
+/* ---------- money: what was earned, paid and spent ---------- */
+
+const MONEY_FIELDS = [
+  'id', 'status', 'source', 'service', 'price_cents', 'duration_minutes', 'starts_at', 'completed_at',
+  'contact_name', 'paid_at', 'paid_cents', 'paid_method', 'tip_cents', 'work_seconds', 'materials_cost_cents',
+  'vehicle:vehicles(year,make,model,tier)',
+].join(',');
+
+const moneyJob = (r) => ({
+  id: r.id,
+  status: r.status,
+  source: r.source,
+  fog: r.service === 'headfog',
+  priceCents: r.price_cents ?? 0,
+  durationMinutes: r.duration_minutes ?? 0,
+  start: new Date(r.starts_at),
+  completedAt: date(r.completed_at),
+  clientName: r.contact_name ?? '',
+  paidAt: date(r.paid_at),
+  paidCents: r.paid_cents,
+  paidMethod: r.paid_method,
+  tipCents: r.tip_cents ?? 0,
+  workSeconds: r.work_seconds ?? 0,
+  materialsCostCents: r.materials_cost_cents,
+  tier: r.vehicle?.tier ?? 'standard',
+  vehicle: [r.vehicle?.year, r.vehicle?.make, r.vehicle?.model].filter(Boolean).join(' '),
+});
+
+/*
+ * Sample mode: the sample jobs plus ten weeks of finished, paid ones before them, so the
+ * Money tab has a history to show. Same every visit (no randomness).
+ */
+const PAST = [
+  ['Nina Patel', '2018 Honda Accord', 'standard'], ['Greg Wallace', '2014 Toyota Tacoma', 'premium'],
+  ['Rob Fischer', '2009 Lexus RX 350', 'premium'], ['Hannah Lee', '2011 Toyota Camry', 'standard'],
+  ['Kevin Park', '2015 Toyota Tacoma', 'premium'], ['Sarah Kim', '2006 Acura MDX', 'standard'],
+  ['Omar Haddad', '2016 Honda Civic', 'standard'], ['Jill Moreno', '2010 BMW 328i', 'premium'],
+];
+const METHODS = ['card', 'card', 'cash', 'card', 'zelle', 'card', 'card', 'venmo'];
+
+function sampleMoney(data, now) {
+  const recs = [...sampleRecords(data).values()].map((r) => ({
+    ...r,
+    fog: r.service === 'headfog',
+    tier: r.vehicle?.tier ?? 'standard',
+    vehicle: [r.vehicle?.year, r.vehicle?.make, r.vehicle?.model].filter(Boolean).join(' '),
+  }));
+  const past = [];
+  for (let week = 1; week <= 10; week += 1) {
+    const cars = [3, 5, 4, 2, 4, 3, 5, 3, 2, 4][week - 1];
+    for (let n = 0; n < cars; n += 1) {
+      const i = week * 7 + n;
+      const [clientName, vehicle, tier] = PAST[i % PAST.length];
+      const fog = i % 4 === 0;
+      const priceCents = (tier === 'premium' ? 26900 : 14900) + (fog ? 3000 : 0);
+      const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6 - week * 7 + n, 9 + (n % 3) * 3);
+      const minutes = tier === 'premium' ? 240 : 120;
+      const method = METHODS[i % METHODS.length];
+      past.push({
+        id: `m-${week}-${n}`,
+        status: 'completed',
+        source: i % 3 === 0 ? 'crm' : 'website',
+        fog,
+        priceCents,
+        durationMinutes: minutes,
+        start,
+        completedAt: new Date(start.getTime() + minutes * 60000),
+        clientName,
+        paidAt: new Date(start.getTime() + minutes * 60000),
+        paidCents: priceCents,
+        paidMethod: method,
+        tipCents: method === 'card' && i % 2 ? Math.round(priceCents * 0.15 / 100) * 100 : 0,
+        workSeconds: (tier === 'premium' ? 9600 : 5700) + (i % 5) * 300,
+        materialsCostCents: tier === 'premium' ? 1680 + (i % 3) * 90 : 1240 + (i % 3) * 60,
+        tier,
+        vehicle,
+        sample: true,
+      });
+    }
+  }
+  return [...past, ...recs];
+}
+
+/** Every job from `since` to now (newest first), with what was paid and what it cost. */
+export async function getMoneyJobs(data, since, now = new Date()) {
+  if (data.mode !== 'live') {
+    return sampleMoney(data, now).filter((j) => j.start >= since && j.start <= now).sort((a, b) => b.start - a.start);
+  }
+  const rows = await rest(`appointments?select=${MONEY_FIELDS}&starts_at=gte.${since.toISOString()}&starts_at=lte.${now.toISOString()}&order=starts_at.desc`);
+  return rows.map(moneyJob);
+}

@@ -11,7 +11,7 @@
  * Section links are "#tab/section". Something inside a section can extend it later
  * ("#jobs/invoices/1042"); the first two parts still pick the tab and section.
  *
- * Sections follow the specs in docs/brain: Jobs by stage (like the job page), Clients 07, Money 05 §3.5,
+ * Sections follow the specs in docs/brain: Jobs by stage (like the job page), Clients 07, Money like the original mockup (Overview, Payments, Materials),
  * Settings 02/04/05/08/09/11.
  */
 export const NAV = [
@@ -49,12 +49,10 @@ export const NAV = [
     label: 'Money',
     icon: 'bank-note-03',
     sections: [
+      // Like the original mockup's Money tab (see pages/money.js).
+      { id: 'overview', label: 'Overview' },
       { id: 'payments', label: 'Payments' },
-      { id: 'worker-summary', label: 'Worker summary' },
-      { id: 'payouts', label: 'Payouts' },
-      { id: 'subscriptions', label: 'Subscriptions' },
-      { id: 'disputes', label: 'Disputes' },
-      { id: 'cash-checks', label: 'Cash & checks' },
+      { id: 'materials', label: 'Materials' },
     ],
   },
   {

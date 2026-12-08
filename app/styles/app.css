@@ -3742,6 +3742,11 @@ fieldset.field {
   color: rgba(1, 9, 2, 0.6);
 }
 
+.cl-filters + .empty-state {
+  /* Same space as between the Jobs stages and their list. */
+  margin-top: var(--pl-space-24);
+}
+
 .cl-list {
   display: flex;
   flex-direction: column;
@@ -5311,4 +5316,341 @@ body.is-dragging-cs * {
 .add-row .btn {
   align-self: stretch;
   width: 100%;
+}
+
+/* ---------- Money (styled after the original mockup's Money tab) ---------- */
+
+.mn {
+  gap: var(--pl-space-16);
+}
+
+/* Segmented control: equal columns, lime when on (the original's .seg). */
+.mn-seg {
+  display: grid;
+  grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr));
+  border: 1px solid var(--pl-color-border-neutral);
+}
+
+.mn-seg > a,
+.mn-seg > button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 var(--pl-space-8);
+  font-family: var(--pl-font-label);
+  font-weight: 700;
+  font-size: 0.9375rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  text-align: center;
+  color: var(--pl-color-text-secondary);
+}
+
+.mn-seg > [aria-current='page'],
+.mn-seg > [aria-pressed='true'] {
+  color: var(--pl-color-text-on-accent);
+  background: var(--pl-color-accent);
+}
+
+.mn-seg--nav {
+  margin-bottom: var(--pl-space-8);
+}
+
+.mn-head .mn-seg {
+  flex: none;
+  min-width: 13rem;
+}
+
+.mn-head .mn-seg > button {
+  min-height: 34px;
+  font-size: 0.8125rem;
+}
+
+.mn-sample {
+  align-self: flex-start;
+  padding: 2px 6px;
+  font-family: var(--pl-font-label);
+  font-weight: 700;
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--pl-color-text-on-accent);
+  background: var(--pl-color-text-secondary);
+}
+
+/* Cards: square, lime-edged; solid ones sit on the forest panel. */
+.mn-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-12);
+  padding: var(--pl-space-16);
+  background: var(--pl-color-bg-card);
+  border: 1px solid var(--pl-color-border-card);
+}
+
+.mn-card--solid {
+  background: var(--pl-color-bg-surface);
+}
+
+.mn-card--warn {
+  background: var(--pl-color-warning-bg);
+  border-color: var(--pl-color-warning-border);
+}
+
+.mn-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pl-space-8) var(--pl-space-12);
+}
+
+.mn-eyebrow {
+  font-family: var(--pl-font-label);
+  font-weight: 700;
+  font-size: 0.9375rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--pl-color-accent);
+}
+
+.mn-eyebrow--warn {
+  color: #f0a54a;
+}
+
+.mn-big {
+  font-family: var(--pl-font-display);
+  font-size: clamp(3rem, 2.4rem + 3vw, 4.5rem);
+  line-height: 0.95;
+  font-variant-numeric: tabular-nums;
+}
+
+.mn-big--hi {
+  color: var(--pl-color-accent);
+}
+
+.mn-sub {
+  font-size: 0.875rem;
+  color: var(--pl-color-text-secondary);
+}
+
+.mn-h3 {
+  font-family: var(--pl-font-label);
+  font-weight: 700;
+  font-size: 1.1875rem;
+  line-height: 1.05;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.mn-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-12);
+  padding-top: var(--pl-space-8);
+}
+
+/* Ledger: label and its source on the left, the amount on the right. */
+.mn-ledger {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--pl-color-border-neutral);
+}
+
+.mn-row {
+  display: flex;
+  align-items: center;
+  gap: var(--pl-space-12);
+  padding: 10px 0;
+  border-bottom: 1px solid var(--pl-color-border-neutral);
+}
+
+.mn-row__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.mn-row__text b {
+  display: block;
+  font-weight: 500;
+}
+
+.mn-row__text span {
+  display: block;
+  font-size: 0.8125rem;
+  color: var(--pl-color-text-secondary);
+}
+
+.mn-row__amt,
+.mn-amt {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.mn-row__amt--neg {
+  color: var(--pl-color-text-secondary);
+}
+
+.mn-row__amt--pos {
+  color: var(--pl-color-accent);
+}
+
+.mn-row--total {
+  border-bottom: 0;
+}
+
+/* Charts: sage bars, the best (or the result) in lime, costs in red. */
+.mn-chart {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.mn-chart text {
+  font-family: var(--pl-font-label);
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+
+.mn-bar { fill: var(--pl-palette-sage); }
+.mn-bar--hi { fill: var(--pl-color-accent); }
+.mn-bar--cost { fill: rgba(255, 90, 78, 0.75); }
+.mn-val { font-size: 12px; fill: var(--pl-color-text-primary); }
+.mn-val--s { font-size: 11px; }
+.mn-val--hi { fill: var(--pl-color-accent); }
+.mn-axis { font-size: 10.5px; fill: #93a896; }
+.mn-axis--hi { fill: var(--pl-color-accent); }
+.mn-base { stroke: rgba(181, 202, 183, 0.4); }
+.mn-grid { stroke: rgba(181, 202, 183, 0.16); }
+.mn-link { stroke: rgba(181, 202, 183, 0.4); stroke-dasharray: 2 2; }
+.mn-goal { stroke: var(--pl-color-accent); stroke-dasharray: 5 4; stroke-width: 1; }
+
+/* Horizontal bars (job times, booking sources). */
+.mn-hbars {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mn-hbar {
+  display: grid;
+  grid-template-columns: minmax(7.5rem, 38%) 1fr auto;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.8125rem;
+}
+
+.mn-hbar__track {
+  position: relative;
+  height: 12px;
+  background: var(--pl-color-bg-surface);
+}
+
+.mn-hbar__track i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--pl-palette-sage);
+}
+
+.mn-hbar__track i.is-hi {
+  background: var(--pl-color-accent);
+}
+
+.mn-hbar__val {
+  font-variant-numeric: tabular-nums;
+}
+
+.mn-note {
+  padding-left: 10px;
+  font-size: 0.8125rem;
+  color: var(--pl-color-text-secondary);
+  border-left: 3px solid var(--pl-palette-sage);
+}
+
+/* "$x not paid yet" */
+.mn-alert {
+  flex-direction: row;
+  align-items: center;
+  color: var(--pl-color-text-primary);
+}
+
+.mn-alert__icon {
+  display: flex;
+  color: #f0a54a;
+}
+
+.mn-alert__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.mn-alert__text b {
+  display: block;
+  font-weight: 500;
+}
+
+.mn-alert__text span {
+  display: block;
+  font-size: 0.8125rem;
+  color: var(--pl-color-text-secondary);
+}
+
+/* Materials: each item and what it costs per car. */
+.mn-items {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--pl-color-border-neutral);
+}
+
+.mn-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px var(--pl-space-12);
+  padding: 11px 0;
+  border-bottom: 1px solid var(--pl-color-border-neutral);
+}
+
+.mn-item.is-low {
+  padding-inline: 8px;
+  background: var(--pl-color-warning-bg);
+}
+
+.mn-item__cost {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.mn-item__cost b {
+  font-family: var(--pl-font-display);
+  font-weight: 400;
+  font-size: 1.25rem;
+}
+
+.mn-item__cost span {
+  font-size: 0.8125rem;
+  color: var(--pl-color-text-secondary);
+}
+
+.mn-item__chip {
+  order: 3;
+}
+
+.mn-legend {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: calc(-1 * var(--pl-space-8));
+  font-family: var(--pl-font-label);
+  font-weight: 600;
+  font-size: 0.8125rem;
+  letter-spacing: 0.03em;
+  color: var(--pl-color-accent);
+}
+
+.mn-legend i {
+  width: 22px;
+  border-top: 1px dashed var(--pl-color-accent);
 }

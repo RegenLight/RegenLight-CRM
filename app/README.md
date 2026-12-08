@@ -81,8 +81,13 @@ The stylesheet links in `index.html` and `r/index.html` end in `?v=…`: change 
   as wide as its words, opening the same booking form as "+".
 - The address opens Google Maps directions; job rows, Open Job, the materials alert and the
   to-do cards link to their tabs.
-- The bottom tab bar switches tabs. Jobs, Clients, Money and Settings are placeholders
-  until they are designed.
+- The bottom tab bar switches tabs.
+- Money (`scripts/pages/money.js`), styled after the original mockup's Money tab:
+  **Overview** (net profit this month or last, profit per car from price to fees to materials,
+  revenue by week, real job times, where bookings come from), **Payments** (collected by method,
+  who still owes) and **Materials** (cost per car, stock alerts, every item's cost). Numbers come
+  from the jobs: paid amounts and methods, tips, materials logged on checklists and the job timer.
+  Card fees aren't stored, so they're estimated at 2.9% + 30¢ and labelled as an estimate.
 - "+" (fixed just above the nav, on the right edge of the content column) opens
   **New appointment**: the website's 5-step booking form in a sheet, styled to match the
   website form exactly (same fonts, sizes, borders and buttons), for booking customers who
