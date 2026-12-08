@@ -6,7 +6,7 @@
  * link opens the portal on "Set your password"; once saved, they're in.
  */
 import { rpc, invoke, photoUrl } from '../data/api.js';
-import { getSchedules, saveHours, addTimeOff, removeTimeOff, decideTimeOff } from '../data/records.js';
+import { getSchedules, saveHours, addTimeOff, removeTimeOff, decideTimeOff, getPay, savePay, getDocs, addDoc, removeDoc, docUrl } from '../data/records.js';
 import { esc, field, panel, formError, saveButton, button, showError, busy, watchEdits, markSaved, avatar, ROLE_LABELS, ROLE_HELP, ask } from './ui.js';
 
 const day = (iso) => (iso ? new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '');
@@ -106,16 +106,90 @@ function offBlock(m, st, me) {
         </div>`;
 }
 
+/* ---------- pay and paperwork ---------- */
+
+const PAY_TYPES = { hourly: 'Hourly', per_job: 'Per job', percent: '% of job' };
+const DOC_KINDS = { w4: 'W-4', i9: 'I-9', de4: 'DE 4', w9: 'W-9', other: 'Other' };
+// Blank forms, from the IRS, USCIS and California's EDD.
+const BLANK = {
+  w4: 'https://www.irs.gov/pub/irs-pdf/fw4.pdf',
+  i9: 'https://www.uscis.gov/sites/default/files/document/forms/i-9.pdf',
+  de4: 'https://edd.ca.gov/siteassets/files/pdf_pub_ctr/de4.pdf',
+  w9: 'https://www.irs.gov/pub/irs-pdf/fw9.pdf',
+};
+const FORMS_FOR = { w2: ['w4', 'i9', 'de4'], 1099: ['w9'] };
+
+// The owner sets anyone's pay; an admin sets managers' and workers'.
+const canSetPay = (me, m) => me.role === 'owner' || (me.role === 'admin' && ['manager', 'worker'].includes(m.role));
+const seesPay = (me, m) => me.isAdmin || m.user_id === me.id;
+
+const dollarsText = (cents) => `$${(cents / 100).toFixed(2).replace(/\.00$/, '')}`;
+function payText(p) {
+  if (!p?.pay_type) return 'Not set';
+  if (p.pay_type === 'percent') return `${Number(p.percent ?? 0)}% of each job`;
+  return `${dollarsText(p.rate_cents ?? 0)} ${p.pay_type === 'hourly' ? 'an hour' : 'a job'}`;
+}
+
+function payBlock(m, st, me) {
+  const edit = canSetPay(me, m);
+  const p = st.payDraft.get(m.user_id) ?? { ...(st.pay.get(m.user_id) ?? {}) };
+  st.payDraft.set(m.user_id, p);
+  const docs = st.docs.filter((d) => d.user_id === m.user_id);
+  const kind = st.docKind.get(m.user_id) ?? (FORMS_FOR[p.classification]?.[0] ?? 'w4');
+  const forms = FORMS_FOR[p.classification] ?? ['w4', 'i9', 'w9'];
+  const amount = p.pay_type === 'percent'
+    ? (p.percent ?? '')
+    : p.rate_cents != null ? (p.rate_cents / 100).toFixed(2).replace(/\.00$/, '') : '';
+  const pay = edit ? `
+        <div class="jc-two" role="group" aria-label="Classification">
+          <button type="button" data-sched="class" data-v="w2" aria-pressed="${p.classification === 'w2'}">W-2 employee</button>
+          <button type="button" data-sched="class" data-v="1099" aria-pressed="${p.classification === '1099'}">1099 contractor</button>
+        </div>
+        <div class="jc-two sched__three" role="group" aria-label="Paid">
+          ${Object.entries(PAY_TYPES).map(([k, label]) => `<button type="button" data-sched="paytype" data-v="${k}" aria-pressed="${p.pay_type === k}">${label}</button>`).join('')}
+        </div>
+        ${p.pay_type ? `
+        <label class="field">
+          <span class="field__label">${p.pay_type === 'hourly' ? 'Per hour' : p.pay_type === 'per_job' ? 'Per job' : 'Percent of the job (before tip)'}</span>
+          ${p.pay_type === 'percent'
+            ? `<span class="field__pct"><input class="field__input" type="number" inputmode="decimal" min="0" max="100" step="0.5" value="${esc(amount)}" data-pay="amount"></span>`
+            : `<span class="field__money"><input class="field__input field__input--money" type="number" inputmode="decimal" min="0" step="0.01" value="${esc(amount)}" data-pay="amount"></span>`}
+        </label>` : ''}
+        ${button('Save pay', { action: 'save-pay', tone: 'primary', extra: ' data-sched="save-pay"' })}`
+    : `
+        <dl class="sched__facts">
+          <div><dt>Pay</dt><dd>${esc(payText(p))}</dd></div>
+          <div><dt>Type</dt><dd>${p.classification === 'w2' ? 'W-2 employee' : p.classification === '1099' ? '1099 contractor' : 'Not set'}</dd></div>
+        </dl>`;
+  return `
+        ${pay}
+        <div class="sched__h"><span>Paperwork</span></div>
+        ${docs.length ? `<ul class="sched__list">${docs.map((d) => `
+          <li class="sched__item">
+            <span class="sched__tags"><span class="tp-tag tp-tag--sage">${esc(DOC_KINDS[d.kind] ?? d.kind)}</span></span>
+            <span><b><button class="sched__link" type="button" data-sched="open-doc" data-id="${esc(d.id)}">${esc(d.file_name)}</button></b><span>${esc(day(d.created_at))}</span></span>
+            ${me.isAdmin ? `<button class="jd-icon-btn" type="button" data-sched="del-doc" data-id="${esc(d.id)}" aria-label="Remove ${esc(d.file_name)}">×</button>` : '<span></span>'}
+          </li>`).join('')}</ul>` : '<p class="sched__off">Nothing on file.</p>'}
+        <div class="sched__form">
+          <div class="jd-chips" role="group" aria-label="Form">${Object.entries(DOC_KINDS).map(([k, label]) => `<button type="button" data-sched="dockind" data-k="${k}" aria-pressed="${kind === k}">${label}</button>`).join('')}</div>
+          <label class="field field--wide"><span class="field__label">File (PDF or photo)</span><input class="field__input" type="file" accept="application/pdf,image/*" data-doc="file"></label>
+          <div class="sched__go">${button('Upload', { action: 'upload-doc', tone: 'primary', extra: ' data-sched="upload-doc"' })}</div>
+        </div>
+        <p class="sched__blank">Blank forms: ${forms.map((k) => `<a href="${BLANK[k]}" target="_blank" rel="noopener">${DOC_KINDS[k]}</a>`).join(' · ')}</p>`;
+}
+
 function schedBlock(m, st, me) {
   const tab = st.tab.get(m.user_id) ?? 'hours';
   const waiting = st.timeOff.filter((t) => t.user_id === m.user_id && t.status === 'pending').length;
+  const pay = st.payReady && seesPay(me, m);
   return `
       <div class="sched" data-sched-for="${esc(m.user_id)}">
-        <div class="jc-two sched__tabs" role="group" aria-label="${esc(m.first_name || m.name)}">
+        <div class="jc-two sched__tabs${pay ? ' sched__three' : ''}" role="group" aria-label="${esc(m.first_name || m.name)}">
           <button type="button" data-sched="tab" data-v="hours" aria-pressed="${tab === 'hours'}">Availability</button>
           <button type="button" data-sched="tab" data-v="off" aria-pressed="${tab === 'off'}">Time off${waiting ? ` (${waiting})` : ''}</button>
+          ${pay ? `<button type="button" data-sched="tab" data-v="pay" aria-pressed="${tab === 'pay'}">Pay & forms</button>` : ''}
         </div>
-        ${tab === 'hours' ? hoursBlock(m, st) : offBlock(m, st, me)}
+        ${tab === 'pay' && pay ? payBlock(m, st, me) : tab === 'off' ? offBlock(m, st, me) : hoursBlock(m, st)}
         <p class="error-box sched__error" role="alert" hidden></p>
       </div>`;
 }
@@ -197,7 +271,7 @@ export const teamPage = {
     const root = outer.appendChild(document.createElement('div'));
     root.innerHTML = '<div class="section"><p class="empty-state">Loading the team…</p></div>';
     let team;
-    const st = { drafts: new Map(), timeOff: [], kinds: new Map(), tab: new Map() };
+    const st = { drafts: new Map(), timeOff: [], kinds: new Map(), tab: new Map(), pay: new Map(), payDraft: new Map(), docs: [], docKind: new Map(), payReady: false };
     try {
       team = await rpc('team_list');
       try {
@@ -207,6 +281,14 @@ export const teamPage = {
       } catch {
         // Hours and time off not set up yet: the rest of the page still works.
         team.forEach((m) => st.drafts.set(m.user_id, draftFrom([])));
+      }
+      try {
+        const [pay, docs] = await Promise.all([getPay(data), getDocs(data)]);
+        pay.forEach((p) => st.pay.set(p.user_id, p));
+        st.docs = docs;
+        st.payReady = true;
+      } catch {
+        // Pay and paperwork not set up yet.
       }
     } catch (error) {
       root.innerHTML = `<div class="section"><p class="error-box" role="alert">${esc(error.message)}</p></div>`;
@@ -329,6 +411,77 @@ export const teamPage = {
         } catch (error) {
           btn.closest('.sched__decide').querySelectorAll('button').forEach((b) => { b.disabled = false; });
           ctx.toast(error.message, 'error');
+        }
+      } else if (what === 'class' || what === 'paytype') {
+        const p = st.payDraft.get(uid);
+        if (what === 'class') {
+          p.classification = btn.dataset.v;
+          st.docKind.delete(uid);
+        } else if (p.pay_type !== btn.dataset.v) {
+          p.pay_type = btn.dataset.v;
+          p.rate_cents = null;
+          p.percent = null;
+        }
+        redraw(uid);
+      } else if (what === 'save-pay') {
+        const p = st.payDraft.get(uid);
+        const raw = Number(root.querySelector(`[data-sched-for="${CSS.escape(uid)}"] [data-pay="amount"]`)?.value ?? '');
+        if (p.pay_type && !(raw > 0)) return schedError(uid, p.pay_type === 'percent' ? 'Enter the percent.' : 'Enter the amount.');
+        if (p.pay_type === 'percent' && raw > 100) return schedError(uid, 'The percent can’t be over 100.');
+        if (p.pay_type === 'percent') p.percent = Math.round(raw * 100) / 100;
+        else if (p.pay_type) p.rate_cents = Math.round(raw * 100);
+        schedError(uid, '');
+        btn.disabled = true;
+        try {
+          const saved = await savePay(data, uid, p);
+          st.pay.set(uid, saved);
+          st.payDraft.delete(uid);
+          redraw(uid);
+        } catch (error) {
+          btn.disabled = false;
+          schedError(uid, error.message);
+        }
+      } else if (what === 'dockind') {
+        st.docKind.set(uid, btn.dataset.k);
+        redraw(uid);
+      } else if (what === 'upload-doc') {
+        const input = btn.closest('.sched').querySelector('[data-doc="file"]');
+        const file = input.files?.[0];
+        if (!file) return schedError(uid, 'Pick a file.');
+        if (file.size > 10 * 1024 * 1024) return schedError(uid, 'That file is over 10 MB.');
+        const p = st.payDraft.get(uid) ?? {};
+        const kind = st.docKind.get(uid) ?? (FORMS_FOR[p.classification]?.[0] ?? 'w4');
+        schedError(uid, '');
+        btn.disabled = true;
+        try {
+          const saved = await addDoc(data, uid, kind, file);
+          st.docs = [saved, ...st.docs];
+          redraw(uid);
+        } catch (error) {
+          btn.disabled = false;
+          schedError(uid, error.message);
+        }
+      } else if (what === 'open-doc') {
+        const doc = st.docs.find((d) => d.id === btn.dataset.id);
+        // Open the tab now (still inside the tap), then point it at the file once it's loaded.
+        const tab = window.open('', '_blank');
+        const url = doc && (await docUrl(data, doc));
+        if (url && tab) tab.location.href = url;
+        else {
+          tab?.close();
+          schedError(uid, 'Couldn’t open that file.');
+        }
+      } else if (what === 'del-doc') {
+        const doc = st.docs.find((d) => d.id === btn.dataset.id);
+        if (!doc || !(await ask({ title: `Remove ${doc.file_name}?`, text: 'The file is deleted for good.', yes: 'Remove', no: 'Keep' }))) return;
+        btn.disabled = true;
+        try {
+          await removeDoc(data, doc);
+          st.docs = st.docs.filter((d) => d.id !== doc.id);
+          redraw(uid);
+        } catch (error) {
+          btn.disabled = false;
+          schedError(uid, error.message);
         }
       } else if (what === 'mode') {
         draft.custom = btn.dataset.v === '1';

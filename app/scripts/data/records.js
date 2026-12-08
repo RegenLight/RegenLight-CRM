@@ -665,3 +665,75 @@ export async function getMoneyJobs(data, since, now = new Date()) {
   const rows = await rest(`appointments?select=${MONEY_FIELDS}&starts_at=gte.${since.toISOString()}&starts_at=lte.${now.toISOString()}&order=starts_at.desc`);
   return rows.map(moneyJob);
 }
+
+/* ---------- pay and paperwork (owner and admins; each person sees their own) ---------- */
+
+let samplePay = [];
+let sampleDocs = [];
+
+/** [{ user_id, pay_type, rate_cents, percent, classification }] the signed-in person may see. */
+export async function getPay(data) {
+  if (data.mode !== 'live') return samplePay.map((p) => ({ ...p }));
+  return rest('staff_pay?select=user_id,pay_type,rate_cents,percent,classification');
+}
+
+export async function savePay(data, userId, pay) {
+  const row = { user_id: userId, pay_type: pay.pay_type || null, rate_cents: pay.rate_cents ?? null, percent: pay.percent ?? null, classification: pay.classification || null };
+  if (data.mode !== 'live') {
+    samplePay = [...samplePay.filter((p) => p.user_id !== userId), row];
+    return row;
+  }
+  const [saved] = await rest('staff_pay?on_conflict=user_id&select=user_id,pay_type,rate_cents,percent,classification', {
+    method: 'POST',
+    body: row,
+    headers: { Prefer: 'resolution=merge-duplicates,return=representation' },
+  });
+  return saved;
+}
+
+/** Paperwork on file: [{ id, user_id, kind, file_path, file_name, created_at }]. */
+export async function getDocs(data) {
+  if (data.mode !== 'live') return [...sampleDocs];
+  return rest('staff_documents?select=id,user_id,kind,file_path,file_name,created_at&order=created_at.desc');
+}
+
+export async function addDoc(data, userId, kind, file) {
+  const clean = file.name.replace(/[^\w.-]+/g, '-').replace(/-+/g, '-').slice(-80) || 'file';
+  const path = `${userId}/${crypto.randomUUID()}-${clean}`;
+  const row = { user_id: userId, kind, file_path: path, file_name: file.name.slice(0, 120) };
+  if (data.mode !== 'live') {
+    const saved = { ...row, id: `d-${Date.now()}`, created_at: new Date().toISOString(), sampleUrl: URL.createObjectURL(file) };
+    sampleDocs = [saved, ...sampleDocs];
+    return saved;
+  }
+  await uploadFile('staff-docs', path, file);
+  try {
+    const [saved] = await rest('staff_documents?select=id,user_id,kind,file_path,file_name,created_at', { method: 'POST', body: row });
+    return saved;
+  } catch (error) {
+    await removeFiles('staff-docs', [path]).catch(() => {});
+    throw error;
+  }
+}
+
+export async function removeDoc(data, doc) {
+  if (data.mode !== 'live') {
+    sampleDocs = sampleDocs.filter((d) => d.id !== doc.id);
+    return;
+  }
+  await rest(`staff_documents?id=eq.${encodeURIComponent(doc.id)}`, { method: 'DELETE' });
+  await removeFiles('staff-docs', [doc.file_path]).catch(() => {});
+}
+
+export const docUrl = (data, doc) => (data.mode !== 'live' ? Promise.resolve(doc.sampleUrl ?? null) : fileUrl('staff-docs', doc.file_path));
+
+/** Labor cost per job from the pay of whoever did it: Map(job id -> cents). Owner and admins only. */
+export async function getJobLabor(data, jobs) {
+  if (data.mode !== 'live') {
+    // Sample numbers: everyone at $22/hr.
+    return new Map(jobs.filter((j) => j.status === 'completed').map((j) => [j.id, Math.round(((j.workSeconds || j.durationMinutes * 60) / 3600) * 2200)]));
+  }
+  if (!data.user?.isAdmin || !jobs.length) return new Map();
+  const rows = await rpc('job_labor', { p_ids: jobs.map((j) => j.id) });
+  return new Map(rows.map((r) => [r.id, r.labor_cents ?? 0]));
+}

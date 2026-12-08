@@ -11,7 +11,7 @@
  * materials logged on each job's checklist and the job timer. Card fees aren't stored, so they're
  * estimated at Stripe's 2.9% + 30¢ on card payments and labelled as an estimate.
  */
-import { getMoneyJobs, getMaterials } from '../data/records.js';
+import { getMoneyJobs, getMaterials, getJobLabor } from '../data/records.js';
 import { esc, money, shortDay, ICONS, checkbox } from './ui.js';
 
 const DAY = 86400000;
@@ -59,7 +59,9 @@ function period(jobs, from, to) {
   const logged = done.filter((j) => j.materialsCostCents != null);
   const materials = logged.reduce((t, j) => t + j.materialsCostCents, 0);
   const tips = paid.reduce((t, j) => t + (j.tipCents ?? 0), 0);
-  return { paid, revenue, fees, cards, materials, logged: logged.length, tips, net: revenue - fees - materials };
+  const paidFor = done.filter((j) => j.laborCents != null);
+  const labor = paidFor.reduce((t, j) => t + j.laborCents, 0);
+  return { paid, revenue, fees, cards, materials, logged: logged.length, tips, labor, laborJobs: paidFor.length, net: revenue - fees - materials - labor };
 }
 
 /** Sum of service revenue for each of the last WEEKS weeks (by the day it was paid). */
@@ -113,6 +115,7 @@ function profitCard(jobs, now, state) {
         ${row('Revenue', p.paid.length ? `${plural(p.paid.length, 'job')} · avg ${dollars(p.revenue / p.paid.length)}` : 'Nothing paid yet', p.revenue, '', dollars)}
         ${row('Card fees', p.cards ? `Estimated · 2.9% + 30¢ on ${plural(p.cards, 'card payment')}` : 'No card payments', p.fees, 'neg', dollars)}
         ${row('Materials', p.logged ? `Logged on ${plural(p.logged, 'job checklist')}` : 'None logged on job checklists yet', p.materials, 'neg', dollars)}
+        ${p.laborJobs ? row('Labor', `Team pay on ${plural(p.laborJobs, 'job')}`, p.labor, 'neg', dollars) : ''}
         ${row('Tips', 'Kept separate from profit', p.tips, 'pos', dollars)}
       </div>
     </section>`;
@@ -127,14 +130,16 @@ function perCarCard(jobs, state) {
   if (!tiers.includes(state.tier)) state.tier = tiers[0];
   const list = done.filter((j) => j.tier === state.tier);
   const withMats = list.filter((j) => j.materialsCostCents != null);
-  const timed = list.filter((j) => j.workSeconds > 0);
+  // "Your time" is the jobs nobody's paid for (yours); jobs with team pay count under Labor.
+  const timed = list.filter((j) => j.workSeconds > 0 && j.laborCents == null);
   const seconds = avg(timed.map((j) => j.workSeconds));
   const steps = [
     ['Price', Math.round(avg(list.map(serviceCents))), `Average paid · ${plural(list.length, 'job')}`],
     ['Card fee', -Math.round(avg(list.map(cardFee))), 'Estimated, averaged over every payment'],
     ['Materials', -Math.round(avg(withMats.map((j) => j.materialsCostCents))), withMats.length ? `From ${plural(withMats.length, 'job checklist')}` : 'None logged yet'],
   ];
-  if (state.countTime && seconds) steps.push([`Your time (${hm(seconds)})`, -Math.round((seconds / 3600) * OWNER_RATE_CENTS), '$25/hr × the average job timer']);
+  if (list.some((j) => j.laborCents != null)) steps.push(['Labor', -Math.round(avg(list.map((j) => j.laborCents ?? 0))), 'Team pay, averaged over every job']);
+  if (state.countTime && seconds) steps.push([`Your time (${hm(seconds)})`, -Math.round((seconds / 3600) * OWNER_RATE_CENTS * (timed.length / list.length)), '$25/hr × the job timer, on the jobs you did']);
   const profit = steps.reduce((t, s) => t + s[1], 0);
 
   // Waterfall: price down to profit (as in the original), with the goal as a dashed line.
@@ -372,6 +377,9 @@ function moneyPage(id) {
       let items = [];
       try {
         [jobs, items] = await Promise.all([getMoneyJobs(data, since, now), id === 'materials' ? getMaterials(data) : []]);
+        // What the team is paid for each job (from Settings → Team → Pay & forms).
+        const labor = await getJobLabor(data, jobs.filter(finished)).catch(() => new Map());
+        jobs.forEach((j) => { if (labor.has(j.id)) j.laborCents = labor.get(j.id); });
       } catch (error) {
         el.innerHTML = `${nav}<p class="error-box">${esc(error.message || 'Couldn’t load the numbers.')}</p>`;
         return;

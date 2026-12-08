@@ -5085,6 +5085,73 @@ button.jd-slot {
   width: 100%;
 }
 
+.jc-two.sched__three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.jc-two.sched__three button {
+  padding-inline: 6px;
+}
+
+.sched__link {
+  padding: 0;
+  font: inherit;
+  font-weight: 600;
+  color: var(--pl-color-text-primary);
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  word-break: break-word;
+  background: none;
+  border: 0;
+}
+
+.sched__facts {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+}
+
+.sched__facts div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.9375rem;
+}
+
+.sched__facts dt {
+  color: var(--pl-color-text-tertiary);
+}
+
+.sched__facts dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.sched__blank {
+  font-size: 0.875rem;
+  color: var(--pl-color-text-tertiary);
+}
+
+.sched__blank a {
+  color: var(--pl-color-accent);
+}
+
+.field__pct {
+  position: relative;
+  display: block;
+}
+
+.field__pct::after {
+  content: '%';
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--pl-color-text-tertiary);
+  pointer-events: none;
+}
+
 .sched__requests {
   margin-top: var(--pl-space-12);
 }
