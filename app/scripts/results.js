@@ -253,8 +253,8 @@ function payCard() {
       <div class="r-card__head"><p class="r-eyebrow">Add a tip?</p><button class="r-link" type="button" data-step="bill">${ICON.back} Back</button></div>
       <div class="r-tips">
         ${presets().map((p) => `<button type="button" data-tip="${p}" aria-pressed="${state.tip === p}"><b>${p}%</b><span>${money(Math.round((due * p) / 100))}</span></button>`).join('')}
-        <button type="button" data-tip="0" aria-pressed="${state.tip === 0}"><b class="r-tips__word">No tip</b><span>$0</span></button>
-        <button type="button" data-tip="other" aria-pressed="${state.tip === 'other'}" class="r-tips__wide"><b class="r-tips__word">Other amount</b><span>Type any amount</span></button>
+        <button type="button" data-tip="0" aria-pressed="${state.tip === 0}"><b>No tip</b><span>$0</span></button>
+        <button type="button" data-tip="other" aria-pressed="${state.tip === 'other'}" class="r-tips__wide"><b>Other amount</b><span>Type any amount</span></button>
       </div>
       ${state.tip === 'other' ? `<label class="r-field"><span>Tip amount ($)</span><input id="other-tip" type="number" inputmode="decimal" min="0" step="0.01" value="${esc(state.other)}" placeholder="0.00"></label>` : ''}
       <dl class="r-kv"><dt>Service</dt><dd>${money(due)}</dd><dt>Tip</dt><dd data-show="tip">${money(tip)}</dd></dl>
@@ -455,6 +455,17 @@ async function startCheckout() {
  *   wallet  the Apple Pay and Google Pay buttons (where the phone or browser has them)
  */
 function mountWay() {
+  try {
+    mountForms();
+  } catch (error) {
+    console.error('Checkout', error);
+    page.querySelector('[data-show="pay-loading"]')?.remove();
+    payError('Checkout didn’t load. Refresh the page and try again.');
+    if (new URLSearchParams(location.search).has('check')) payError(`Checkout error: ${error.message}`);
+  }
+}
+
+function mountForms() {
   const box = page.querySelector('#pay-element');
   if (!box || !checkout || box.dataset.mounted === state.way) return;
   box.dataset.mounted = state.way;
@@ -474,12 +485,12 @@ function mountWay() {
     const button = page.querySelector('[data-pay]');
     if (button) button.disabled = false;
   };
-  // A wallet or Link button: pays straight from the sheet it opens.
+  // A wallet or Link button: pays straight from the sheet it opens. Apple's and Google's own
+  // buttons, square corners (from APPEARANCE's borderRadius).
   const express = (elements, paymentMethods, onReady) => {
     const element = elements.create('expressCheckout', {
       paymentMethods: { applePay: 'never', googlePay: 'never', link: 'never', paypal: 'never', amazonPay: 'never', klarna: 'never', ...paymentMethods },
       buttonType: { googlePay: 'pay', applePay: 'plain' },
-      buttonTheme: { googlePay: 'white', applePay: 'white' },
       buttonHeight: 52,
       layout: { maxColumns: 1, maxRows: 2, overflow: 'never' },
     });
@@ -496,26 +507,42 @@ function mountWay() {
     return element;
   };
   if (way === 'wallet') {
+    box.insertAdjacentHTML('beforeend', '<div class="r-pay__wallets"></div><p class="r-small" data-show="no-wallet" hidden></p>');
+    const note = box.querySelector('[data-show="no-wallet"]');
+    // Add ?check to the link to see what Stripe says about this phone or browser.
+    const check = (what) => {
+      if (!new URLSearchParams(location.search).has('check')) return;
+      box.insertAdjacentHTML('beforeend', `<p class="r-small r-check">${esc(what)}</p>`);
+    };
     const none = (why) => {
       ready();
-      if (box.isConnected && !box.querySelector('[data-show="no-wallet"]')) {
-        box.insertAdjacentHTML('beforeend', `<p class="r-small" data-show="no-wallet">${why}</p>`);
-      }
+      note.textContent = why;
+      note.hidden = false;
     };
+    check(`Page: ${location.origin} · Apple Pay in this browser: ${window.ApplePaySession ? (ApplePaySession.canMakePayments() ? 'yes' : 'no card') : 'not here'} · PaymentRequest: ${'PaymentRequest' in window ? 'yes' : 'no'}`);
     // No answer from Stripe: say so rather than leave an empty box.
-    const wait = setTimeout(() => none('Apple Pay and Google Pay didn’t load. Pay by card instead.'), 8000);
+    const wait = setTimeout(() => {
+      check('Stripe: no answer in 8 seconds');
+      none('Apple Pay and Google Pay didn’t load. Pay by card instead.');
+    }, 8000);
     const element = express(group(['card']), { applePay: 'always', googlePay: 'always' }, ({ availablePaymentMethods }) => {
       clearTimeout(wait);
-      console.info('Wallets here:', availablePaymentMethods);
+      check(`Stripe: ${JSON.stringify(availablePaymentMethods ?? 'none available')}`);
       if (availablePaymentMethods?.applePay || availablePaymentMethods?.googlePay) return ready();
       none('Apple Pay and Google Pay aren’t available in this browser. Open this page on your phone, or pay by card.');
     });
     element.on('loaderror', (event) => {
       clearTimeout(wait);
-      console.warn('Wallets didn’t load:', event.error);
+      check(`Stripe error: ${event.error?.type ?? ''} ${event.error?.code ?? ''} ${event.error?.message ?? ''}`);
       none('Apple Pay and Google Pay didn’t load. Pay by card instead.');
     });
-    element.mount(box);
+    try {
+      element.mount(box.querySelector('.r-pay__wallets'));
+    } catch (error) {
+      clearTimeout(wait);
+      check(`Mount error: ${error.message}`);
+      none('Apple Pay and Google Pay didn’t load. Pay by card instead.');
+    }
     return;
   }
   // Card: a Pay with Link button for clients who have Link (no "save my info" sign-up),

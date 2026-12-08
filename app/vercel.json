@@ -29,7 +29,7 @@
       "headers": [
         {
           "key": "Referrer-Policy",
-          "value": "no-referrer"
+          "value": "strict-origin"
         },
         {
           "key": "X-Robots-Tag",
