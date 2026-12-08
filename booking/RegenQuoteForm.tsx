@@ -739,6 +739,9 @@ function loadPlaces(apiKey: string): Promise<any> {
 // and is wiped by a refresh, a closed tab or a new visit. Nothing is written to the browser.
 let memoryDraft: any = null
 const OLD_STORAGE_KEY = "regen-quote-draft-v1"
+/** Picking an option, a day, a time or a contact method fades in instead of snapping. */
+const SELECT_FADE =
+    "background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.25s ease, color 0.2s ease"
 /** Saved with each booking next to the agreement's words. Change it when the Terms change. */
 const AGREEMENT_VERSION = "2026-12-08"
 const BLANK = {
@@ -2135,6 +2138,7 @@ export default function RegenQuoteForm(props: any) {
                 border: `${z.optionBorderWidth}px solid ${selected ? c.optionSelectedBorder : c.optionBorder}`,
                 background: selected ? c.selectedBg : c.optionBg,
                 boxShadow: selected ? `0 0 22px ${c.glow}` : "none",
+                transition: SELECT_FADE,
                 color: c.text,
                 textAlign: "left",
                 cursor: "pointer",
@@ -2154,6 +2158,7 @@ export default function RegenQuoteForm(props: any) {
                     borderRadius: z.radius,
                     background: selected ? c.accent : "transparent",
                     border: selected ? "none" : `1px solid ${c.iconBoxBorder}`,
+                    transition: SELECT_FADE,
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
@@ -2323,6 +2328,7 @@ export default function RegenQuoteForm(props: any) {
         opacity: enabled ? 1 : 0.5,
         cursor: enabled ? "pointer" : "not-allowed",
         boxShadow: selected ? `0 0 18px ${c.glow}` : "none",
+        transition: SELECT_FADE,
         font: "inherit",
         ...extra,
     })
@@ -3276,6 +3282,7 @@ export default function RegenQuoteForm(props: any) {
                                                     boxShadow: sel
                                                         ? `0 0 18px ${c.glow}`
                                                         : "none",
+                                                    transition: SELECT_FADE,
                                                     color: sel ? c.onAccent : c.text,
                                                     cursor: "pointer",
                                                     display: "flex",
@@ -3638,6 +3645,7 @@ export default function RegenQuoteForm(props: any) {
                                             ? `1px solid ${c.accent}`
                                             : `1px solid ${inputBorderFor(v.agree, s.tried5)}`,
                                         background: s.agree ? c.accent : c.inputBg,
+                                        transition: SELECT_FADE,
                                         display: "flex",
                                         alignItems: "center",
                                         justifyContent: "center",

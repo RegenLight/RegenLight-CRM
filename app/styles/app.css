@@ -2040,6 +2040,8 @@ fieldset.field {
 }
 
 /* ---------- booking sheet (the website form, inside the CRM) ---------- */
+/* Just the form: no title bar. The close button sits beside the form on wide screens and in
+   a slim row above it on phones. The form fills the height, so its steps barely scroll. */
 
 .sheet {
   width: 100%;
@@ -2063,43 +2065,31 @@ fieldset.field {
   background: rgba(1, 9, 2, 0.78);
 }
 
-@media (min-width: 740px) {
-  .sheet {
-    /* the website's 560px card, plus the body padding */
-    width: min(calc(100% - 2 * var(--pl-gutter)), calc(560px + 2 * var(--pl-space-24) + 2px));
-    /* A set height, so the booking form inside can size itself to it */
-    height: min(calc(100% - 2 * var(--pl-space-24)), 1100px);
-    max-height: min(calc(100% - 2 * var(--pl-space-24)), 1100px);
-    margin: auto;
-    border: 1px solid var(--pl-color-border-accent-subtle);
-  }
-}
-
 .sheet__bar {
   display: flex;
   flex: none;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--pl-space-12);
-  padding: calc(var(--pl-space-12) + env(safe-area-inset-top, 0px)) var(--pl-space-16) var(--pl-space-12) 24px;
-  border-bottom: 1px solid var(--pl-color-border-neutral);
+  justify-content: flex-end;
+  padding: calc(var(--pl-space-8) + env(safe-area-inset-top, 0px)) var(--pl-space-12) 0;
 }
 
+/* Kept for screen readers (it names the dialog), not shown */
 .sheet__title {
-  font-family: var(--pl-font-display);
-  font-weight: 400;
-  font-size: var(--pl-font-display-m);
-  line-height: 1.1;
-  text-transform: uppercase;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .sheet__close {
   display: grid;
   flex: none;
   place-items: center;
-  width: 44px;
-  height: 44px;
+  width: 40px;
+  height: 40px;
   border: 1px solid var(--pl-color-border-neutral);
+  background: var(--pl-color-bg-card);
   color: var(--pl-color-text-primary);
 }
 
@@ -2117,29 +2107,38 @@ fieldset.field {
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: var(--pl-space-12) var(--pl-space-12) calc(var(--pl-space-12) + env(safe-area-inset-bottom, 0px));
+  padding: var(--pl-space-8) var(--pl-space-12) calc(var(--pl-space-12) + env(safe-area-inset-bottom, 0px));
 }
 
+/* Wide screens: the form card itself, as tall as the window allows, with the close button
+   16px to its right, level with its top. */
 @media (min-width: 740px) {
-  .sheet__body {
-    padding: var(--pl-space-24);
-  }
-}
-
-/* The booking form fills the sheet's body (its height is 100%): the steps stay at the top,
-   the price and buttons at the bottom, and only the step's own content scrolls. */
-
-/* Short laptop screens: less frame around the sheet, more room for the step itself */
-@media (min-width: 740px) and (max-height: 820px) {
   .sheet {
-    height: calc(100% - 2 * var(--pl-space-12));
-    max-height: calc(100% - 2 * var(--pl-space-12));
+    /* the website's 560px card (+ its border), leaving room for the close button beside it */
+    width: min(calc(100% - 2 * (var(--pl-space-16) + 40px + 16px)), 562px);
+    height: calc(100% - 2 * var(--pl-space-16));
+    max-height: calc(100% - 2 * var(--pl-space-16));
+    margin: auto;
+    overflow: visible;
+    background: transparent;
   }
   .sheet__bar {
-    padding-block: var(--pl-space-8);
+    position: absolute;
+    top: 0;
+    left: calc(100% + 16px);
+    padding: 0;
+  }
+  .sheet__close {
+    width: 44px;
+    height: 44px;
   }
   .sheet__body {
-    padding: var(--pl-space-12);
+    padding: 0;
+  }
+  .booking-who {
+    padding: var(--pl-space-24);
+    border: 1px solid var(--pl-color-border-accent-subtle);
+    background: var(--pl-color-bg-card);
   }
 }
 

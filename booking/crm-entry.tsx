@@ -78,12 +78,12 @@ const THEME = {
     colors: {
         accent: LIME,
         onAccent: INK,
-        glow: "rgba(208, 254, 56, 0.2)",
+        glow: "rgba(212, 255, 58, 0.18)",
         asterisk: LIME,
         background: CARD,
         inputBg: FIELD,
-        optionBg: FIELD,
-        selectedBg: FIELD,
+        optionBg: CARD, // options look like the card; picked ones go darker, as on the website
+        selectedBg: "rgba(1, 10, 2, 0.52)",
         heading: CREAM,
         text: CREAM,
         textSoft: SAGE,
@@ -202,11 +202,17 @@ const STAFF_SCHEDULE_TEXT = {
 export function mountBookingForm(el: HTMLElement, opts: MountOptions = {}) {
     const root = createRoot(el)
     let generation = 0
+    // Short laptop screens: a little less space between parts, so each step fits without scrolling.
+    const short = typeof window !== "undefined" && window.innerWidth >= 740 && window.innerHeight < 880
+    const sizes = short
+        ? { ...THEME.sizes, padding: 24, sectionGap: 20, fieldGap: 10, labelGap: 6, inputHeight: 46, stepBox: 44, buttonHeight: 50, optionHeight: 80, footerGap: 16, footerPaddingTop: 14 }
+        : THEME.sizes
     const render = () =>
         root.render(
             <RegenQuoteForm
                 key={generation}
                 {...THEME}
+                sizes={sizes}
                 text={STAFF_TEXT}
                 scheduleText={STAFF_SCHEDULE_TEXT}
                 behavior={{ rememberProgress: false }}
