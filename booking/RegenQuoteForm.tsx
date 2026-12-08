@@ -119,7 +119,6 @@ export function vehicleTier(
 const RETIRED_TEXT: Record<string, RegExp> = {
     step3Subtitle: /condition sets .*price/i,
     step4Subtitle: /quote will be sent|text you to confirm and schedule/i,
-    finePrint: /based on .*lens condition|quotes are firm|set by your vehicle, not lens condition/i,
     doneMessage:
         /firm quote|offer the next available appointment times|confirm a time on \{when\}/i,
     totalLabel: /^(starting|estimated) total$/i,
@@ -3524,7 +3523,7 @@ export default function RegenQuoteForm(props: any) {
                                     minHeight: z.inputHeight + 12,
                                     padding: `10px ${z.inputPaddingX}px`,
                                     boxSizing: "border-box",
-                                    border: `1px dashed ${fileName ? c.accent : c.uploadBorder}`,
+                                    border: `${z.inputBorderWidth}px solid ${fileName ? c.accent : c.inputBorder}`,
                                     borderRadius: z.radius,
                                     background: c.inputBg,
                                     cursor: "pointer",
@@ -3685,18 +3684,6 @@ export default function RegenQuoteForm(props: any) {
                             >
                                 {sendError || t.step4Error}
                             </p>
-                            {clean(t.finePrint) ? (
-                                <p
-                                    style={{
-                                        ...fNote,
-                                        margin: 0,
-                                        textTransform: tt("notes"),
-                                        color: c.muted,
-                                    }}
-                                >
-                                    {t.finePrint}
-                                </p>
-                            ) : null}
                         </div>
                     </div>
 
@@ -4170,7 +4157,6 @@ const DEFAULT_COLORS = {
     iconBoxBorder: "#343E31",
     infoBorder: "#1E251C",
     chipBorder: "#1E251C",
-    uploadBorder: "#3A4537",
 }
 const DEFAULT_SIZES = {
     padding: 28,
@@ -4221,7 +4207,6 @@ const DEFAULT_TEXT = {
     continueLabel: "Continue",
     submitLabel: "Request appointment",
     selectOptionLabel: "Select an option",
-    finePrint: "Texts are about your appointment only. Reply STOP to opt out.",
     doneTitle: "Request received",
     doneMessage: "We'll {contact} you shortly to confirm your appointment on {when}.",
     sendErrorMessage:
@@ -5326,7 +5311,6 @@ addPropertyControls(RegenQuoteForm, {
             iconBoxBorder: col("Icon Box", DEFAULT_COLORS.iconBoxBorder),
             infoBorder: col("Info Box", DEFAULT_COLORS.infoBorder),
             chipBorder: col("Vehicle Bar", DEFAULT_COLORS.chipBorder),
-            uploadBorder: col("Photo Upload", DEFAULT_COLORS.uploadBorder),
         },
     },
     pricing: {
@@ -5427,7 +5411,6 @@ addPropertyControls(RegenQuoteForm, {
                 continueLabel: "Continue",
                 submitLabel: "Submit (Not Connected)",
                 selectOptionLabel: "Disabled Button",
-                finePrint: "Fine Print",
                 doneTitle: "Done Title (To Confirm)",
                 doneMessage: "Done Message (To Confirm)",
                 sendErrorMessage: "Send Error",
@@ -5440,7 +5423,6 @@ addPropertyControls(RegenQuoteForm, {
                 "step2Subtitle",
                 "step3Subtitle",
                 "step4Subtitle",
-                "finePrint",
                 "doneMessage",
                 "sendErrorMessage",
                 "outOfAreaMessage",
