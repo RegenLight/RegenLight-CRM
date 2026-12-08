@@ -1675,13 +1675,20 @@ export default function RegenQuoteForm(props: any) {
     const tt = (k: keyof typeof DEFAULT_CASE) => (tc[k] || "none") as any
     const inputBorderFor = (ok: boolean, tried: boolean) =>
         !ok && tried ? c.error : c.inputBorder
-    const layer = (show: boolean, gap: number): React.CSSProperties => ({
-        gridArea: "1 / 1",
+    // The steps sit side by side in a flex row and each one after the first slides back over
+    // the first (negative margin), so they share one spot and the row is as tall as the tallest
+    // step. A flex row (not a grid) so every browser, Safari included, sizes them to the card's
+    // height when the card has a fixed height: Continue then always stays inside the card.
+    const layer = (show: boolean, gap: number, first = false): React.CSSProperties => ({
+        flex: "0 0 auto",
+        // Only the first step counts toward the card's natural width; the others take its width.
+        width: first ? "calc(100% + 6px)" : 0,
+        minWidth: "calc(100% + 6px)",
+        boxSizing: "border-box",
         visibility: show ? "inherit" : "hidden",
         display: "flex",
         flexDirection: "column",
         gap,
-        minWidth: 0,
         // Each step scrolls on its own when the card is capped to the screen. The 3px padding
         // keeps focus rings from being cut off, without moving anything.
         minHeight: 0,
@@ -1689,6 +1696,7 @@ export default function RegenQuoteForm(props: any) {
         overflowX: "hidden",
         padding: 3,
         margin: -3,
+        marginLeft: first ? -3 : "calc(-100% - 3px)",
     })
 
     const fLabel = font(
@@ -2325,10 +2333,12 @@ export default function RegenQuoteForm(props: any) {
                     next()
                 }}
                 style={{
-                    display: "grid",
-                    gridTemplateRows: "minmax(0, 1fr)",
-                    gridTemplateColumns: "minmax(0, 1fr)",
+                    // The form and the Done screen share one spot (Done slides back over the
+                    // form), so the card keeps its height when it switches.
+                    display: "flex",
+                    alignItems: "stretch",
                     flex: "1 1 auto",
+                    minWidth: 0,
                     minHeight: 0,
                     margin: 0,
                 }}
@@ -2354,7 +2364,8 @@ export default function RegenQuoteForm(props: any) {
                 />
                 <div
                     style={{
-                        gridArea: "1 / 1",
+                        flex: "0 0 auto",
+                        width: "100%",
                         visibility: showDone ? "hidden" : "inherit",
                         display: "flex",
                         flexDirection: "column",
@@ -2524,7 +2535,7 @@ export default function RegenQuoteForm(props: any) {
                         </div>
                     </div>
 
-                    {/* Body: all steps share one cell, so the card is always as tall as the tallest step.
+                    {/* Body: all steps share one spot, so the card is always as tall as the tallest step.
                         When the card is capped to the screen, only this part scrolls: the steps,
                         title, price and Continue stay in view. At its end, the page scrolls on. */}
                     <div
@@ -2532,9 +2543,8 @@ export default function RegenQuoteForm(props: any) {
                         className="rq-body"
                         onScrollCapture={checkBodyMore}
                         style={{
-                            display: "grid",
-                            gridTemplateRows: "minmax(0, 1fr)",
-                            gridTemplateColumns: "minmax(0, 1fr)",
+                            display: "flex",
+                            alignItems: "stretch",
                             minWidth: 0,
                             flex: "1 1 auto",
                             minHeight: 0,
@@ -2546,7 +2556,7 @@ export default function RegenQuoteForm(props: any) {
                             ref={(el) => {
                                 stepRefs.current[1] = el
                             }}
-                            style={layer(step === 1, z.fieldGap)}
+                            style={layer(step === 1, z.fieldGap, true)}
                             aria-hidden={step !== 1}
                         >
                             {stepHeader(1, z.fieldGap)}
@@ -3744,10 +3754,13 @@ export default function RegenQuoteForm(props: any) {
                     </div>
                 </div>
 
-                {/* DONE screen (same grid cell, same height) */}
+                {/* DONE screen (same spot, same height) */}
                 <div
                     style={{
-                        gridArea: "1 / 1",
+                        flex: "0 0 auto",
+                        width: 0,
+                        minWidth: "100%",
+                        marginLeft: "-100%",
                         visibility: showDone ? "inherit" : "hidden",
                         display: "flex",
                         flexDirection: "column",
