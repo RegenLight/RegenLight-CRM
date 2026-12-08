@@ -1,7 +1,8 @@
 /**
  * The CRM's navigation, in one place. Everything else reads from this list:
  *   - the bottom tab bar (phones, tablets) shows each tab;
- *   - the desktop side bar shows each tab, plus a drop-down of its sections;
+ *   - the desktop side bar shows each tab, plus a drop-down of its sections (unless pageTabs:
+ *     the page already shows its sections as tabs, so the side bar doesn't repeat them);
  *   - the router (app.js) turns "#jobs/requests" into tab "jobs", section "requests".
  *
  * To add a section: add { id, label } under its tab. It appears in the side bar and gets a
@@ -20,6 +21,7 @@ export const NAV = [
     id: 'jobs',
     label: 'Jobs',
     icon: 'file-02',
+    pageTabs: true,
     // The stages a job moves through (see JOB_STAGES in data/store.js). Quiet ones stay out
     // of the side bar: they only show on the Jobs tab when something is in them.
     sections: [
@@ -37,6 +39,7 @@ export const NAV = [
     id: 'clients',
     label: 'Clients',
     icon: 'users-02',
+    pageTabs: true,
     sections: [
       { id: 'customers', label: 'Customers' },
       { id: 'leads', label: 'Leads' },

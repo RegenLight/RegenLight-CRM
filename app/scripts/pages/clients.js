@@ -130,12 +130,31 @@ const LIST_HEADS = {
   archived: { eyebrow: 'Clients', title: 'Archived', summary: 'Hidden from your lists. The owner can restore them, or delete them for good.' },
 };
 
+// The four lists, as tabs at the top of each one (like the Jobs stages).
+const LISTS = [['customers', 'Customers'], ['leads', 'Leads'], ['vehicles', 'Vehicles'], ['archived', 'Archived']];
+
+function listTabs(kind, clients) {
+  const active = clients?.filter((c) => !c.archivedAt);
+  const counts = clients && {
+    customers: active.length,
+    leads: active.filter((c) => !c.jobs.some((j) => j.status === 'completed')).length,
+    vehicles: active.reduce((n, c) => n + c.vehicles.length, 0),
+    archived: clients.length - active.length,
+  };
+  return `<div class="cl-filters job-stages" aria-label="Clients">
+    ${LISTS.map(([id, label]) => `<a class="cl-filter" href="#clients/${id}"${id === kind ? ' aria-current="page"' : ''}>${label}${counts ? `<span>${counts[id]}</span>` : ''}</a>`).join('')}
+  </div>`;
+}
+
 function listPage(kind) {
   return {
     head: () => LIST_HEADS[kind],
     async mount(outer, data) {
+      const tabs = document.createElement('nav');
+      tabs.className = 'section section--tight';
+      tabs.innerHTML = listTabs(kind);
       const el = document.createElement('div');
-      outer.append(el);
+      outer.append(tabs, el);
       el.className = 'section cl';
       const state = { query: '', filter: 'all' };
       el.innerHTML = `
@@ -153,6 +172,8 @@ function listPage(kind) {
         results.innerHTML = `<p class="error-box">${esc(error.message || 'Couldn’t load clients.')}</p>`;
         return;
       }
+      tabs.innerHTML = listTabs(kind, clients);
+      tabs.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       // Redraws keep the filter row where it was scrolled to.
       const draw = () => {
         const left = results.querySelector('.cl-filters')?.scrollLeft ?? 0;

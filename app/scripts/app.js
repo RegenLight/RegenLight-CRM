@@ -765,7 +765,7 @@ function navItem(tab) {
       <span class="tabbar__icon tabbar__icon--${tab.icon}" aria-hidden="true"></span>
       <span class="tabbar__label">${esc(tab.label)}</span>
     </a>`;
-  if (!tab.sections?.length) return `<div class="tabbar__group">${link}</div>`;
+  if (!tab.sections?.length || tab.pageTabs) return `<div class="tabbar__group">${link}</div>`;
   return `
     <div class="tabbar__group has-sections" data-group="${tab.id}">
       ${link}
