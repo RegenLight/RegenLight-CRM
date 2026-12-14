@@ -900,6 +900,16 @@ export default function RegenQuoteForm(props: any) {
         () => "search-place-" + Math.random().toString(36).slice(2, 10),
         []
     )
+    // Chrome and Edge ignore autocomplete="off" (and unknown values) on address fields and
+    // cover the Google list with their saved addresses. On a plain text field they leave
+    // "new-password" alone, so that's what they get. Safari and Firefox keep "off": Safari
+    // would offer a strong password for "new-password".
+    const addrAutofill = React.useMemo(() => {
+        if (typeof navigator === "undefined") return "off"
+        const ua = navigator.userAgent || ""
+        const apple = /iPhone|iPad|iPod/.test(ua)
+        return /Chrome\/|Chromium\/|Edg\//.test(ua) && !apple ? "new-password" : "off"
+    }, [])
 
     const [s, setS] = React.useState<any>(BLANK)
     const stepRefs = React.useRef<Record<number, HTMLDivElement | null>>({})
@@ -2420,7 +2430,9 @@ export default function RegenQuoteForm(props: any) {
                     margin: 0,
                 }}
             >
-                {/* Spam trap: people never see or fill this; bots do. Its name is one autofill won't touch. */}
+                {/* Spam trap: bots reading the page fill it; people never see it. It isn't displayed,
+                    so browser autofill (which only fills fields a person could reach) can't fill it
+                    and turn a real booking into a silent "spam" one. */}
                 <input
                     ref={trapRef}
                     type="text"
@@ -2429,15 +2441,7 @@ export default function RegenQuoteForm(props: any) {
                     autoComplete="off"
                     aria-hidden="true"
                     defaultValue=""
-                    style={{
-                        position: "absolute",
-                        left: -10000,
-                        top: 0,
-                        width: 1,
-                        height: 1,
-                        opacity: 0,
-                        pointerEvents: "none",
-                    }}
+                    style={{ display: "none" }}
                 />
                 <div
                     style={{
@@ -3341,9 +3345,7 @@ export default function RegenQuoteForm(props: any) {
                                             type="text"
                                             id={addrFieldName}
                                             name={addrFieldName}
-                                            // A value browsers don't recognize: Chrome and Edge then show no
-                                            // saved addresses here ("off" alone is ignored for addresses).
-                                            autoComplete="rq-google-place"
+                                            autoComplete={addrAutofill}
                                             data-lpignore="true"
                                             data-1p-ignore="true"
                                             data-bwignore="true"
