@@ -57,7 +57,7 @@ Deno.serve(async (req) => {
   const { data: job } = await admin
     .from('appointments')
     .select(
-      'id, status, service, price_cents, paid_at, contact_name, contact_email, contact_phone, stripe_invoice_id, stripe_invoice_tip_cents, customer:customers(id, name, email, phone_digits, stripe_customer_id), vehicle:vehicles(year, make, model)',
+      'id, status, service, price_cents, add_ons, paid_at, contact_name, contact_email, contact_phone, stripe_invoice_id, stripe_invoice_tip_cents, customer:customers(id, name, email, phone_digits, stripe_customer_id), vehicle:vehicles(year, make, model)',
     )
     .eq('share_token', token)
     .maybeSingle();
@@ -100,7 +100,7 @@ Deno.serve(async (req) => {
       const pi = old.payment_intent;
       const types = old.payment_settings?.payment_method_types ?? ['card'];
       const wanted = linkOff ? ['card'] : WITH_LINK;
-      if (old.status === 'open' && job.stripe_invoice_tip_cents === tip && pi && REUSABLE.has(pi.status) && sameTypes(types, wanted)) {
+      if (old.status === 'open' && job.stripe_invoice_tip_cents === tip && old.amount_due === job.price_cents + tip && pi && REUSABLE.has(pi.status) && sameTypes(types, wanted)) {
         return reply(200, { client_secret: pi.client_secret, publishable_key: publishable, amount_cents: old.amount_due, methods: types });
       }
       if (old.status === 'open') await stripe('POST', `invoices/${old.id}/void`).catch(() => {});
@@ -128,10 +128,18 @@ Deno.serve(async (req) => {
 
     // The invoice: one line per thing they're paying for.
     const { data: settings } = await admin.from('business_settings').select('fog_price_cents, business_name').maybeSingle();
-    const fog = job.service === 'headfog' ? Math.min(settings?.fog_price_cents ?? 0, job.price_cents) : 0;
+    // Add-ons: fog booked online, then whatever was added on site (each with its own price).
+    const extra = (Array.isArray(job.add_ons) ? job.add_ons : []) as { key: string; cents: number; onsite?: boolean }[];
+    const addOns = [
+      ...(job.service === 'headfog' && !extra.some((a) => a.key === 'fog')
+        ? [{ key: 'fog', cents: Math.min(settings?.fog_price_cents ?? 0, job.price_cents), onsite: false }]
+        : []),
+      ...extra,
+    ].filter((a) => a.cents > 0);
+    const NAMES: Record<string, string> = { fog: 'Fog Light Restoration', emblem: 'Emblem Restoration' };
     const lines = [
-      { amount: job.price_cents - fog, description: `Headlight Restoration${vehicle ? ` · ${vehicle}` : ''}` },
-      fog > 0 && { amount: fog, description: 'Fog Light Restoration' },
+      { amount: job.price_cents - addOns.reduce((n, a) => n + a.cents, 0), description: `Headlight Restoration${vehicle ? ` · ${vehicle}` : ''}` },
+      ...addOns.map((a) => ({ amount: a.cents, description: `${NAMES[a.key] ?? 'Add-on'}${a.onsite ? ' · Added on site' : ''}` })),
       tip > 0 && { amount: tip, description: 'Tip' },
     ].filter(Boolean) as { amount: number; description: string }[];
     // Make, fill and finalize the invoice for these ways to pay.

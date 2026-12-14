@@ -76,9 +76,16 @@ function fromRow(row) {
     needsCoverage: ['scheduled', 'confirmed', 'in_progress'].includes(row.status) && !row.assigned_to && Boolean(row.callout_at),
     vehicle: [v.year, v.make, v.model].filter(Boolean).join(' '),
     tier: v.tier ?? 'standard',
-    addOns: row.service === 'headfog' ? ['Fog Lights'] : [],
+    addOns: addOnNames(row),
     address: parseAddress(row.service_address),
   };
+}
+
+/** 'Fog Lights', 'Emblem': booked with the job or added on site. */
+export function addOnNames(row) {
+  const keys = new Set((row.add_ons ?? []).map((a) => a.key));
+  if (row.service === 'headfog') keys.add('fog');
+  return [keys.has('fog') && 'Fog Lights', keys.has('emblem') && 'Emblem'].filter(Boolean);
 }
 
 const initials = (name) =>
@@ -114,7 +121,7 @@ async function loadLive(now) {
   const to = new Date(now.getTime() + READ_TO_DAYS * DAY).toISOString();
   const fields = [
     'id', 'status', 'source', 'service', 'price_cents', 'paid_at', 'duration_minutes', 'starts_at',
-    'contact_name', 'service_address', 'customer_id', 'assigned_to', 'offered_at', 'callout_at',
+    'contact_name', 'service_address', 'customer_id', 'assigned_to', 'offered_at', 'callout_at', 'add_ons',
     'vehicle:vehicles(year,make,model,tier)',
   ].join(',');
   const [rows, materials] = await Promise.all([

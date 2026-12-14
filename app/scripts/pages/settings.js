@@ -114,6 +114,12 @@ const FORMS = {
         ],
       },
       {
+        title: 'Emblem add-on',
+        fields: [
+          { key: 'emblem_price_cents', label: 'Price', type: 'money', hint: 'Added on site from the job page.' },
+        ],
+      },
+      {
         title: 'Warranty',
         fields: [
           { key: 'warranty_months', label: 'Warranty (months)', type: 'number', min: 0, max: 120, step: 1, hint: 'Shown on each client’s results page and their client card. 0 for none.' },

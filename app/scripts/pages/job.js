@@ -17,7 +17,7 @@
  */
 import {
   getJob, saveJob, setJobPhoto, getBusiness, getTeam, getMaterials, applyMaterials, getCarHistory, DEFAULT_STEPS,
-  getStaffAvailability, suggestTimes, notifyBooking,
+  getStaffAvailability, suggestTimes, notifyBooking, setAddOn,
 } from '../data/records.js';
 import { photoUrl } from '../data/api.js';
 import { fillTemplate } from '../data/templates.js';
@@ -194,8 +194,43 @@ if (typeof window !== 'undefined') {
   document.fonts?.addEventListener?.('loadingdone', refit);
 }
 
+const ADD_ONS = [
+  { key: 'fog', label: 'Fog Lights', price: (b) => b.fogCents },
+  { key: 'emblem', label: 'Emblem', price: (b) => b.emblemCents },
+];
+
+/** What's on the job: { key: { cents, onsite } }. Fog booked online counts too. */
+function addOnsOf(job) {
+  const out = {};
+  (job.addOnsAdded ?? []).forEach((a) => { out[a.key] = { cents: a.cents, onsite: a.onsite !== false }; });
+  if (job.service === 'headfog' && !out.fog) out.fog = { cents: null, onsite: false };
+  return out;
+}
+
+/** Add-ons the client agreed to on site: each a button that adds it to the total. */
+function addOnsBlock(job, business) {
+  if (job.paidAt) return '';
+  const have = addOnsOf(job);
+  return `
+    <section class="jd-block jd-addons">
+      <div class="jd-card__head"><h2 class="jd-h2">Add-ons</h2><span class="jd-muted">Only if they agreed</span></div>
+      <div class="jd-addons__list">${ADD_ONS.map((a) => {
+        const on = have[a.key];
+        const cents = on?.cents ?? a.price(business);
+        const note = on ? (on.onsite ? 'Added on site' : 'Booked online') : 'Tap to add';
+        return `
+        <button class="jd-addon${on ? ' is-on' : ''}" type="button" data-job="add-on" data-key="${a.key}" aria-pressed="${Boolean(on)}"${on && !on.onsite ? ' aria-disabled="true"' : ''}>
+          <span class="jd-addon__text"><b>${esc(a.label)}</b><span>${esc(note)}</span></span>
+          <span class="jd-addon__price">+${money(cents)}</span>
+          <span class="jd-addon__mark" aria-hidden="true">${on ? ICONS.check : '+'}</span>
+        </button>`;
+      }).join('')}</div>
+    </section>`;
+}
+
 function head(job) {
-  const fog = job.service === 'headfog' ? ' + Fog Lights' : '';
+  const names = ADD_ONS.filter((a) => addOnsOf(job)[a.key]).map((a) => a.label);
+  const fog = names.length ? ` + ${names.join(' + ')}` : '';
   return `
     <div class="jd-head">
       <div class="jd-head__who">
@@ -432,6 +467,7 @@ function bookedStage(job, state) {
       <p class="jd-sub">${esc(blockText(job))}</p>
       ${techCard(job)}
     </section>
+    ${addOnsBlock(job, env.business)}
     ${cta('Start job', { action: 'start', icon: ICONS.play })}`;
 }
 
@@ -659,6 +695,7 @@ function dayStage(job) {
       </div>
       ${job.assignedTo ? techCard(job) : cta('Need to reschedule', { action: 'resched', tone: 'danger', icon: ICONS.calendar })}
     </section>
+    ${addOnsBlock(job, env.business)}
     ${photosBlock(job)}
     ${checklistBlock(job)}
     ${slider('complete', 'Swipe to complete', { ready, lockedText: `Still needed: ${left.join(', ')}`, aria: 'Complete job' })}
@@ -709,7 +746,7 @@ function wrapStage(job, business, state) {
         <a class="jd-link__open" href="r/${esc(job.shareToken)}" target="_blank" rel="noopener" data-job="preview">Preview</a>
       </div>
     </section>
-    ${paid ? receipt(job) : paymentForm(job, business)}`;
+    ${paid ? receipt(job) : `${addOnsBlock(job, business)}${paymentForm(job, business)}`}`;
 }
 
 function paymentForm(job, business) {
@@ -849,6 +886,7 @@ export const jobPage = {
         return;
       }
       env.steps = business.jobSteps ?? DEFAULT_STEPS;
+      env.business = business;
       env.materials = materials;
       // Nobody else on the team (or the list is admin-only): you can still put yourself on it.
       const crew = team.length ? team : [{ user_id: data.user.id, name: data.user.name, first_name: data.user.firstName, role: data.user.role ?? 'owner' }];
@@ -1099,6 +1137,30 @@ export const jobPage = {
       if (what === 'ba-side') {
         state.baSide = button.dataset.side;
         draw();
+        return;
+      }
+      if (what === 'add-on') {
+        const a = ADD_ONS.find((x) => x.key === button.dataset.key);
+        const have = addOnsOf(job)[a.key];
+        if (have && !have.onsite) return ctx.toast(`${a.label} was booked online. It’s already in the price.`);
+        const cents = have ? have.cents : a.price(state.business);
+        const total = job.priceCents + (have ? -cents : cents);
+        const who = firstName(job.clientName);
+        const ok = have
+          ? await ask({ title: `Take off ${a.label}?`, text: `The total goes back to ${money(total)}.`, yes: 'Take it off', no: 'Keep it' })
+          : await ask({ title: `Add ${a.label} for ${money(cents)}?`, text: `Only if ${who} said yes. Their total becomes ${money(total)}, and their link shows it was added on site.`, yes: `Add ${money(cents)}`, no: 'Go back', tone: 'plain' });
+        if (!ok) return;
+        el.setAttribute('aria-busy', 'true');
+        try {
+          state.job = await setAddOn(data, job, a.key, !have, cents);
+          draw();
+          ctx.toast(have ? `${a.label} taken off. Total ${money(state.job.priceCents)}.` : `${a.label} added. Total ${money(state.job.priceCents)}.`);
+          ctx.refresh();
+        } catch (error) {
+          ctx.toast(error.message || 'Couldn’t change the add-ons. Try again.', 'error');
+        } finally {
+          el.removeAttribute('aria-busy');
+        }
         return;
       }
       if (what === 'fold-check') {

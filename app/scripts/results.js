@@ -92,8 +92,9 @@ const sampleJob = () => {
       region: 'CA',
       tier: 'premium',
       service: 'headfog',
-      price_cents: 29900,
+      price_cents: 32900,
       fog_cents: 3000,
+      add_ons: [{ key: 'fog', cents: 3000, onsite: false }, { key: 'emblem', cents: 3000, onsite: true }],
       completed_at: done.toISOString(),
       warranty_months: 24,
       warranty_until: `${until.getFullYear()}-${String(until.getMonth() + 1).padStart(2, '0')}-${String(until.getDate()).padStart(2, '0')}`,
@@ -211,12 +212,21 @@ function hero(list) {
     .join('')}</div>` : ''}`;
 }
 
+const ADD_ON_NAMES = { fog: 'Fog Lights', emblem: 'Emblem' };
+
+/** Fog Lights / Emblem with their prices; on-site ones were agreed after booking. */
+function addOns(j) {
+  if (Array.isArray(j.add_ons)) return j.add_ons.filter((a) => a.cents > 0);
+  return j.fog_cents ? [{ key: 'fog', cents: j.fog_cents, onsite: false }] : [];
+}
+
 function lines() {
   const j = job.job;
-  const fog = j.fog_cents || 0;
+  const extra = addOns(j);
+  const base = j.price_cents - extra.reduce((n, a) => n + a.cents, 0);
   return `<dl class="r-kv">
-    <dt>Headlight Restoration</dt><dd>${money(j.price_cents - fog)}</dd>
-    ${fog ? `<dt>Fog Lights</dt><dd>${money(fog)}</dd>` : ''}
+    <dt>Headlight Restoration</dt><dd>${money(base)}</dd>
+    ${extra.map((a) => `<dt>${esc(ADD_ON_NAMES[a.key] ?? 'Add-on')}${a.onsite ? ' <span class="r-tag r-tag--onsite">Added on site</span>' : ''}</dt><dd>${money(a.cents)}</dd>`).join('')}
   </dl>`;
 }
 
@@ -273,8 +283,12 @@ function payCard() {
       ${b.phone ? `<a class="r-cta r-cta--ghost" href="tel:${esc(b.phone.replace(/[^\d+]/g, ''))}"><span>Call ${name}</span><i>${ICON.arrow}</i></a>` : ''}
     </section>`;
   }
-  const fog = j.fog_cents || 0;
-  const parts = [`Restoration ${money(j.price_cents - fog)}`, fog && `Fog Lights ${money(fog)}`, tipCents() && `tip ${money(tipCents())}`].filter(Boolean);
+  const extra = addOns(j);
+  const parts = [
+    `Restoration ${money(j.price_cents - extra.reduce((n, a) => n + a.cents, 0))}`,
+    ...extra.map((a) => `${ADD_ON_NAMES[a.key] ?? 'Add-on'} ${money(a.cents)}`),
+    tipCents() && `tip ${money(tipCents())}`,
+  ].filter(Boolean);
   const loading = job.sample ? sampleWay() : '<p class="r-small" data-show="pay-loading">Loading…</p>';
   return `<section class="r-card r-pay" aria-label="Secure checkout">
     <div class="r-card__head"><p class="r-eyebrow">Secure checkout</p>${back}</div>

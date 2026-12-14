@@ -5939,3 +5939,86 @@ body.is-dragging-cs * {
 
 .icon-field__upload.is-busy { opacity: 0.6; pointer-events: none; }
 .icon-field__upload.is-disabled { opacity: 0.5; pointer-events: none; }
+
+/* Job page: add-ons sold on site (Fog Lights, Emblem) */
+.jd-addons__list {
+  display: grid;
+  gap: var(--pl-space-8);
+}
+
+.jd-addon {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 32px;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 64px;
+  padding: 10px 12px 10px 16px;
+  text-align: left;
+  color: var(--pl-color-text-primary);
+  background: transparent;
+  border: 1px solid var(--pl-color-border-neutral);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.jd-addon__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.jd-addon__text b {
+  font-family: var(--pl-font-display);
+  font-weight: 400;
+  font-size: 1.25rem;
+  line-height: 1.1;
+  text-transform: uppercase;
+}
+
+.jd-addon__text span {
+  font-size: 0.8125rem;
+  color: var(--pl-color-text-secondary);
+}
+
+.jd-addon__price {
+  font-family: var(--pl-font-display);
+  font-size: 1.25rem;
+  line-height: 1;
+  color: var(--pl-color-text-secondary);
+}
+
+.jd-addon__mark {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  font-size: 1.25rem;
+  line-height: 1;
+  color: var(--pl-color-accent);
+  border: 1px solid var(--pl-color-border-accent);
+}
+
+.jd-addon__mark svg { width: 18px; height: 18px; }
+
+.jd-addon.is-on {
+  background: var(--pl-color-bg-surface);
+  border-color: var(--pl-color-accent);
+}
+
+.jd-addon.is-on .jd-addon__price { color: var(--pl-color-accent); }
+.jd-addon.is-on .jd-addon__text span { color: var(--pl-color-accent); }
+
+.jd-addon.is-on .jd-addon__mark {
+  color: var(--pl-color-text-on-accent);
+  background: var(--pl-color-accent);
+  border-color: var(--pl-color-accent);
+}
+
+.jd-addon[aria-disabled='true'] { cursor: default; }
+
+@media (hover: hover) {
+  .jd-addon:not([aria-disabled='true']):hover { border-color: var(--pl-color-accent); }
+}

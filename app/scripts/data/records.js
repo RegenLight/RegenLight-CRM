@@ -59,7 +59,7 @@ const JOB_FIELDS = [
   'work_seconds', 'timer_started_at', 'checklist', 'cover_side', 'share_token', 'link_sent_at', 'created_at',
   'customer_id', 'materials_used', 'extra_steps', 'materials_applied_at', 'materials_cost_cents',
   'offered_times', 'offered_at', 'callout_tech', 'callout_reason', 'callout_at', 'agreed_at', 'agreement_text',
-  'vehicle:vehicles(id,year,make,model,tier)',
+  'add_ons', 'vehicle:vehicles(id,year,make,model,tier)',
 ].join(',');
 
 const date = (v) => (v ? new Date(v) : null);
@@ -109,6 +109,7 @@ function fromRow(row, photos = []) {
     calloutTech: row.callout_tech ?? null,
     calloutReason: row.callout_reason ?? '',
     calloutAt: date(row.callout_at),
+    addOnsAdded: row.add_ons ?? [],
     vehicle: row.vehicle ?? {},
     photos,
   };
@@ -204,6 +205,31 @@ export async function getJob(data, id) {
   return fromRow(row, withUrls);
 }
 
+/**
+ * Adds (on = true) or takes off an add-on sold on site ('fog' | 'emblem'). The price goes
+ * up or down by it and the client's link lists it as added on site. Returns the job as saved.
+ */
+export async function setAddOn(data, job, key, on, cents) {
+  if (data.mode !== 'live') {
+    const saved = sampleRecords(data).get(job.id);
+    const had = (saved.addOnsAdded ?? []).find((a) => a.key === key);
+    if (on && !had && !(key === 'fog' && saved.service === 'headfog')) {
+      saved.addOnsAdded = [...(saved.addOnsAdded ?? []), { key, cents, onsite: true, at: new Date().toISOString() }];
+      saved.priceCents += cents;
+      if (key === 'fog') saved.service = 'headfog';
+    } else if (!on && had) {
+      saved.addOnsAdded = saved.addOnsAdded.filter((a) => a !== had);
+      saved.priceCents -= had.cents;
+      if (key === 'fog') saved.service = 'head';
+    }
+    return { ...saved, photos: [...saved.photos] };
+  }
+  await rpc('set_job_add_on', { p_job: job.id, p_key: key, p_on: on });
+  const fresh = await getJob(data, job.id);
+  if (!fresh) throw new Error('That job isn’t there any more.');
+  return fresh;
+}
+
 /** Saves changes ({ status: 'confirmed', … }) and returns the job as saved. */
 export async function saveJob(data, job, changes) {
   if (data.mode !== 'live') {
@@ -250,16 +276,17 @@ let settingsAt = 0;
 
 export async function getBusiness(data) {
   if (data.mode !== 'live') {
-    return { name: 'Regen Light', fogCents: 3000, warrantyMonths: 24, reviewUrl: 'https://g.page/r/CRxgKYH8QIy4EAE/review', methods: ['card', 'cash', 'zelle'], phone: '', jobSteps: SAMPLE_STEPS, templates: sampleTemplates };
+    return { name: 'Regen Light', fogCents: 3000, emblemCents: 3000, warrantyMonths: 24, reviewUrl: 'https://g.page/r/CRxgKYH8QIy4EAE/review', methods: ['card', 'cash', 'zelle'], phone: '', jobSteps: SAMPLE_STEPS, templates: sampleTemplates };
   }
   // Kept for a short while: a change in Settings shows up on the next job you open.
   if (Date.now() - settingsAt > 15000) settingsCache = null;
   settingsAt = settingsCache ? settingsAt : Date.now();
-  settingsCache ??= rest('business_settings?select=business_name,business_phone,fog_price_cents,warranty_months,review_url,payments,communication,job_steps,booking')
+  settingsCache ??= rest('business_settings?select=business_name,business_phone,fog_price_cents,emblem_price_cents,warranty_months,review_url,payments,communication,job_steps,booking')
     .then(([s = {}]) => ({
       name: s.business_name || 'Regen Light',
       phone: s.business_phone || '',
       fogCents: s.fog_price_cents ?? 0,
+      emblemCents: s.emblem_price_cents ?? 3000,
       warrantyMonths: s.warranty_months ?? 24,
       reviewUrl: s.review_url || '',
       methods: s.payments?.methods ?? ['card', 'cash'],

@@ -392,6 +392,17 @@ img.is-mirrored {
   color: #5be38f;
 }
 
+/* Receipt: an add-on they agreed to on the day, not when booking */
+.r-tag--onsite {
+  margin-left: 6px;
+  padding: 2px 6px;
+  font-size: 0.6875rem;
+  vertical-align: 2px;
+  background: transparent;
+  color: var(--pl-color-accent);
+  border: 1px solid var(--pl-color-border-accent);
+}
+
 /* ---------- cards ---------- */
 
 .r-card {
