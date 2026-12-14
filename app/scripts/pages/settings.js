@@ -8,7 +8,9 @@
  * Everyone on the team can read settings; only the owner and admins can save (row level
  * security). Inventory is open to the whole team, since workers use up the materials.
  */
-import { rest } from '../data/api.js';
+import { rest, uploadFile, removeFiles } from '../data/api.js';
+import { config } from '../../config.js';
+import { applyIcons, DEFAULT_ICONS } from '../brand-icons.js';
 import { forgetBusiness, sampleTemplates, SAMPLE_STEPS, SAMPLE_MATERIALS } from '../data/records.js';
 import { TEMPLATES, WORDS, templateText } from '../data/templates.js';
 import { esc, field, checkbox, panel, formError, saveButton, button, showError, busy, watchEdits, markSaved, readOnlyNote, ask, titleCase } from './ui.js';
@@ -196,8 +198,15 @@ const FORMS = {
   },
   branding: {
     title: 'Branding',
-    intro: 'Saved now, for emails, receipts and invoices once they’re connected. The portal keeps the Regen Light look.',
+    intro: 'Tab icons change as soon as you upload. The rest is saved for emails, receipts and invoices.',
     groups: [
+      {
+        title: 'Tab icon',
+        fields: [
+          { json: 'branding', key: 'favicon_dark', label: 'Dark mode', type: 'icon', tone: 'dark' },
+          { json: 'branding', key: 'favicon_light', label: 'Light mode', type: 'icon', tone: 'light' },
+        ],
+      },
       {
         title: 'Look',
         fields: [
@@ -232,6 +241,18 @@ function fieldHtml(f, row, disabled) {
         <div class="check-row">${f.options.map(([val, text]) => checkbox({ name, value: val, label: text, checked: v.includes(val), disabled })).join('')}</div>
       </fieldset>`;
   }
+  if (f.type === 'icon') {
+    const src = v || DEFAULT_ICONS[f.key];
+    return `
+      <div class="field icon-field" data-icon-field="${esc(f.key)}">
+        <span class="field__label">${esc(f.label)}</span>
+        <div class="icon-field__row">
+          <span class="icon-field__preview icon-field__preview--${f.tone}"><img src="${esc(src)}" width="40" height="40" alt=""></span>
+          <label class="btn btn--quiet icon-field__upload${disabled ? ' is-disabled' : ''}">Upload<input type="file" accept="image/png,image/svg+xml,image/jpeg,image/webp" hidden${disabled ? ' disabled' : ''}></label>
+          ${v && !disabled ? '<button class="btn btn--quiet" type="button" data-icon-reset>Use default</button>' : ''}
+        </div>
+      </div>`;
+  }
   if (f.type === 'color') {
     return `
       <label class="field">
@@ -247,6 +268,7 @@ function fieldHtml(f, row, disabled) {
 function collect(form, spec, row) {
   const patch = {};
   for (const f of spec.groups.flatMap((g) => g.fields)) {
+    if (f.type === 'icon') continue;
     const name = f.json ? `${f.json}.${f.key}` : f.key;
     let v;
     if (f.type === 'bool') v = form.querySelector(`[name="${name}"]`).checked;
@@ -271,6 +293,106 @@ function collect(form, spec, row) {
     else patch[f.key] = v;
   }
   return patch;
+}
+
+/* ---------- tab icons: square PNGs in the public "brand" bucket ---------- */
+
+const loadImage = (file) =>
+  new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error('That file isn’t an image we can read. Try a PNG.'));
+    img.src = url;
+  });
+
+/** The image centred on a square canvas (transparent, or on a background), as a PNG. */
+function squarePng(img, size, { background, inset = 0 } = {}) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const g = canvas.getContext('2d');
+  if (background) {
+    g.fillStyle = background;
+    g.fillRect(0, 0, size, size);
+  }
+  const box = size - inset * 2;
+  const w = img.naturalWidth || img.width || box;
+  const h = img.naturalHeight || img.height || box;
+  const scale = Math.min(box / w, box / h);
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(img, (size - w * scale) / 2, (size - h * scale) / 2, w * scale, h * scale);
+  return new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+}
+
+const publicUrl = (path) => `${config.crmUrl}/storage/v1/object/public/brand/${path}`;
+const brandPath = (url) => (url && url.startsWith(publicUrl('')) ? url.slice(publicUrl('').length) : null);
+
+function bindIcons(root, getRow, setRow, ctx) {
+  const save = async (changes) => {
+    const [fresh] = await rest('business_settings?select=branding&id=eq.true');
+    const before = fresh?.branding ?? {};
+    const branding = { ...before, ...changes };
+    const [saved] = await rest('business_settings?id=eq.true', { method: 'PATCH', body: { branding } });
+    if (!saved) throw new Error('Only the owner and admins can change this.');
+    setRow(saved);
+    applyIcons(saved.branding);
+    // Tidy up the files that were just replaced.
+    const old = Object.keys(changes).map((k) => brandPath(before[k])).filter((p) => p && !Object.values(changes).includes(publicUrl(p)));
+    if (old.length) removeFiles('brand', old).catch(() => {});
+    return saved;
+  };
+  const redraw = (key, url) => {
+    const box = root.querySelector(`[data-icon-field="${key}"]`);
+    box.querySelector('img').src = url || DEFAULT_ICONS[key];
+    const reset = box.querySelector('[data-icon-reset]');
+    if (url && !reset) box.querySelector('.icon-field__row').insertAdjacentHTML('beforeend', '<button class="btn btn--quiet" type="button" data-icon-reset>Use default</button>');
+    if (!url && reset) reset.remove();
+  };
+
+  root.querySelectorAll('[data-icon-field]').forEach((box) => {
+    const key = box.dataset.iconField;
+    const label = box.querySelector('.icon-field__upload');
+    box.addEventListener('change', async (event) => {
+      const input = event.target.closest('input[type="file"]');
+      const file = input?.files?.[0];
+      if (!file) return;
+      input.value = '';
+      if (file.size > 5 * 1024 * 1024) return ctx.toast('That image is over 5 MB. Try a smaller one.');
+      label.classList.add('is-busy');
+      try {
+        const img = await loadImage(file);
+        const stamp = Date.now().toString(36);
+        const changes = {};
+        const icon = await squarePng(img, 256);
+        await uploadFile('brand', `${key}-${stamp}.png`, icon);
+        changes[key] = publicUrl(`${key}-${stamp}.png`);
+        if (key === 'favicon_dark') {
+          // The home-screen icon: the dark-mode icon on the app's black.
+          const touch = await squarePng(img, 180, { background: '#010902', inset: 26 });
+          await uploadFile('brand', `touch_icon-${stamp}.png`, touch);
+          changes.touch_icon = publicUrl(`touch_icon-${stamp}.png`);
+        }
+        await save(changes);
+        redraw(key, changes[key]);
+        ctx.toast('Tab icon updated.');
+      } catch (error) {
+        ctx.toast(error.message || 'Couldn’t upload that image.');
+      }
+      label.classList.remove('is-busy');
+    });
+    box.addEventListener('click', async (event) => {
+      if (!event.target.closest('[data-icon-reset]')) return;
+      const ok = await ask({ title: 'Use the default icon?', text: `The ${key === 'favicon_dark' ? 'dark' : 'light'} mode tab icon goes back to the Regen Light one.`, yes: 'Use default', tone: 'plain' });
+      if (!ok) return;
+      try {
+        await save(key === 'favicon_dark' ? { favicon_dark: '', touch_icon: '' } : { [key]: '' });
+        redraw(key, '');
+        ctx.toast('Tab icon reset.');
+      } catch (error) {
+        ctx.toast(error.message);
+      }
+    });
+  });
 }
 
 async function loadSettings() {
@@ -305,6 +427,7 @@ function formPage(id) {
         ${spec.after?.(row) ?? ''}`;
       watchEdits(root);
       const form = root.querySelector('form');
+      if (!locked) bindIcons(root, () => row, (saved) => { row = saved; }, ctx);
       form.addEventListener('submit', async (event) => {
         event.preventDefault();
         let patch;
