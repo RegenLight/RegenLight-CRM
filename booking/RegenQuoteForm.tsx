@@ -893,6 +893,13 @@ export default function RegenQuoteForm(props: any) {
 
     const rawId = React.useId ? React.useId() : "rq"
     const scope = "rq" + String(rawId).replace(/[^a-zA-Z0-9]/g, "")
+    // The service address field keeps the browser's own saved-address list out of the way,
+    // so only the Google suggestions show. A fresh name each visit gives the browser no
+    // past entries to offer ("search" in it also keeps Safari's contact AutoFill off).
+    const addrFieldName = React.useMemo(
+        () => "search-place-" + Math.random().toString(36).slice(2, 10),
+        []
+    )
 
     const [s, setS] = React.useState<any>(BLANK)
     const stepRefs = React.useRef<Record<number, HTMLDivElement | null>>({})
@@ -3332,8 +3339,15 @@ export default function RegenQuoteForm(props: any) {
                                         </span>
                                         <input
                                             type="text"
-                                            name="rq-service-location"
-                                            autoComplete="off"
+                                            id={addrFieldName}
+                                            name={addrFieldName}
+                                            // A value browsers don't recognize: Chrome and Edge then show no
+                                            // saved addresses here ("off" alone is ignored for addresses).
+                                            autoComplete="rq-google-place"
+                                            data-lpignore="true"
+                                            data-1p-ignore="true"
+                                            data-bwignore="true"
+                                            data-form-type="other"
                                             autoCorrect="off"
                                             spellCheck={false}
                                             enterKeyHint="done"
