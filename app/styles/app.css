@@ -2731,6 +2731,7 @@ fieldset.field {
 }
 
 .jd-head__who {
+  flex: 1 1 auto;
   min-width: 0;
 }
 
@@ -2744,14 +2745,16 @@ fieldset.field {
   font-size: var(--pl-font-display-xl);
   line-height: 1;
   text-transform: uppercase;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .jd-head__price {
   flex: none;
   font-family: var(--pl-font-display);
   text-transform: uppercase;
-  font-size: var(--pl-font-display-l);
+  font-size: var(--pl-font-display-xl);
   line-height: 1;
   color: var(--pl-color-accent);
 }

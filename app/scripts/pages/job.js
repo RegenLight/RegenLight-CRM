@@ -170,13 +170,37 @@ function stepper(stage) {
     </div>`;
 }
 
+// "Akshan Zonias" -> "Akshan Z." when the full name would run into the price.
+function shortName(name) {
+  const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+  if (parts.length < 2) return parts[0] || '';
+  return `${parts[0]} ${parts[parts.length - 1][0]}.`;
+}
+
+// Full name if it fits beside the price, else "First L."; CSS ellipsis covers the rest.
+export function fitHeadName(root) {
+  root.querySelectorAll('.jd-head__name[data-full]').forEach((h) => {
+    h.textContent = h.dataset.full;
+    if (h.scrollWidth > h.clientWidth + 1 && h.dataset.short) h.textContent = h.dataset.short;
+  });
+}
+
+// One listener for the whole app: refit on resize and once the display font has loaded.
+if (typeof window !== 'undefined') {
+  let raf = 0;
+  const refit = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => fitHeadName(document)); };
+  window.addEventListener('resize', refit);
+  document.fonts?.ready?.then(refit);
+  document.fonts?.addEventListener?.('loadingdone', refit);
+}
+
 function head(job) {
   const fog = job.service === 'headfog' ? ' + Fog Lights' : '';
   return `
     <div class="jd-head">
       <div class="jd-head__who">
         <p class="eyebrow">${esc(vehicleText(job.vehicle) + fog)}</p>
-        <h1 class="jd-head__name">${esc(job.clientName)}</h1>
+        <h1 class="jd-head__name" data-full="${esc(job.clientName)}" data-short="${esc(shortName(job.clientName))}">${esc(job.clientName)}</h1>
       </div>
       <p class="jd-head__price">${money(job.priceCents)}</p>
     </div>`;
@@ -841,6 +865,7 @@ export const jobPage = {
     const draw = () => {
       const y = window.scrollY;
       el.innerHTML = view(state, data);
+      fitHeadName(el);
       window.scrollTo(0, y);
       bindSwipe();
     };
