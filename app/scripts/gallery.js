@@ -187,8 +187,11 @@ function render() {
 
   const head = hi?.first_name
     ? `${hi.upcoming && hi.starts_at ? `<p class="r-eyebrow">See you ${esc(when(hi.starts_at, b.timezone))}</p>` : '<p class="r-eyebrow">Past projects</p>'}
-      <h1 class="r-h1">Hey ${esc(hi.first_name)}, ${mine ? `your <span class="g-nowrap">${esc(mine)}</span> is` : 'you’re'} <span class="r-accent">next.</span></h1>
+      ${hi.upcoming
+        ? `<h1 class="r-h1">Hey ${esc(hi.first_name)}, ${mine ? `your <span class="g-nowrap">${esc(mine)}</span> is` : 'you’re'} <span class="r-accent">next.</span></h1>
       <p class="r-text">Here’s some of our past work, so you know what to expect. Drag the line on any photo to compare.</p>`
+        : `<h1 class="r-h1">Hey ${esc(hi.first_name)}, see our <span class="r-accent">latest work.</span></h1>
+      <p class="r-text">Real cars we restored, before and after. Drag the line on any photo to compare.</p>`}`
     : `<p class="r-eyebrow">Past projects</p>
       <h1 class="r-h1">Real cars. <span class="r-accent">Real results.</span></h1>
       <p class="r-text">Every photo here is a real car we restored. Drag the line on any photo to compare.</p>`;
