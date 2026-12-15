@@ -16,6 +16,7 @@ import {
 import { SETTINGS_PAGES, MOVED_SETTINGS } from './pages/settings.js';
 import { teamPage } from './pages/team.js';
 import { marketingPage } from './pages/marketing.js';
+import { galleryPage } from './pages/gallery.js';
 import { profilePage } from './pages/profile.js';
 import { jobPage, picker, slider, STATUS, faces } from './pages/job.js';
 import { getStaffAvailability, notifyBooking, getBusiness } from './data/records.js';
@@ -686,6 +687,8 @@ const PAGES = {
   ...MONEY_PAGES,
   'app-settings/team': teamPage,
   marketing: marketingPage,
+  'marketing/email': marketingPage,
+  'marketing/gallery': galleryPage,
   profile: profilePage,
 };
 

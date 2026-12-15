@@ -59,7 +59,7 @@ const JOB_FIELDS = [
   'work_seconds', 'timer_started_at', 'checklist', 'cover_side', 'share_token', 'link_sent_at', 'created_at',
   'customer_id', 'materials_used', 'extra_steps', 'materials_applied_at', 'materials_cost_cents',
   'offered_times', 'offered_at', 'callout_tech', 'callout_reason', 'callout_at', 'agreed_at', 'agreement_text',
-  'add_ons', 'vehicle:vehicles(id,year,make,model,tier)',
+  'add_ons', 'gallery_hidden', 'preview_sent_at', 'vehicle:vehicles(id,year,make,model,tier)',
 ].join(',');
 
 const date = (v) => (v ? new Date(v) : null);
@@ -110,6 +110,8 @@ function fromRow(row, photos = []) {
     calloutReason: row.callout_reason ?? '',
     calloutAt: date(row.callout_at),
     addOnsAdded: row.add_ons ?? [],
+    galleryHidden: Boolean(row.gallery_hidden),
+    previewSentAt: date(row.preview_sent_at),
     vehicle: row.vehicle ?? {},
     photos,
   };
@@ -123,6 +125,7 @@ const COLUMNS = {
   tipCents: 'tip_cents', notes: 'notes', materialsUsed: 'materials_used', extraSteps: 'extra_steps',
   start: 'starts_at', offeredTimes: 'offered_times', offeredAt: 'offered_at',
   calloutTech: 'callout_tech', calloutReason: 'callout_reason', calloutAt: 'callout_at',
+  galleryHidden: 'gallery_hidden',
 };
 
 /* ---------- sample mode: the sample jobs, filled out ---------- */
@@ -276,7 +279,7 @@ let settingsAt = 0;
 
 export async function getBusiness(data) {
   if (data.mode !== 'live') {
-    return { name: 'Regen Light', fogCents: 3000, emblemCents: 3000, warrantyMonths: 24, reviewUrl: 'https://g.page/r/CRxgKYH8QIy4EAE/review', methods: ['card', 'cash', 'zelle'], phone: '', jobSteps: SAMPLE_STEPS, templates: sampleTemplates };
+    return { name: 'Regen Light', fogCents: 3000, emblemCents: 3000, warrantyMonths: 24, reviewUrl: 'https://g.page/r/CRxgKYH8QIy4EAE/review', methods: ['card', 'cash', 'zelle'], phone: '', jobSteps: SAMPLE_STEPS, templates: sampleTemplates, previewHours: 4 };
   }
   // Kept for a short while: a change in Settings shows up on the next job you open.
   if (Date.now() - settingsAt > 15000) settingsCache = null;
@@ -292,6 +295,7 @@ export async function getBusiness(data) {
       methods: s.payments?.methods ?? ['card', 'cash'],
       senderName: s.communication?.sender_name || '',
       templates: s.communication?.templates ?? {},
+      previewHours: Number(s.communication?.preview_hours ?? 4) || 0,
       googleKey: s.booking?.google_api_key || '',
       jobSteps: Array.isArray(s.job_steps) && s.job_steps.length ? s.job_steps : DEFAULT_STEPS,
     }))
@@ -545,7 +549,12 @@ export async function notifyCallout(data, job) {
 /** The client's "you're booked" email: time, who's coming, the time frame and total. */
 export async function notifyBooking(data, job) {
   if (data.mode !== 'live') return { ok: false, error: 'sample' };
-  return invoke('notify-booking', { job_id: job.id });
+  try {
+    return await invoke('notify-booking', { job_id: job.id });
+  } finally {
+    // Booked for today: the "past projects" email goes right after the confirmation.
+    invoke('notify-preview', {}).catch(() => {});
+  }
 }
 
 /* ---------- Settings → Team: working hours and time off ---------- */
@@ -827,4 +836,115 @@ export async function sendMarketing(data, payload) {
 export async function logMarketingText(data, customerId) {
   if (data.mode !== 'live') return;
   await rest('marketing_recipients', { method: 'POST', body: { customer_id: customerId, channel: 'text' }, headers: { Prefer: 'return=minimal' } });
+}
+
+/* ---------- the gallery (Marketing → Gallery, and portal.regenlights.com/g) ---------- */
+
+/** "123 Main St, San Ramon, CA 94583" -> "San Ramon" */
+const cityOf = (address = '') => {
+  const parts = String(address).split(',').map((p) => p.trim()).filter(Boolean);
+  const city = parts.length >= 3 ? parts[parts.length - 2] : '';
+  return /\d/.test(city) ? '' : city;
+};
+
+/** Which sides have both a before and an after: ['driver', 'passenger'] */
+export const gallerySides = (photos = []) =>
+  ['driver', 'passenger'].filter((side) => ['before', 'after'].every((kind) => photos.some((p) => p.side === side && p.kind === kind)));
+
+let sampleProjects = [];
+
+/**
+ * Finished jobs with at least one before/after pair, and past projects added by hand.
+ * { jobs: [{ id, clientName, vehicle, city, done, hidden, coverSide, photos }], projects: [{ id, year, make, model, city, doneOn, hidden, photos }] }
+ * Photos: { side, kind, path, url? } (url only in sample mode; live ones load with photoFor).
+ */
+export async function getGallery(data) {
+  if (data.mode !== 'live') {
+    const jobs = [...sampleRecords(data).values()]
+      .filter((j) => j.status === 'completed' && gallerySides(j.photos).length)
+      .map((j) => ({ id: j.id, clientName: j.clientName, vehicle: j.vehicle, city: cityOf(j.address), done: j.completedAt ?? j.start, hidden: Boolean(j.galleryHidden), coverSide: j.coverSide, photos: j.photos }));
+    return { jobs, projects: sampleProjects.map((p) => ({ ...p })) };
+  }
+  const [rows, projects] = await Promise.all([
+    rest('appointments?select=id,contact_name,service_address,completed_at,starts_at,cover_side,gallery_hidden,vehicle:vehicles(year,make,model),job_photos(side,kind,path)&status=eq.completed&order=completed_at.desc.nullslast&limit=300'),
+    rest('gallery_projects?select=*&order=done_on.desc.nullslast,created_at.desc'),
+  ]);
+  return {
+    jobs: rows
+      .filter((r) => gallerySides(r.job_photos).length)
+      .map((r) => ({
+        id: r.id, clientName: r.contact_name, vehicle: r.vehicle ?? {}, city: cityOf(r.service_address),
+        done: date(r.completed_at ?? r.starts_at), hidden: r.gallery_hidden, coverSide: r.cover_side ?? 'driver', photos: r.job_photos,
+      })),
+    projects: projects.map((p) => ({ id: p.id, year: p.year, make: p.make, model: p.model ?? '', city: p.city ?? '', doneOn: p.done_on, hidden: p.hidden, photos: p.photos ?? [] })),
+  };
+}
+
+/** A displayable URL for a gallery photo. */
+export const galleryPhoto = (data, photo) => (photo.url ? Promise.resolve(photo.url) : data.mode !== 'live' ? Promise.resolve(null) : fileUrl('job-photos', photo.path));
+
+/** Shows or hides a finished job in the gallery. */
+export async function setGalleryHidden(data, jobId, hidden) {
+  if (data.mode !== 'live') {
+    const saved = sampleRecords(data).get(jobId);
+    if (saved) saved.galleryHidden = hidden;
+    return;
+  }
+  const rows = await rest(`appointments?id=eq.${encodeURIComponent(jobId)}&select=id`, { method: 'PATCH', body: { gallery_hidden: hidden } });
+  if (!rows?.length) throw new Error('Couldn’t save. You may not be allowed to change this job.');
+}
+
+/**
+ * Adds a past project: { year, make, model, city, doneOn } and files { 'driver-before': File, … }.
+ * Photos are squared like job photos and kept under gallery/<id>/ in job-photos.
+ */
+export async function addGalleryProject(data, fields, files) {
+  const entries = Object.entries(files).filter(([, f]) => f);
+  const blobs = await Promise.all(entries.map(async ([key, f]) => [key, await squarePhoto(f, 1400)]));
+  if (data.mode !== 'live') {
+    const photos = blobs.map(([key, blob]) => {
+      const [side, kind] = key.split('-');
+      return { side, kind, path: `local-${key}`, url: URL.createObjectURL(blob) };
+    });
+    const project = { id: `p-${Date.now()}`, ...fields, hidden: false, photos };
+    sampleProjects = [project, ...sampleProjects];
+    return project;
+  }
+  const [row] = await rest('gallery_projects', {
+    method: 'POST',
+    body: { year: fields.year || null, make: fields.make, model: fields.model || null, city: fields.city || null, done_on: fields.doneOn || null },
+  });
+  const photos = [];
+  try {
+    for (const [key, blob] of blobs) {
+      const [side, kind] = key.split('-');
+      const path = `gallery/${row.id}/${side}-${kind}-${crypto.randomUUID()}.jpg`;
+      await uploadFile('job-photos', path, blob);
+      photos.push({ side, kind, path });
+    }
+    await rest(`gallery_projects?id=eq.${row.id}`, { method: 'PATCH', body: { photos } });
+  } catch (error) {
+    if (photos.length) removeFiles('job-photos', photos.map((p) => p.path)).catch(() => {});
+    rest(`gallery_projects?id=eq.${row.id}`, { method: 'DELETE' }).catch(() => {});
+    throw error;
+  }
+  return { id: row.id, year: row.year, make: row.make, model: row.model ?? '', city: row.city ?? '', doneOn: row.done_on, hidden: false, photos };
+}
+
+export async function setProjectHidden(data, id, hidden) {
+  if (data.mode !== 'live') {
+    const p = sampleProjects.find((x) => x.id === id);
+    if (p) p.hidden = hidden;
+    return;
+  }
+  await rest(`gallery_projects?id=eq.${encodeURIComponent(id)}`, { method: 'PATCH', body: { hidden } });
+}
+
+export async function deleteGalleryProject(data, project) {
+  if (data.mode !== 'live') {
+    sampleProjects = sampleProjects.filter((x) => x.id !== project.id);
+    return;
+  }
+  await rest(`gallery_projects?id=eq.${encodeURIComponent(project.id)}`, { method: 'DELETE' });
+  if (project.photos.length) removeFiles('job-photos', project.photos.map((p) => p.path)).catch(() => {});
 }

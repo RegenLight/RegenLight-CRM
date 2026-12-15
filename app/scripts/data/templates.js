@@ -48,6 +48,16 @@ Just reply 1, 2 or 3 and we'll lock it in. Sorry about that!`,
 Your before & after photos, payment and review are all here:
 {link}`,
   },
+  {
+    key: 'gallery',
+    label: 'Before the job · past projects',
+    hint: 'Copy-ready on a booked job. The same goes out by email before the appointment.',
+    words: ['first_name', 'me', 'vehicle', 'when', 'link'],
+    text: `Hey {first_name}, it's {me}. Excited to work on your {vehicle} {when}! Here are some past projects so you can see what to expect:
+{link}
+
+See you then!`,
+  },
 ];
 
 /** What each {word} becomes. */
@@ -57,7 +67,7 @@ export const WORDS = {
   when: 'Their current day and time',
   vehicle: 'Their car, e.g. “Mazda 3”',
   times: 'The 3 numbered times',
-  link: 'Their results page link',
+  link: 'Their link (results page, or past projects)',
 };
 
 const byKey = Object.fromEntries(TEMPLATES.map((t) => [t.key, t]));

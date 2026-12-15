@@ -3,6 +3,14 @@
     {
       "source": "/r/:code",
       "destination": "/r/index.html"
+    },
+    {
+      "source": "/g/:code",
+      "destination": "/g/index.html"
+    },
+    {
+      "source": "/g",
+      "destination": "/g/index.html"
     }
   ],
   "headers": [
@@ -26,6 +34,19 @@
     },
     {
       "source": "/r/(.*)",
+      "headers": [
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin"
+        },
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/g(.*)",
       "headers": [
         {
           "key": "Referrer-Policy",

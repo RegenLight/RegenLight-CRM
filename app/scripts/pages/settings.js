@@ -201,7 +201,7 @@ const FORMS = {
         title: 'Customers',
         fields: [
           { json: 'communication', key: 'confirm_by', label: 'Booking confirmation by', type: 'multi', default: ['email', 'text'], options: [['email', 'Email'], ['text', 'Text']] },
-          { json: 'communication', key: 'reminder_hours', label: 'Reminder before the job', type: 'select', default: '24', options: [['0', 'No reminder'], ['2', '2 hours before'], ['24', 'The day before'], ['48', 'Two days before']] },
+          { json: 'communication', key: 'preview_hours', label: 'Past projects email', type: 'select', default: '4', options: [['0', 'Off'], ['2', '2 hours before'], ['3', '3 hours before'], ['4', '4 hours before'], ['6', '6 hours before'], ['24', 'The day before']], hint: 'Same-day bookings get it right after they book.' },
           { json: 'communication', key: 'sender_name', label: 'From name', default: 'Regen Light', maxlength: 60 },
           { json: 'communication', key: 'reply_to', label: 'Replies go to', type: 'email', maxlength: 254 },
           { json: 'communication', key: 'quiet_start', label: 'Quiet hours from', type: 'time', default: '20:00' },

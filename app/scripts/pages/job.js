@@ -17,7 +17,7 @@
  */
 import {
   getJob, saveJob, setJobPhoto, getBusiness, getTeam, getMaterials, applyMaterials, getCarHistory, DEFAULT_STEPS,
-  getStaffAvailability, suggestTimes, notifyBooking, setAddOn,
+  getStaffAvailability, suggestTimes, notifyBooking, setAddOn, setGalleryHidden,
 } from '../data/records.js';
 import { photoUrl } from '../data/api.js';
 import { fillTemplate } from '../data/templates.js';
@@ -159,6 +159,67 @@ function wrapMessage(job, business, user) {
   });
 }
 
+const galleryUrl = (job) => `${location.origin}/g/${job.shareToken}`;
+
+/** "today at 2 PM" · "tomorrow at 2 PM" · "on Tue, Dec 16 at 2 PM" */
+function whenWords(start, now = new Date()) {
+  const day = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const diff = Math.round((day(start) - day(now)) / 86400000);
+  const time = clock(start).replace(':00', '');
+  if (diff === 0) return `today at ${time}`;
+  if (diff === 1) return `tomorrow at ${time}`;
+  return `on ${shortDay(start)} at ${time}`;
+}
+
+function galleryMessage(job, business, user) {
+  const me = user.firstName ? `${user.firstName} with ${business.name}` : business.name;
+  return fillTemplate(business.templates, 'gallery', {
+    first_name: firstName(job.clientName), me, vehicle: shortVehicle(job.vehicle), when: whenWords(job.start), link: galleryUrl(job),
+  });
+}
+
+/** When the past-projects email goes out (or went out). */
+function previewStatus(job, business) {
+  if (job.previewSentAt) return `Emailed ${shortDay(job.previewSentAt)}, ${clock(job.previewSentAt)}`;
+  if (!job.email) return 'No email on file · text it';
+  const hours = business.previewHours;
+  if (!hours) return 'Email is off in Settings';
+  const sameDay = job.createdAt && job.createdAt.toDateString() === job.start.toDateString();
+  if (sameDay) return 'Emails right after booking';
+  return hours >= 24 ? 'Emails the day before' : `Emails ${hours} hours before`;
+}
+
+/** Booked: the "past projects" text to copy or send, and when the email goes. */
+function galleryBlock(job, state) {
+  const tel = dialable(job.phone);
+  return `
+    <section class="jd-block jd-gallery">
+      <div class="jd-card__head"><h2 class="jd-h2">Past projects</h2><span class="jd-muted">${esc(previewStatus(job, state.business))}</span></div>
+      <label class="field">
+        <span class="field__label">Message · edit anything</span>
+        <textarea class="field__input field__textarea jd-message" rows="6" data-gallery-message>${esc(state.galleryText)}</textarea>
+      </label>
+      <div class="jd-two">
+        <button class="jd-ghost" type="button" data-job="copy-gallery">${ICONS.copy}<span>Copy</span></button>
+        <a class="jd-ghost${tel ? '' : ' is-off'}" ${tel ? `href="sms:${tel}?&body=${encodeURIComponent(state.galleryText)}"` : 'aria-disabled="true"'} data-job="text-gallery">${ICONS.msg}<span>Text</span></a>
+      </div>
+      <div class="jd-link">
+        <span class="jd-rows__icon">${ICONS.link}</span>
+        <span class="jd-link__text"><b>${esc(galleryUrl(job).replace(/^https?:\/\//, ''))}</b><span>Past projects · says hi to ${esc(firstName(job.clientName))}</span></span>
+        <a class="jd-link__open" href="g/${esc(job.shareToken)}" target="_blank" rel="noopener">Preview</a>
+      </div>
+    </section>`;
+}
+
+/** Wrap-up: whether this job's photos show in the gallery (a client can ask to be left out). */
+function galleryToggle(job) {
+  return `<label class="gl-switch jd-gallery-switch">
+    <input type="checkbox" role="switch" data-job-gallery${job.galleryHidden ? '' : ' checked'}>
+    <span class="gl-switch__track" aria-hidden="true"></span>
+    <span class="gl-switch__label">${job.galleryHidden ? 'Hidden from gallery' : 'Shown in gallery'}</span>
+  </label>`;
+}
+
 /* ---------- pieces ---------- */
 
 function stepper(stage) {
@@ -255,10 +316,26 @@ function contact(job) {
       </span>
       <span class="icon-box">${arrow(false)}</span>
     </a>
-    ${tel ? `<div class="jd-two">
-      <a class="jd-ghost" href="tel:${tel}">${ICONS.phone}<span>Call ${esc(firstName(job.clientName))}</span></a>
-      <a class="jd-ghost" href="sms:${tel}">${ICONS.msg}<span>Text ${esc(firstName(job.clientName))}</span></a>
-    </div>` : ''}`;
+    ${contactButtons(job)}`;
+}
+
+/** Call · Text (· Email), the way they'd like to hear from us in lime. */
+function contactButtons(job) {
+  const tel = dialable(job.phone);
+  const pref = job.preferredContact === 'call' ? 'call' : job.preferredContact === 'email' ? 'email' : 'text';
+  const first = esc(firstName(job.clientName));
+  const main = (way) => (way === pref ? ' is-main' : '');
+  const buttons = [
+    tel && `<a class="jd-ghost${main('call')}" href="tel:${tel}">${ICONS.phone}<span>Call${pref === 'email' ? '' : ` ${first}`}</span></a>`,
+    tel && `<a class="jd-ghost${main('text')}" href="sms:${tel}">${ICONS.msg}<span>Text${pref === 'email' ? '' : ` ${first}`}</span></a>`,
+    job.email && (pref === 'email' || !tel) && `<a class="jd-ghost${main('email')}" href="mailto:${esc(job.email)}">${ICONS.mail}<span>Email</span></a>`,
+  ].filter(Boolean);
+  if (!buttons.length) return '';
+  const prefers = { text: 'Prefers texts', call: 'Prefers a call', email: 'Prefers email' }[pref];
+  return `<div class="jd-contact">
+      <div class="${buttons.length === 3 ? 'jd-three' : buttons.length === 2 ? 'jd-two' : ''}">${buttons.join('')}</div>
+      <p class="jd-contact__pref">${esc(prefers)}</p>
+    </div>`;
 }
 
 function details(job, team, history) {
@@ -467,6 +544,7 @@ function bookedStage(job, state) {
       <p class="jd-sub">${esc(blockText(job))}</p>
       ${techCard(job)}
     </section>
+    ${galleryBlock(job, state)}
     ${addOnsBlock(job, env.business)}
     ${cta('Start job', { action: 'start', icon: ICONS.play })}`;
 }
@@ -645,6 +723,7 @@ function materialPanel(job, step, locked) {
 
 /** Whether the checklist is open. Kept while the job page is open, so redraws don't fold it back. */
 let checklistOpen = true;
+let detailsOpen = false; // folded: the same things are above it
 
 function checklistBlock(job, locked = false) {
   const steps = stepsFor(job);
@@ -728,6 +807,7 @@ function wrapStage(job, business, state) {
       ${allPairs.length > 1 ? `<div class="cl-filters jd-ba__sides" role="group" aria-label="Which side">${allPairs
         .map((p) => `<button class="cl-filter" type="button" data-job="ba-side" data-side="${p.side}" aria-pressed="${p === cover}">${esc(SIDES[p.side])}</button>`)
         .join('')}</div>` : ''}
+      ${galleryToggle(job)}
     </section>` : ''}
     <section class="jd-block">
       <div class="jd-card__head"><h2 class="jd-h2">${paid ? 'Their results link' : 'Send the results'}</h2>${job.linkSentAt ? `<span class="jd-muted">Sent ${esc(shortDay(job.linkSentAt))}</span>` : ''}</div>
@@ -858,7 +938,13 @@ function view(state, data) {
       ${state.offer ? '' : body}
       ${stage === 'day' || stage === 'wrap' || stage === 'paid' ? `<div class="jd-after">${contact(job)}</div>` : ''}
       ${stage === 'wrap' || stage === 'paid' ? checklistBlock(job, true) : ''}
-      <section class="jd-block"><h2 class="jd-h2">Details</h2>${details(job, team, state.carHistory)}</section>
+      <section class="jd-block jd-fold${detailsOpen ? '' : ' is-folded'}">
+        <h2 class="jd-fold__title"><button class="jd-fold__head" type="button" data-job="fold-details" aria-expanded="${detailsOpen}" aria-controls="jd-details-body">
+          <span class="jd-fold__name">Details</span>
+          <span class="jd-fold__info">${job.notes ? '<span class="jd-fold__meta jd-fold__meta--note">Has notes</span>' : ''}<span class="jd-fold__icon">${ICONS.down}</span></span>
+        </button></h2>
+        <div class="jd-fold__body" id="jd-details-body"${detailsOpen ? '' : ' inert'}><div class="jd-fold__inner">${details(job, team, state.carHistory)}</div></div>
+      </section>
       ${endActions(stage)}
     </div>`;
 }
@@ -872,6 +958,7 @@ export const jobPage = {
     const section = ctx.route.section?.id ?? 'today';
     const state = { section, sectionLabel: ctx.route.section?.label ?? 'Jobs', message: '' };
     checklistOpen = true;
+    detailsOpen = false;
     el.innerHTML = '<section class="section"><p class="jd-muted">Opening the job…</p></section>';
     try {
       const [job, team, business, materials] = await Promise.all([
@@ -899,6 +986,7 @@ export const jobPage = {
       return;
     }
     state.message = wrapMessage(state.job, state.business, data.user);
+    state.galleryText = galleryMessage(state.job, state.business, data.user);
 
     const draw = () => {
       const y = window.scrollY;
@@ -1163,11 +1251,11 @@ export const jobPage = {
         }
         return;
       }
-      if (what === 'fold-check') {
-        checklistOpen = !checklistOpen;
-        button.setAttribute('aria-expanded', String(checklistOpen));
+      if (what === 'fold-check' || what === 'fold-details') {
+        const open = what === 'fold-check' ? (checklistOpen = !checklistOpen) : (detailsOpen = !detailsOpen);
+        button.setAttribute('aria-expanded', String(open));
         const fold = button.closest('.jd-fold');
-        const body = el.querySelector('#jc-body');
+        const body = el.querySelector(`#${button.getAttribute('aria-controls')}`);
         fold.classList.add('is-moving');
         const settle = (e) => {
           if (e && e.propertyName !== 'grid-template-rows') return;
@@ -1176,8 +1264,8 @@ export const jobPage = {
         };
         body.addEventListener('transitionend', settle);
         setTimeout(settle, 600); // no transition (reduced motion): don't stay clipped
-        fold.classList.toggle('is-folded', !checklistOpen);
-        el.querySelector('#jc-body').inert = !checklistOpen;
+        fold.classList.toggle('is-folded', !open);
+        body.inert = !open;
         return;
       }
       const now = new Date();
@@ -1306,6 +1394,13 @@ export const jobPage = {
         state.offer.resched = button.dataset.why;
         refreshOffer();
         draw();
+      } else if (what === 'copy-gallery') {
+        copy(state.galleryText, 'Message copied. Paste it into a text.');
+      } else if (what === 'text-gallery') {
+        if (button.getAttribute('aria-disabled') === 'true') {
+          event.preventDefault();
+          ctx.toast('No phone number on this job.', 'error');
+        }
       } else if (what === 'copy-message') {
         copy(state.message, 'Message copied. Paste it into a text or email.');
         if (!job.linkSentAt) save({ linkSentAt: now });
@@ -1347,6 +1442,12 @@ export const jobPage = {
         });
         return;
       }
+      if (event.target.matches('[data-gallery-message]')) {
+        state.galleryText = event.target.value;
+        const a = el.querySelector('[data-job="text-gallery"][href]');
+        if (a) a.href = a.href.replace(/body=.*$/, `body=${encodeURIComponent(state.galleryText)}`);
+        return;
+      }
       if (event.target.matches('[data-message]')) {
         state.message = event.target.value;
         // keep the Text and Email links in step with the edits
@@ -1359,6 +1460,20 @@ export const jobPage = {
 
     el.addEventListener('change', async (event) => {
       const target = event.target;
+      if (target.matches('[data-job-gallery]')) {
+        const shown = target.checked;
+        target.disabled = true;
+        try {
+          await setGalleryHidden(data, state.job.id, !shown);
+          state.job.galleryHidden = !shown;
+          ctx.toast(shown ? 'Shown in the gallery.' : 'Hidden from the gallery.');
+        } catch (error) {
+          target.checked = !shown;
+          ctx.toast(error.message || 'Couldn’t save. Try again.', 'error');
+        }
+        draw();
+        return;
+      }
       if (target.matches('[data-other]')) {
         state.other[target.dataset.other] = target.value;
         const when = at(state.other.day, state.other.time);

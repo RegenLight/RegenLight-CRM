@@ -1,7 +1,7 @@
 // Every automatic email's words and layout, kept apart from the functions that send them so
 // they can be previewed (scripts/email-previews.mjs) without sending anything.
 // Each returns { subject, text, html }.
-import { details, link, list, page, para, type Row } from './email.ts';
+import { details, esc, link, list, page, para, type Row } from './email.ts';
 
 export const PORTAL = 'https://portal.regenlights.com/';
 
@@ -26,6 +26,53 @@ const prettyPhone = (p: string) => {
   return d.length === 10 ? `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}` : String(p ?? '');
 };
 const first = (name: string) => String(name ?? '').trim().split(/\s+/)[0] || '';
+
+/* ───────────── To the client: past projects, before the appointment ───────────── */
+
+export function galleryPreview(d: {
+  business: Business;
+  clientName: string;
+  car: string; // "Honda Pilot"
+  when: string; // "today at 2 PM" · "tomorrow at 2 PM" · "on Tue, Dec 16 at 2 PM"
+  day: string; // "Today" · "Tuesday, Dec 16"
+  time: string; // "2:00 PM"
+  tech: string; // "Jahari"
+  link: string;
+}): Email {
+  const name = first(d.clientName) || 'there';
+  const b = d.business;
+  const car = d.car || 'car';
+  const change = b.phone
+    ? `Need to change anything? Call or text ${link(prettyPhone(b.phone), tel(b.phone))}, or just reply to this email.`
+    : 'Need to change anything? Just reply to this email.';
+  return {
+    subject: `${name}, see what's next for your ${car}`,
+    text: lines([
+      `Hey ${name}, we're excited to work on your ${car} ${d.when}!`,
+      '',
+      'Here are some past projects to get you excited about your results:',
+      d.link,
+      '',
+      `See you ${d.when}.`,
+      `– ${d.tech}, ${b.name}`,
+      '',
+      b.phone ? `Need to change anything? Call or text ${prettyPhone(b.phone)}, or just reply to this email.` : 'Need to change anything? Just reply to this email.',
+    ]),
+    html: page({
+      preheader: `Real cars we've restored, before and after. See you ${d.when}.`,
+      eyebrow: 'Past projects',
+      block: { tag: 'Your appointment', big: d.day, small: d.time },
+      heading: `Hey ${name}, your ${car} is next`,
+      lead: `We're excited to work on your ${car}! Here are some past projects to get you excited about your results.`,
+      sections: [
+        para(`Tap below to see real cars we've restored, before and after. Then ${esc(d.tech)} will see you ${esc(d.when)}.`, { html: true }),
+        para(change, { html: true }),
+      ],
+      cta: { text: 'View past projects', href: d.link },
+      footer: foot(b, `You're getting this because you have an appointment with ${b.name || 'Regen Light'}.`),
+    }),
+  };
+}
 
 /* ───────────── To the client: "You're booked" ───────────── */
 

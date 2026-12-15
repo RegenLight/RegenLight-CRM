@@ -1,0 +1,299 @@
+/**
+ * Past projects: portal.regenlights.com/g (anyone) or /g/<link code> (a client before their
+ * appointment: "Hey Luis, your Pilot is next").
+ *
+ * Every finished job with a before/after pair, plus past projects added by hand in the CRM
+ * (Marketing → Gallery), newest first. Just the car and the city, never names or addresses
+ * (public_gallery, supabase/migrations/20261215010000_gallery.sql). A side without both
+ * photos is grayed out.
+ *
+ * /g/sample shows made-up cars, to see the page without real ones.
+ */
+import { config } from '../config.js';
+
+const page = document.getElementById('page');
+const base = config.crmUrl.replace(/\/+$/, '');
+
+const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ESCAPES[c]);
+
+const SIDES = { driver: 'Driver side', passenger: 'Passenger side' };
+
+const svg = (path, size = 20) =>
+  `<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true" focusable="false"><path d="${path}" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="square"/></svg>`;
+const ICON = {
+  arrow: svg('M7 17L17 7M9 7h8v8'),
+  msg: svg('M4 5h16v11H9l-5 4z'),
+};
+
+function tokenFromUrl() {
+  const fromPath = location.pathname.match(/\/g\/([A-Za-z0-9_-]+)\/?$/)?.[1];
+  const fromQuery = new URLSearchParams(location.search).get('t');
+  return (fromPath || fromQuery || '').trim();
+}
+
+/* ---------- reading the gallery ---------- */
+
+const SAMPLE = (name) => `/assets/images/samples/${name}.jpg`;
+function sampleGallery() {
+  const soon = new Date(Date.now() + 4 * 3600e3);
+  soon.setMinutes(0, 0, 0);
+  return {
+    ok: true,
+    sample: true,
+    hi: { first_name: 'Luis', year: 2013, make: 'Ford', model: 'F-150', starts_at: soon.toISOString(), upcoming: true },
+    business: { name: 'Regen Light', phone: '7603337716', website: 'https://regenlights.com', timezone: config.timezone },
+    items: [
+      {
+        year: 2013, make: 'Ford', model: 'F-150', city: 'Danville', cover: 'driver',
+        photos: [
+          { side: 'driver', kind: 'before', url: SAMPLE('f150b') },
+          { side: 'driver', kind: 'after', url: SAMPLE('f150a') },
+          { side: 'passenger', kind: 'before', url: SAMPLE('f150b'), mirror: true },
+          { side: 'passenger', kind: 'after', url: SAMPLE('f150a'), mirror: true },
+        ],
+      },
+      {
+        year: 2007, make: 'Porsche', model: 'Cayman', city: 'San Ramon', cover: 'passenger',
+        photos: [
+          { side: 'passenger', kind: 'before', url: SAMPLE('boxb') },
+          { side: 'passenger', kind: 'after', url: SAMPLE('boxa') },
+        ],
+      },
+      {
+        year: 2006, make: 'Mercedes-Benz', model: 'CLK 350', city: 'Dublin', cover: 'driver',
+        photos: [
+          { side: 'driver', kind: 'before', url: SAMPLE('clkb') },
+          { side: 'driver', kind: 'after', url: SAMPLE('clka') },
+        ],
+      },
+    ],
+  };
+}
+
+async function fetchGallery(token) {
+  if (token === 'sample') return sampleGallery();
+  if (!base) return { ok: false };
+  const res = await fetch(`${base}/rest/v1/rpc/public_gallery`, {
+    method: 'POST',
+    headers: { apikey: config.crmKey, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ p_token: token || null }),
+  });
+  if (!res.ok) throw new Error(String(res.status));
+  return res.json();
+}
+
+/* The photos are private: fetched as files when a card comes near the screen. */
+const blobs = new Map(); // path -> Promise<url|null>
+function photoUrl(p) {
+  if (p.url) return Promise.resolve(p.url);
+  if (!blobs.has(p.path)) {
+    blobs.set(
+      p.path,
+      fetch(`${base}/storage/v1/object/authenticated/job-photos/${p.path}`, { headers: { apikey: config.crmKey } })
+        .then((r) => (r.ok ? r.blob() : null))
+        .then((b) => (b ? URL.createObjectURL(b) : null))
+        .catch(() => null),
+    );
+  }
+  return blobs.get(p.path);
+}
+
+/* ---------- the page ---------- */
+
+let data = null;
+
+/** Before/after per side, and which sides have both. */
+function sidesOf(item) {
+  const by = {};
+  (item.photos ?? []).forEach((p) => {
+    (by[p.side] ??= {})[p.kind] = p;
+  });
+  const ready = Object.keys(SIDES).filter((s) => by[s]?.before && by[s]?.after);
+  return { by, ready };
+}
+
+function vehicleName(v) {
+  return [v.make, v.model].filter(Boolean).join(' ');
+}
+
+/** "Tue, Dec 16 at 10 AM", in the business's time zone */
+function when(iso, tz) {
+  const d = new Date(iso);
+  const opts = { timeZone: tz || config.timezone };
+  const day = d.toLocaleDateString('en-US', { ...opts, weekday: 'short', month: 'short', day: 'numeric' });
+  const today = new Date().toLocaleDateString('en-US', { ...opts, weekday: 'short', month: 'short', day: 'numeric' });
+  const time = d
+    .toLocaleTimeString('en-US', { ...opts, hour: 'numeric', minute: '2-digit' })
+    .replace(':00', '');
+  return `${day === today ? 'today' : day} at ${time}`;
+}
+
+function card(item, i) {
+  const { ready } = sidesOf(item);
+  const side = ready.includes(item.cover) ? item.cover : ready[0];
+  item.side = side;
+  const name = vehicleName(item);
+  return `<article class="g-item" data-i="${i}">
+    <div class="r-compare g-compare is-loading" style="--pos:50%" data-photo></div>
+    <p class="r-place"><span>${item.year ? `<b>${esc(item.year)}</b> ` : ''}${esc(name)}</span>${item.city ? `<span><b>${esc(item.city)}</b></span>` : ''}</p>
+    <div class="r-sides g-sides" role="group" aria-label="Which side of the ${esc(name)}">${Object.keys(SIDES)
+      .map((s) => {
+        const has = ready.includes(s);
+        return `<button class="r-chip" type="button" data-side="${s}" aria-pressed="${s === side}"${has ? '' : ' disabled title="No photos of this side"'}>${SIDES[s]}</button>`;
+      })
+      .join('')}</div>
+  </article>`;
+}
+
+async function fill(article) {
+  const item = data.items[Number(article.dataset.i)];
+  const box = article.querySelector('[data-photo]');
+  const pair = sidesOf(item).by[item.side];
+  if (!pair) return;
+  const want = item.side;
+  box.classList.add('is-loading');
+  const [before, after] = await Promise.all([photoUrl(pair.before), photoUrl(pair.after)]);
+  if (item.side !== want) return; // they switched sides while it loaded
+  box.classList.remove('is-loading');
+  if (!before || !after) {
+    box.classList.add('is-missing');
+    box.innerHTML = '';
+    return;
+  }
+  const label = `${vehicleName(item)}, ${SIDES[item.side].toLowerCase()}`;
+  const mir = (p) => (p.mirror ? ' class="is-mirrored"' : '');
+  const pos = box.style.getPropertyValue('--pos') || '50%';
+  box.innerHTML = `
+    <img src="${esc(before)}" alt="Before, ${esc(label)}"${mir(pair.before)}>
+    <div class="r-compare__after"><img src="${esc(after)}" alt="After, ${esc(label)}"${mir(pair.after)}></div>
+    <span class="r-compare__tag r-compare__tag--before">Before</span>
+    <span class="r-compare__tag r-compare__tag--after">After</span>
+    <span class="r-compare__line" aria-hidden="true"></span>
+    <span class="r-compare__grip" aria-hidden="true"></span>
+    <input class="r-compare__range" type="range" min="0" max="100" step="0.5" value="${parseFloat(pos)}" aria-label="Compare before and after, ${esc(label)}">`;
+}
+
+const dial = (phone) => String(phone ?? '').replace(/[^\d+]/g, '').replace(/^(\d{10})$/, '+1$1');
+
+function render() {
+  const b = data.business ?? {};
+  const hi = data.hi;
+  const tel = dial(b.phone);
+  const site = /^https:\/\//.test(b.website ?? '') ? b.website : 'https://regenlights.com';
+  const count = data.items.length;
+  const mine = hi?.model || hi?.make;
+  document.title = hi?.first_name ? `${hi.first_name}, our past projects · ${b.name || 'Regen Light'}` : `Past projects · ${b.name || 'Regen Light'}`;
+
+  const head = hi?.first_name
+    ? `${hi.upcoming && hi.starts_at ? `<p class="r-eyebrow">See you ${esc(when(hi.starts_at, b.timezone))}</p>` : '<p class="r-eyebrow">Past projects</p>'}
+      <h1 class="r-h1">Hey ${esc(hi.first_name)}, ${mine ? `your <span class="g-nowrap">${esc(mine)}</span> is` : 'you’re'} <span class="r-accent">next.</span></h1>
+      <p class="r-text">Here’s some of our past work, so you know what to expect. Drag the line on any photo to compare.</p>`
+    : `<p class="r-eyebrow">Past projects</p>
+      <h1 class="r-h1">Real cars. <span class="r-accent">Real results.</span></h1>
+      <p class="r-text">Every photo here is a real car we restored. Drag the line on any photo to compare.</p>`;
+
+  const ask = hi?.upcoming
+    ? `<section class="r-section"><div class="r-card">
+        <h2 class="r-h3">Questions before we come?</h2>
+        <p class="r-small">Text us anytime. We’ll see you ${esc(when(hi.starts_at, b.timezone))}.</p>
+        ${tel ? `<a class="r-cta r-cta--ghost" href="sms:${esc(tel)}"><span>Text us</span><i>${ICON.msg}</i></a>` : ''}
+      </div></section>`
+    : `<section class="r-section"><div class="r-card">
+        <h2 class="r-h3">Your car could be next</h2>
+        <p class="r-small">We come to you, right in your driveway.</p>
+        <a class="r-cta" href="${esc(site)}" target="_blank" rel="noopener"><span>Get your quote</span><i>${ICON.arrow}</i></a>
+        ${tel ? `<a class="r-cta r-cta--ghost" href="sms:${esc(tel)}"><span>Text us</span><i>${ICON.msg}</i></a>` : ''}
+      </div></section>`;
+
+  page.innerHTML = `
+    ${data.sample ? '<p class="r-banner">Sample page · this is what a client sees</p>' : ''}
+    <header class="r-section r-title g-head">${head}</header>
+    ${count
+      ? `<p class="r-section r-small g-count">${count} ${count === 1 ? 'vehicle' : 'vehicles'}</p>
+        <div class="g-grid">${data.items.map(card).join('')}</div>`
+      : '<p class="r-section r-text">Our first projects are on their way. Check back soon.</p>'}
+    ${ask}
+    <footer class="r-section r-foot g-foot">
+      <p>© ${new Date().getFullYear()} ${esc(b.name || 'Regen Light')}. Mobile headlight restoration.</p>
+    </footer>`;
+
+  const seen = new IntersectionObserver(
+    (entries) => entries.forEach((e) => {
+      if (!e.isIntersecting) return;
+      seen.unobserve(e.target);
+      fill(e.target);
+    }),
+    { rootMargin: '600px 0px' },
+  );
+  page.querySelectorAll('.g-item').forEach((el) => seen.observe(el));
+}
+
+function message(title, text) {
+  page.innerHTML = `<section class="r-section r-message"><h1 class="r-h1">${esc(title)}</h1><p class="r-text">${esc(text)}</p></section>`;
+}
+
+/* ---------- interaction (the same slider as the results page) ---------- */
+
+function setPos(box, pct) {
+  const pos = Math.max(0, Math.min(100, pct));
+  box.style.setProperty('--pos', `${pos}%`);
+  const range = box.querySelector('.r-compare__range');
+  if (range) range.value = String(pos);
+}
+
+let drag = null;
+page.addEventListener('pointerdown', (event) => {
+  const box = event.target.closest('.r-compare:not(.is-loading):not(.is-missing)');
+  if (!box || !box.querySelector('img') || (event.pointerType === 'mouse' && event.button !== 0)) return;
+  const rect = box.getBoundingClientRect();
+  const onGrip = Boolean(event.target.closest('.r-compare__grip'));
+  drag = { box, rect, id: event.pointerId, x: event.clientX, live: onGrip || event.pointerType === 'mouse' };
+  box.setPointerCapture(event.pointerId);
+  if (drag.live) {
+    event.preventDefault();
+    box.classList.add('is-dragging');
+    if (!onGrip) setPos(box, ((event.clientX - rect.left) / rect.width) * 100);
+  }
+});
+page.addEventListener('pointermove', (event) => {
+  if (!drag || event.pointerId !== drag.id) return;
+  if (!drag.live) {
+    if (Math.abs(event.clientX - drag.x) < 6) return;
+    drag.live = true;
+    drag.box.classList.add('is-dragging');
+  }
+  setPos(drag.box, ((event.clientX - drag.rect.left) / drag.rect.width) * 100);
+});
+const endDrag = (event) => {
+  if (!drag || event.pointerId !== drag.id) return;
+  drag.box.classList.remove('is-dragging');
+  drag = null;
+};
+page.addEventListener('pointerup', endDrag);
+page.addEventListener('pointercancel', endDrag);
+page.addEventListener('input', (event) => {
+  if (event.target.matches('.r-compare__range')) setPos(event.target.closest('.r-compare'), Number(event.target.value));
+});
+
+page.addEventListener('click', (event) => {
+  const chip = event.target.closest('button[data-side]');
+  if (!chip || chip.disabled) return;
+  const article = chip.closest('.g-item');
+  const item = data.items[Number(article.dataset.i)];
+  if (item.side === chip.dataset.side) return;
+  item.side = chip.dataset.side;
+  article.querySelectorAll('button[data-side]').forEach((b) => b.setAttribute('aria-pressed', String(b === chip)));
+  fill(article);
+});
+
+/* ---------- start ---------- */
+
+fetchGallery(tokenFromUrl())
+  .then((result) => {
+    if (!result?.ok) return message('Couldn’t load', 'Check your connection and refresh the page.');
+    data = result;
+    data.items = (data.items ?? []).filter((item) => sidesOf(item).ready.length);
+    render();
+  })
+  .catch(() => message('Couldn’t load', 'Check your connection and refresh the page.'));

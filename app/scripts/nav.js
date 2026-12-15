@@ -59,7 +59,17 @@ export const NAV = [
     ],
   },
   // Owner and admins only (the tab is hidden for everyone else).
-  { id: 'marketing', label: 'Marketing', icon: 'mail-01', adminOnly: true },
+  {
+    id: 'marketing',
+    label: 'Marketing',
+    icon: 'mail-01',
+    adminOnly: true,
+    pageTabs: true,
+    sections: [
+      { id: 'email', label: 'Email & text' },
+      { id: 'gallery', label: 'Gallery' },
+    ],
+  },
   {
     id: 'app-settings',
     label: 'Settings',

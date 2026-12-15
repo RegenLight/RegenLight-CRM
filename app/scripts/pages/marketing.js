@@ -33,11 +33,21 @@ const monthYear = (iso) => new Date(iso).toLocaleDateString('en-US', { month: 's
 
 const canEmail = (c) => Boolean(c.email) && !c.opted_out;
 
+/** The Marketing tabs, like the Clients ones: Email & text · Gallery */
+export const marketingTabs = (current) => `<div class="cl-filters job-stages" aria-label="Marketing">
+  ${[['email', 'Email & text'], ['gallery', 'Gallery']]
+    .map(([id, label]) => `<a class="cl-filter" href="#marketing/${id}"${id === current ? ' aria-current="page"' : ''}>${label}</a>`)
+    .join('')}
+</div>`;
+
 export const marketingPage = {
   head: () => ({ eyebrow: 'Marketing', title: 'Marketing' }),
 
   async mount(outer, data, ctx) {
     outer.replaceChildren();
+    const tabs = outer.appendChild(document.createElement('nav'));
+    tabs.className = 'section section--tight';
+    tabs.innerHTML = marketingTabs('email');
     const root = outer.appendChild(document.createElement('div'));
     if (!data.user.isAdmin) {
       root.innerHTML = '<div class="section"><p class="data-note">Only the owner and admins can send marketing.</p></div>';

@@ -1,0 +1,95 @@
+/*
+ * Past projects (app/g/index.html): the results page's look (results.css), with a grid of cars.
+ * One column on a phone, two on a computer.
+ */
+.g-top,
+.g-page {
+  max-width: 1080px;
+}
+
+.g-page {
+  padding-bottom: calc(var(--pl-space-40) + env(safe-area-inset-bottom));
+}
+
+.g-head {
+  max-width: 640px;
+}
+
+.g-count {
+  margin-bottom: calc(var(--pl-space-12) * -1);
+  font-family: var(--pl-font-label);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.g-grid {
+  display: grid;
+  gap: var(--pl-space-40) var(--pl-space-24);
+  padding-inline: max(var(--pl-gutter), env(safe-area-inset-left));
+}
+
+.g-item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-12);
+  min-width: 0;
+}
+
+.g-item .r-place {
+  margin: 0;
+}
+
+.g-item .r-sides {
+  padding-inline: 0;
+}
+
+/* A side without both photos */
+.g-item .r-chip:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+
+/* While the photos load */
+.g-compare.is-loading {
+  background: linear-gradient(100deg, var(--pl-color-bg-surface) 30%, rgba(181, 202, 183, 0.1) 50%, var(--pl-color-bg-surface) 70%) 0 0 / 300% 100%;
+  animation: g-shine 1.4s linear infinite;
+  cursor: default;
+}
+
+.g-compare.is-missing {
+  cursor: default;
+}
+
+@keyframes g-shine {
+  to { background-position: -150% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .g-compare.is-loading { animation: none; }
+}
+
+.g-page > .r-section:has(.r-card) {
+  max-width: 640px;
+}
+
+.g-foot {
+  max-width: 640px;
+}
+
+@media (min-width: 860px) {
+  .g-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .g-page > .r-section:has(.r-card),
+  .g-foot {
+    width: 100%;
+  }
+}
+
+.g-nowrap {
+  white-space: nowrap;
+}
