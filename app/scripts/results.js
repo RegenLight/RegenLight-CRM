@@ -697,12 +697,12 @@ function render() {
       ${list.length ? '<p class="r-small">Drag the line to compare.</p>' : ''}
     </header>
     <div class="r-section">${payCard()}</div>
-    ${gallery()}
     ${b.review_url ? `<section class="r-section"><div class="r-card">
       <h2 class="r-h3">We hope you love your results</h2>
       <p class="r-small">We’d be very thankful if you left us a Google review. It only takes a minute, and it helps a small local business more than anything.</p>
       <a class="r-cta" href="${esc(b.review_url)}" target="_blank" rel="noopener"><span>Write a Google review</span><i>${ICON.star}</i></a>
     </div></section>` : ''}
+    ${gallery()}
     <footer class="r-section r-foot">
       ${months > 0 ? `<p><b>Your ${term} warranty.</b> If these lenses turn yellow again before ${esc(longDate(j.warranty_until))}, we’ll restore them one more time for free. That’s one free redo during the warranty. Cracks, deep chips and moisture inside the housing aren’t covered.</p>` : ''}
       ${b.footer ? `<p>${esc(b.footer)}</p>` : ''}
