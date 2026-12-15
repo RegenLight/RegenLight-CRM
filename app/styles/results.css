@@ -905,3 +905,26 @@ img.is-mirrored {
     overflow: visible;
   }
 }
+
+/* "Paying cash?" under Pay online */
+.r-cash {
+  max-width: 30ch;
+  margin-inline: auto;
+  text-wrap: balance;
+}
+
+/* Policy links at the bottom of the page */
+.r-policies {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pl-space-8) var(--pl-space-16);
+  padding-top: var(--pl-space-12);
+  border-top: 1px solid var(--pl-color-border-neutral);
+}
+
+.r-policies a {
+  font-weight: 400;
+  text-decoration: underline;
+  text-decoration-color: rgba(208, 254, 56, 0.4);
+  text-underline-offset: 3px;
+}

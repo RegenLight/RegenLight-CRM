@@ -86,6 +86,14 @@ const FORMS = {
           { key: 'review_url', label: 'Review link', type: 'url', maxlength: 300, wide: true, placeholder: 'https://g.page/r/…/review', hint: 'Your Google review link. Each client’s results page asks for a review with it.' },
         ],
       },
+      {
+        title: 'Policy pages',
+        fields: [
+          { json: 'branding', key: 'terms_url', label: 'Terms of service', type: 'url', maxlength: 300, wide: true, placeholder: 'https://regenlights.com/policies/terms_of_service' },
+          { json: 'branding', key: 'cancel_url', label: 'Reschedule & cancellation', type: 'url', maxlength: 300, wide: true, placeholder: 'https://regenlights.com/policies/cancellations' },
+          { json: 'branding', key: 'privacy_url', label: 'Privacy policy', type: 'url', maxlength: 300, wide: true, placeholder: 'https://regenlights.com/policies/privacy', hint: 'These links show at the bottom of each client’s results page.' },
+        ],
+      },
     ],
   },
   services: {

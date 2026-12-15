@@ -82,6 +82,9 @@ const sampleJob = () => {
       tips: true,
       tip_presets: '15, 20, 25',
       methods: ['card', 'cash', 'zelle'],
+      terms_url: 'https://regenlights.com/policies/terms_of_service',
+      cancel_url: 'https://regenlights.com/policies/cancellations',
+      privacy_url: 'https://regenlights.com/policies/privacy',
     },
     job: {
       first_name: 'Luis',
@@ -252,7 +255,7 @@ function payCard() {
       ${lines()}
       <div class="r-total"><span>Due</span><b>${money(j.price_cents)}</b></div>
       <button class="r-cta" type="button" data-step="${tips ? 'tip' : 'checkout'}"><span>Pay online</span><i>${ICON.arrow}</i></button>
-      <p class="r-small r-center">Paying cash? We’re right outside.</p>
+      <p class="r-small r-center r-cash">Paying cash? We’re right outside and happy to show you your results in person.</p>
     </section>`;
   }
   if (state.step === 'tip') {
@@ -703,12 +706,24 @@ function render() {
     <footer class="r-section r-foot">
       ${months > 0 ? `<p><b>Your ${term} warranty.</b> If these lenses turn yellow again before ${esc(longDate(j.warranty_until))}, we’ll restore them one more time for free. That’s one free redo during the warranty. Cracks, deep chips and moisture inside the housing aren’t covered.</p>` : ''}
       ${b.footer ? `<p>${esc(b.footer)}</p>` : ''}
+      ${policies(b)}
     </footer>
     <div class="r-legal">
       <p>© ${new Date().getFullYear()} ${esc(b.name || 'Regen Light')}. All rights reserved.</p>
       <p>This page is only for ${esc(j.first_name)}. Please don’t share the link.</p>
     </div>`;
   if (state.step === 'checkout' && !j.paid && !job.sample && !state.cardOff) startCheckout();
+}
+
+// Links to the policies on the website, from Settings → Business → Policy pages.
+function policies(b) {
+  const links = [
+    [b.terms_url, 'Terms of service'],
+    [b.cancel_url, 'Reschedule & cancellation'],
+    [b.privacy_url, 'Privacy policy'],
+  ].filter(([url]) => /^https:\/\//.test(url ?? ''));
+  if (!links.length) return '';
+  return `<nav class="r-policies" aria-label="Policies">${links.map(([url, label]) => `<a href="${esc(url)}" target="_blank" rel="noopener">${label}</a>`).join('')}</nav>`;
 }
 
 function message(title, text) {
