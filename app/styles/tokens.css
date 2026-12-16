@@ -85,6 +85,7 @@
   --pl-size-hero-min: clamp(13.4846rem, 10.7407rem + 15.6790vw, 22.5rem);   /* 233 -> 360 */
   --pl-size-hero-edge: clamp(1.6605rem, 0.7963rem + 4.9383vw, 4.5rem);      /* 32 -> 72 */
   --pl-size-button: clamp(2.8642rem, 2.5185rem + 1.9753vw, 4rem);           /* 48 -> 64 */
+  --pl-size-action: clamp(3.6481rem, 3.3889rem + 1.4815vw, 4.5rem);         /* 60 -> 72: action buttons and the slide-to-book bar */
   --pl-size-bar-w: clamp(0.466rem, 0.3796rem + 0.4938vw, 0.75rem);          /* 8 -> 12 */
   --pl-size-bar-h: clamp(0.6991rem, 0.5694rem + 0.7407vw, 1.125rem);        /* 12 -> 18 */
   /* spacing */
