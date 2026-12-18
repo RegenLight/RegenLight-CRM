@@ -534,10 +534,11 @@ img {
   transition: clip-path 0.5s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-/* Line icons in the box: 24px, 2px lines with rounded ends, like the website's */
-.cta__icon svg {
-  width: 24px;
-  height: 24px;
+/* Icons in the box: 22px, 2px lines with rounded ends, like the website's */
+.cta__icon svg,
+.cta__icon img {
+  width: 22px;
+  height: 22px;
 }
 
 .cta__icon svg path {
@@ -566,7 +567,7 @@ img {
 .cta__label {
   padding-left: var(--pl-space-16);
   font-family: var(--pl-font-body);
-  font-size: var(--pl-font-body-l);
+  font-size: max(1.125rem, var(--pl-font-body-l)); /* at least 18px, the website's size on phones */
   line-height: 1.3;
 }
 
