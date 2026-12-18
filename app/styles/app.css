@@ -2188,6 +2188,27 @@ fieldset.field {
   opacity: 0.5;
 }
 
+/* Phones: the sheet keeps its height while the keyboard is up (scripts/sheet-hold.js), and
+   scrolls instead, so the form never squashes. The page behind is hidden while it's open, so
+   nothing flashes through as the keyboard slides in. */
+@media (max-width: 739.98px) {
+  .sheet {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .sheet[data-hold] .sheet__body {
+    flex: none;
+    height: var(--sheet-hold);
+  }
+  body:has(.sheet[open]) > * {
+    visibility: hidden;
+  }
+  body:has(.sheet[open]) dialog[open],
+  body:has(.sheet[open]) [role="status"] {
+    visibility: visible;
+  }
+}
+
 .sheet__status {
   padding: var(--pl-space-24);
   font-size: var(--pl-font-body-l);

@@ -10,6 +10,7 @@
  * (supabase/migrations/20261218010000_gallery_order_quote.sql).
  */
 import { config } from '../config.js';
+import { holdSheetHeight } from './sheet-hold.js';
 
 const WEBSITE_BOOKING = 'https://regenlights.com/#booking_scroll';
 const base = config.crmUrl.replace(/\/+$/, '');
@@ -72,6 +73,7 @@ export function mountQuote(el, { business = {}, from = 'gallery', sample = false
     <div class="sheet__body" data-quote-root><p class="sheet__status">Loading the booking form…</p></div>`;
   document.body.append(sheet);
   const root = sheet.querySelector('[data-quote-root]');
+  const hold = holdSheetHeight(sheet);
 
   let form = null;
   let load = null;
@@ -108,7 +110,10 @@ export function mountQuote(el, { business = {}, from = 'gallery', sample = false
       window.open(WEBSITE_BOOKING, '_blank', 'noopener');
       return;
     }
-    if (!sheet.open) sheet.showModal();
+    if (!sheet.open) {
+      sheet.showModal();
+      hold.opened();
+    }
     loadForm();
   }
 

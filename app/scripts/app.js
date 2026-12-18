@@ -25,6 +25,7 @@ import { CLIENT_PAGES, clientPage } from './pages/clients.js';
 import { MONEY_PAGES } from './pages/money.js';
 import { avatar, mapsAttrs, ICONS, shortDay, clock, ask, dragScroll } from './pages/ui.js';
 import { swipeUp, wipe } from './swipeup.js';
+import { holdSheetHeight } from './sheet-hold.js';
 
 /* ---------- helpers ---------- */
 
@@ -1341,8 +1342,11 @@ bookingWho.addEventListener('click', (event) => {
   drawWho();
 });
 
+const bookingHold = holdSheetHeight(bookingSheet);
+
 function openBooking() {
   bookingSheet.showModal();
+  bookingHold.opened();
   loadBookingForm();
 }
 
