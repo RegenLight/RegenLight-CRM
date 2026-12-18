@@ -4599,6 +4599,16 @@ a.jd-rows__hint,
   will-change: transform;
 }
 
+/* While the panel covers the screen (scripts/swipeup.js): the page under Safari's floating
+   toolbar on iPhones, which the panel can't reach, shows lime instead of what's loading. */
+html.swipeup-cover,
+html.swipeup-cover body {
+  background: var(--pl-color-accent);
+}
+html.swipeup-cover body > :not(.swipeup) {
+  visibility: hidden;
+}
+
 .swipeup__tag {
   padding: 3px 9px;
   font-family: var(--pl-font-label);

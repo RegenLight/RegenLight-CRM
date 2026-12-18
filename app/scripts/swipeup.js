@@ -16,6 +16,7 @@ const EASE = 'cubic-bezier(.7, 0, .2, 1)';
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let running = false;
+const root = document.documentElement;
 
 async function play(html, covered, { rise, hold, leave, kind = '' }) {
   // One at a time: if one is already playing, just do the work.
@@ -35,14 +36,19 @@ async function play(html, covered, { rise, hold, leave, kind = '' }) {
     : [[{ transform: 'translateY(100%)' }, { transform: 'translateY(0)' }], [{ transform: 'translateY(0)' }, { transform: 'translateY(-100%)' }]];
   try {
     await el.animate(frames[0], { duration: still ? 160 : rise, easing: EASE, fill: 'forwards' }).finished;
+    // iPhones don't draw fixed panels under Safari's floating toolbar: while the panel covers,
+    // the page itself turns lime and hides what's drawn underneath, until the panel leaves.
+    if (!still) root.classList.add('swipeup-cover');
     try {
       await covered?.();
     } catch (error) {
       console.error(error);
     }
     if (hold) await wait(hold);
+    root.classList.remove('swipeup-cover');
     await el.animate(frames[1], { duration: still ? 200 : leave, easing: EASE, fill: 'forwards' }).finished;
   } finally {
+    root.classList.remove('swipeup-cover');
     el.remove();
     running = false;
   }
