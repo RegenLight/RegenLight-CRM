@@ -120,6 +120,7 @@
   .scan {
     display: flex;
     flex-direction: column;
+    align-items: center;
   }
   .scan__qr {
     display: block;
@@ -127,12 +128,12 @@
     height: 1.08in;
   }
   .scan__under {
-    margin-top: 0.06in;
+    margin-top: 0.07in;
     font-family: 'Anton', sans-serif;
-    font-size: 9.5pt;
+    font-size: 11pt;
     line-height: 1.05;
+    text-align: center;
     text-transform: uppercase;
-    text-wrap: balance;
     color: var(--cream);
   }
   .scan__under span { color: var(--lime); }
@@ -142,71 +143,86 @@
     flex-direction: column;
     min-width: 0;
   }
+  .back .pitch .logo { --w: 0.82in; }
   .pitch__title {
+    margin-top: 0.08in;
     font-family: 'Anton', sans-serif;
     font-size: 11pt;
     line-height: 1;
     text-transform: uppercase;
   }
-  .pitch__story,
-  .pitch__fix {
+  .pitch__list {
+    list-style: none;
+    margin-top: 0.06in;
+    display: grid;
+    gap: 0.03in;
+  }
+  .pitch__list li {
+    position: relative;
+    padding-left: 0.11in;
     font-family: 'Clash Display', sans-serif;
     font-weight: 400;
-    font-size: 6.7pt;
-    line-height: 1.28;
-  }
-  .pitch__story {
-    margin-top: 0.05in;
-    color: var(--sage);
-  }
-  .pitch__fix {
-    margin-top: 0.05in;
-    color: var(--cream);
-  }
-  .pitch__fix span { color: var(--lime); }
-
-  .contact {
-    margin-top: auto;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    column-gap: 0.08in;
-    font-family: 'Clash Display', sans-serif;
-    font-weight: 400;
-    font-size: 6.6pt;
-    line-height: 1.35;
+    font-size: 7pt;
+    line-height: 1.2;
     color: var(--sage);
     white-space: nowrap;
   }
-  .contact__who {
-    flex-basis: 100%;
-    font-family: 'Barlow Condensed', sans-serif;
-    font-weight: 700;
-    font-size: 9pt;
-    line-height: 1.1;
-    text-transform: uppercase;
+  .pitch__list li::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0.025in;
+    width: 0.052in;
+    height: 0.052in;
+    background: var(--lime);
+    clip-path: polygon(0 0, 100% 50%, 0 100%);
+  }
+  .pitch__fix {
+    margin-top: 0.07in;
+    font-family: 'Clash Display', sans-serif;
+    font-weight: 400;
+    font-size: 7pt;
+    line-height: 1.28;
     color: var(--cream);
   }
-  .contact__phone { color: var(--lime); }
+  .pitch__fix span { color: var(--lime); }
+  .pitch__hours {
+    margin-top: auto;
+    font-family: 'Barlow Condensed', sans-serif;
+    font-weight: 700;
+    font-size: 8pt;
+    line-height: 1;
+    text-transform: uppercase;
+    color: var(--sage);
+  }
 
-  /* Footer: logo, site, hours */
+  /* Footer: who to call, the site, the email */
   .foot {
     grid-column: 1 / -1;
-    margin-top: 0.07in;
+    margin-top: 0.08in;
     padding-top: 0.06in;
     border-top: 0.75pt solid var(--line);
-    display: grid;
-    grid-template-columns: 1fr auto 1fr;
-    align-items: center;
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    column-gap: 0.08in;
+    white-space: nowrap;
     font-family: 'Barlow Condensed', sans-serif;
     font-weight: 700;
     font-size: 8pt;
     line-height: 1;
     text-transform: uppercase;
   }
-  .foot .logo { --w: 0.7in; }
+  .foot__who b { font-weight: 700; color: var(--cream); }
+  .foot__who span { margin-left: 0.03in; color: var(--lime); }
   .foot__site { color: var(--lime); }
-  .foot__hours { justify-self: end; color: var(--sage); }
+  .foot__mail {
+    font-family: 'Clash Display', sans-serif;
+    font-weight: 400;
+    font-size: 6.4pt;
+    text-transform: none;
+    color: var(--sage);
+  }
 </style>
 </head>
 <body>
@@ -227,22 +243,23 @@
     <div class="back__in">
       <div class="scan">
         <img class="scan__qr" src="../../app/assets/qr/gallery-qr-lime.svg" alt="QR code: portal.regenlights.com/g/card">
-        <p class="scan__under">Scan to see the results <span>you could have</span></p>
+        <p class="scan__under">Scan to see<br><span>real results</span></p>
       </div>
       <div class="pitch">
+        <img class="logo" src="../../app/assets/images/logo.svg" alt="Regen Light">
         <h2 class="pitch__title">Bet you’re dealing with…</h2>
-        <p class="pitch__story">Squinting to see 50 feet ahead. White‑knuckling it home at night. I’ve been there, and it’s scary. Plus, yellow headlights are like yellow teeth. It’s never a good look.</p>
-        <p class="pitch__fix">Restoration fixes it for <span>a fraction of the cost</span> of new headlights. Plus, we come to you at no additional cost.</p>
-        <div class="contact">
-          <b class="contact__who">Jahari Tucker</b>
-          <span class="contact__phone">(760) 333-7716</span>
-          <span>regenlights@gmail.com</span>
-        </div>
+        <ul class="pitch__list">
+          <li>A hard time seeing the road at night</li>
+          <li>Scary drives home in the dark</li>
+          <li>Yellow lights that make your car look old</li>
+        </ul>
+        <p class="pitch__fix">We fix them for <span>a fraction of the cost</span> of new ones. And we come to you at no extra charge.</p>
+        <p class="pitch__hours">Mon–Sat · 9 AM–6 PM</p>
       </div>
       <div class="foot">
-        <img class="logo" src="../../app/assets/images/logo.svg" alt="Regen Light">
+        <span class="foot__who"><b>Jahari Tucker</b> <span>(760) 333-7716</span></span>
         <span class="foot__site">regenlights.com</span>
-        <span class="foot__hours">Mon–Sat · 9 AM–6 PM</span>
+        <span class="foot__mail">regenlights@gmail.com</span>
       </div>
     </div>
   </section>
