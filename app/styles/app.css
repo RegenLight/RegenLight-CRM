@@ -5978,6 +5978,26 @@ body.is-dragging-cs * {
   border-color: var(--pl-color-border-accent);
 }
 
+/* Unsubscribed: grayed out, can't be picked for emails */
+.mk-row.is-out {
+  background: transparent;
+  border-style: dashed;
+}
+
+.mk-row.is-out .mk-row__text > b,
+.mk-row.is-out .mk-row__text > span:not(.mk-row__tags) {
+  color: var(--pl-color-text-secondary);
+  opacity: 0.6;
+}
+
+.mk-row.is-out .mk-row__pick {
+  cursor: not-allowed;
+}
+
+.mk-row.is-out .mk-row__pick input {
+  opacity: 0.35;
+}
+
 .mk-row__pick {
   display: flex;
   align-items: center;

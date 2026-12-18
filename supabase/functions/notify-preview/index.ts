@@ -8,7 +8,8 @@
 // Which jobs are due is decided in the database (claim_gallery_previews): booked and assigned,
 // N hours before (Settings → Messages → Past projects email) or booked the same day, outside
 // quiet hours, once per appointment. Calling it again early just finds nothing due, so it
-// needs no sign-in. A send that fails is let go again for the next run.
+// needs no sign-in. A send that fails is let go again for the next run. Promotional, so it
+// carries the client's unsubscribe link, and unsubscribed clients are never claimed.
 // Runs with the project's service-role key, which only exists here on the server.
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { mailReady, sendMail } from '../_shared/mail.ts';
@@ -40,6 +41,7 @@ type Due = {
   year: number | null;
   make: string | null;
   model: string | null;
+  unsubscribe_token: string | null;
 };
 
 Deno.serve(async (req) => {
@@ -104,12 +106,21 @@ Deno.serve(async (req) => {
       time,
       tech: techName(job.assigned_to),
       link: `${PORTAL}g/${job.share_token}`,
+      unsubscribeUrl: job.unsubscribe_token ? `${PORTAL}unsubscribe.html?t=${job.unsubscribe_token}` : undefined,
     });
+    const replyTo = settings?.business_email || undefined;
     const result = await sendMail({
       fromName: business,
       resendFrom: Deno.env.get('BOOKING_FROM') || `${business} <bookings@regenlights.com>`,
       to: [job.contact_email.trim()],
-      replyTo: settings?.business_email || undefined,
+      replyTo,
+      // One-click unsubscribe from the mail app (handled by the marketing function)
+      headers: job.unsubscribe_token
+        ? {
+            'List-Unsubscribe': `<${Deno.env.get('SUPABASE_URL')}/functions/v1/marketing?u=${job.unsubscribe_token}>${replyTo ? `, <mailto:${replyTo}?subject=unsubscribe>` : ''}`,
+            'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+          }
+        : undefined,
       subject,
       text,
       html,

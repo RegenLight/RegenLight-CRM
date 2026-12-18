@@ -4,7 +4,8 @@
  *
  * Nothing goes out until the owner or an admin presses Send and confirms. Emails go through the
  * same mail setup as the rest of the CRM (supabase/functions/marketing), 25 at a time, each
- * with the client's first name and an unsubscribe link; unsubscribed clients are skipped.
+ * with the client's first name and an unsubscribe link; unsubscribed clients are grayed out
+ * and can't be picked.
  * Texts open the phone's messages app with the message filled in (there's no texting service).
  */
 import { getMarketingClients, getMarketingSends, sendMarketing, logMarketingText } from '../data/records.js';
@@ -80,7 +81,7 @@ export const marketingPage = {
       return q ? clients.filter((c) => `${c.name} ${c.email ?? ''} ${c.car ?? ''} ${c.phone_digits ?? ''}`.toLowerCase().includes(q)) : clients;
     };
     const resetPicks = () => {
-      st.picked = new Set(st.audience === 'picked' ? [] : pool().map((c) => c.id));
+      st.picked = new Set(st.audience === 'picked' ? [] : pool().filter((c) => !c.opted_out).map((c) => c.id));
     };
     resetPicks();
 
@@ -98,9 +99,9 @@ export const marketingPage = {
         c.last_texted ? `<span class="tp-tag tp-tag--sage">Texted ${esc(longDay(new Date(c.last_texted)))}</span>` : '',
       ].join('');
       return `
-        <li class="mk-row${st.picked.has(c.id) ? ' is-on' : ''}">
+        <li class="mk-row${c.opted_out ? ' is-out' : st.picked.has(c.id) ? ' is-on' : ''}">
           <label class="mk-row__pick">
-            <input type="checkbox" data-mk-pick="${esc(c.id)}"${st.picked.has(c.id) ? ' checked' : ''} aria-label="Include ${esc(c.name)}">
+            <input type="checkbox" data-mk-pick="${esc(c.id)}"${c.opted_out ? ' disabled' : st.picked.has(c.id) ? ' checked' : ''} aria-label="${c.opted_out ? `${esc(c.name)} unsubscribed from emails` : `Include ${esc(c.name)}`}">
           </label>
           <span class="mk-row__text">
             <b>${esc(c.name)}</b>
@@ -114,7 +115,7 @@ export const marketingPage = {
     const counts = () => {
       const chosen = clients.filter((c) => st.picked.has(c.id));
       const emailable = chosen.filter(canEmail);
-      return { chosen: chosen.length, emailable, noEmail: chosen.filter((c) => !c.email).length, out: chosen.filter((c) => c.email && c.opted_out).length };
+      return { chosen: chosen.length, emailable, noEmail: chosen.filter((c) => !c.email).length, out: pool().filter((c) => c.opted_out).length };
     };
 
     const drawList = () => {
@@ -244,7 +245,7 @@ export const marketingPage = {
       }
       const all = t.closest('[data-mk-all]');
       if (all) {
-        pool().forEach((c) => (all.dataset.mkAll === '1' ? st.picked.add(c.id) : st.picked.delete(c.id)));
+        pool().forEach((c) => (all.dataset.mkAll === '1' && !c.opted_out ? st.picked.add(c.id) : st.picked.delete(c.id)));
         return drawList();
       }
       const text = t.closest('[data-mk-text]');

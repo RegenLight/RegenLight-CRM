@@ -38,6 +38,8 @@ export function galleryPreview(d: {
   time: string; // "2:00 PM"
   tech: string; // "Jahari"
   link: string;
+  /** The client's unsubscribe page. Promotional, so it carries one. */
+  unsubscribeUrl?: string;
 }): Email {
   const name = first(d.clientName) || 'there';
   const b = d.business;
@@ -57,6 +59,8 @@ export function galleryPreview(d: {
       `– ${d.tech}, ${b.name}`,
       '',
       b.phone ? `Need to change anything? Call or text ${prettyPhone(b.phone)}, or just reply to this email.` : 'Need to change anything? Just reply to this email.',
+      d.unsubscribeUrl && '',
+      d.unsubscribeUrl && `Unsubscribe: ${d.unsubscribeUrl}`,
     ]),
     html: page({
       preheader: `Real cars we've restored, before and after. See you ${d.when}.`,
@@ -69,7 +73,10 @@ export function galleryPreview(d: {
         para(change, { html: true }),
       ],
       cta: { text: 'View past projects', href: d.link },
-      footer: foot(b, `You're getting this because you have an appointment with ${b.name || 'Regen Light'}.`),
+      footer: {
+        ...foot(b, `You're getting this because you have an appointment with ${b.name || 'Regen Light'}.`),
+        unsubscribe: d.unsubscribeUrl,
+      },
     }),
   };
 }
