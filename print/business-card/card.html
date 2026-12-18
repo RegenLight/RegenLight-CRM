@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Regen Light business card</title>
+<!--
+  The windshield card: 3.5 x 2 in, with a 1/8 in bleed on every side (3.75 x 2.25 in pages).
+  Keep words inside the safe area (1/8 in in from the trim, so 1/4 in from the page edge).
+  Two pages: front, back. Render with render.cjs (PDF for the printer, PNGs to look at).
+  The QR code is ../../app/assets/qr/gallery-qr-lime.svg: portal.regenlights.com/g/card.
+-->
+<style>
+  @font-face { font-family: 'Anton'; src: url('../../app/assets/fonts/anton-400.woff2') format('woff2'); font-weight: 400; }
+  @font-face { font-family: 'Barlow Condensed'; src: url('../../app/assets/fonts/barlow-condensed-700.woff2') format('woff2'); font-weight: 700; }
+  @font-face { font-family: 'Clash Display'; src: url('../../app/assets/fonts/clash-display-400.woff2') format('woff2'); font-weight: 400; }
+  @font-face { font-family: 'Clash Display'; src: url('../../app/assets/fonts/clash-display-700.woff2') format('woff2'); font-weight: 700; }
+
+  @page { size: 3.75in 2.25in; margin: 0; }
+  :root {
+    --lime: #d0fe38;
+    --ink: #010902;
+    --forest: #0e241a;
+    --line: #1f3428;
+    --cream: #f8f7ef;
+    --sage: #b5cab7;
+    --bleed: 0.125in;
+    --safe: 0.25in; /* bleed + 1/8 in inside the trim */
+    /* One size for every line of Clash Display text on the back */
+    --text: 7.5pt;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: #555; }
+  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; letter-spacing: 0; }
+
+  .side {
+    position: relative;
+    width: 3.75in;
+    height: 2.25in;
+    overflow: hidden;
+    break-after: page;
+  }
+  .side:last-child { break-after: auto; }
+
+  .logo {
+    display: block;
+    aspect-ratio: 202 / 44;
+    /* the artwork starts 10 of 202 units in */
+    margin-left: calc(var(--w) * -10 / 202);
+    width: var(--w);
+  }
+
+  /* ───────── Front: lime, the pitch ───────── */
+  .front {
+    background: var(--lime);
+    color: var(--ink);
+  }
+  .front__in {
+    position: absolute;
+    inset: var(--safe);
+    display: flex;
+    flex-direction: column;
+  }
+  .front .logo { --w: 0.95in; }
+  .front__title {
+    margin-top: 0.12in;
+    font-family: 'Anton', sans-serif;
+    font-size: 25pt;
+    line-height: 1.02;
+    text-transform: uppercase;
+  }
+  .front__sub {
+    margin-top: 0.07in;
+    font-family: 'Clash Display', sans-serif;
+    font-weight: 400;
+    font-size: 10pt;
+    line-height: 1.25;
+  }
+  /* The dark slanted band at the bottom, the CRM's swipe-up edge */
+  .front__band {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 0.6in;
+    background: var(--ink);
+    clip-path: polygon(0 18%, 42% 36%, 100% 0, 100% 100%, 0 100%);
+  }
+  .front__flip {
+    position: absolute;
+    left: var(--safe);
+    right: var(--safe);
+    bottom: var(--safe);
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 0.05in;
+    font-family: 'Barlow Condensed', sans-serif;
+    font-weight: 700;
+    font-size: 16pt;
+    line-height: 1;
+    text-transform: uppercase;
+    color: var(--lime);
+  }
+  .front__flip b { font-weight: 700; }
+  /* The buttons' arrow, pointing up and right */
+  .front__flip svg { width: 0.17in; height: 0.17in; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* ───────── Back: dark, the proof and the contact ───────── */
+  .back {
+    background: var(--ink);
+    color: var(--cream);
+  }
+  .back__in {
+    position: absolute;
+    inset: var(--safe);
+    display: grid;
+    /* The QR side takes a third of the card */
+    grid-template-columns: 1.08in 1fr;
+    grid-template-rows: 1fr auto;
+    column-gap: 0.15in;
+  }
+  .scan {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .scan__qr {
+    display: block;
+    width: 1.08in;
+    height: 1.08in;
+  }
+  .scan__under {
+    margin-top: 0.07in;
+    font-family: 'Anton', sans-serif;
+    font-size: 11pt;
+    line-height: 1.05;
+    text-transform: uppercase;
+    color: var(--cream);
+  }
+  .scan__under span { color: var(--lime); }
+
+  .pitch {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .pitch__title {
+    font-family: 'Anton', sans-serif;
+    font-size: 11pt;
+    line-height: 1;
+    text-transform: uppercase;
+  }
+  .pitch__list {
+    list-style: none;
+    margin-top: 0.07in;
+    display: grid;
+    gap: 0.035in;
+  }
+  .pitch__list li,
+  .pitch__fix,
+  .foot {
+    font-family: 'Clash Display', sans-serif;
+    font-weight: 400;
+    font-size: var(--text);
+    line-height: 1.25;
+  }
+  .pitch__list li {
+    position: relative;
+    padding-left: 0.11in;
+    color: var(--sage);
+  }
+  .pitch__list li::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0.03in;
+    width: 0.052in;
+    height: 0.052in;
+    background: var(--lime);
+    clip-path: polygon(0 0, 100% 50%, 0 100%);
+  }
+  .pitch__fix {
+    margin-top: 0.08in;
+    color: var(--cream);
+  }
+  .pitch__fix span { color: var(--lime); }
+
+  /* The name, styled like the logo: first name heavy, last name regular */
+  .pitch__name {
+    margin-top: auto;
+    align-self: flex-end;
+    font-family: 'Clash Display', sans-serif;
+    font-weight: 400;
+    font-size: 11pt;
+    line-height: 1;
+    text-transform: uppercase;
+    color: var(--cream);
+  }
+  .pitch__name b { font-weight: 700; }
+
+  /* Footer: site, phone, email */
+  .foot {
+    grid-column: 1 / -1;
+    margin-top: 0.07in;
+    padding-top: 0.06in;
+    border-top: 0.75pt solid var(--line);
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    white-space: nowrap;
+    line-height: 1;
+    color: var(--cream);
+  }
+</style>
+</head>
+<body>
+
+  <!-- FRONT -->
+  <section class="side front">
+    <div class="front__in">
+      <img class="logo" src="logo-ink.svg" alt="Regen Light">
+      <h1 class="front__title">Couldn’t help but<br>notice your lights</h1>
+      <p class="front__sub">Seriously, it’s getting dangerous.</p>
+    </div>
+    <div class="front__band" aria-hidden="true"></div>
+    <p class="front__flip"><b>Let’s fix them</b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18L18 6M18 18V6H6"/></svg></p>
+  </section>
+
+  <!-- BACK -->
+  <section class="side back">
+    <div class="back__in">
+      <div class="scan">
+        <img class="scan__qr" src="../../app/assets/qr/gallery-qr-lime.svg" alt="QR code: portal.regenlights.com/g/card">
+        <p class="scan__under">Scan to see<br><span>real results</span></p>
+      </div>
+      <div class="pitch">
+        <h2 class="pitch__title">Bet you’re dealing with…</h2>
+        <ul class="pitch__list">
+          <li>Scary drives home in the dark</li>
+          <li>Yellow lights are like yellow teeth.<br>It never looks good.</li>
+          <li>A ridiculous quote to replace them</li>
+        </ul>
+        <p class="pitch__fix">We fix them for <span>a fraction of the cost</span> of new ones. And we come to you at no extra charge.</p>
+        <p class="pitch__name"><b>Jahari</b> Tucker</p>
+      </div>
+      <div class="foot">
+        <span>regenlights.com</span>
+        <span>(760) 333-7716</span>
+        <span>regenlights@gmail.com</span>
+      </div>
+    </div>
+  </section>
+
+</body>
+</html>

@@ -1,0 +1,345 @@
+/*
+ * Past projects (app/g/index.html): the results page's look (results.css), with a grid of cars.
+ * One column on a phone, two on a computer.
+ */
+.g-top,
+.g-page {
+  max-width: 1080px;
+}
+
+.g-page {
+  padding-bottom: calc(var(--pl-space-40) + env(safe-area-inset-bottom));
+}
+
+.g-head {
+  max-width: 640px;
+}
+
+/* The line under the heading: mid gray (sage), like the website's subheadings */
+.g-head .r-text {
+  color: var(--pl-color-text-secondary);
+}
+
+.g-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-16);
+}
+
+.g-count {
+  font-family: var(--pl-font-label);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.g-grid {
+  display: grid;
+  gap: var(--pl-space-40) var(--pl-space-24);
+  padding-inline: max(var(--pl-gutter), env(safe-area-inset-left));
+}
+
+.g-item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-12);
+  min-width: 0;
+}
+
+.g-item .r-place {
+  margin: 0;
+}
+
+.g-item .r-sides {
+  padding-inline: 0;
+}
+
+/* A side without both photos */
+.g-item .r-chip:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+
+/* While the photos load */
+.g-compare.is-loading {
+  background: linear-gradient(100deg, var(--pl-color-bg-surface) 30%, rgba(181, 202, 183, 0.1) 50%, var(--pl-color-bg-surface) 70%) 0 0 / 300% 100%;
+  animation: g-shine 1.4s linear infinite;
+  cursor: default;
+}
+
+.g-compare.is-missing {
+  cursor: default;
+}
+
+@keyframes g-shine {
+  to { background-position: -150% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .g-compare.is-loading { animation: none; }
+}
+
+/* The cards under the cars, and the footer, run the full width of the grid */
+.g-page > .r-section:has(.r-card) {
+  width: 100%;
+  max-width: none;
+}
+
+.g-foot {
+  align-self: stretch;
+  width: auto;
+  max-width: none;
+}
+
+/* "Your car could be next": a big Anton heading and its line, centered, then the buttons */
+.g-next {
+  gap: 32px;
+  padding: clamp(1.5rem, 1.07rem + 1.43vw, 2.5rem) clamp(1rem, 0.57rem + 1.43vw, 2rem); /* 24 -> 40, 16 -> 32 */
+}
+
+.g-next__text {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: center;
+}
+
+.g-next__title {
+  font-family: var(--pl-font-display);
+  font-weight: 400;
+  font-size: clamp(2.25rem, 1.82rem + 1.43vw, 3.25rem); /* 36 -> 52 */
+  line-height: 1;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+
+.g-next__sub {
+  line-height: 1.4;
+  text-wrap: balance;
+  color: var(--pl-color-text-secondary);
+}
+
+/* Get your quote and Text us: stacked 12px apart on a phone, side by side 20px apart wider */
+.g-ctas {
+  display: grid;
+  gap: var(--pl-space-12);
+}
+
+@media (min-width: 740px) {
+  .g-ctas:has(> :nth-child(2)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+  }
+}
+
+/* Paragraphs: 20px on a computer and a tablet, 18px on a phone */
+.g-page .r-text,
+.g-next__sub {
+  font-size: 1.25rem;
+}
+
+@media (max-width: 599px) {
+  .g-page .r-text,
+  .g-next__sub {
+    font-size: 1.125rem;
+  }
+}
+
+.g-foot {
+  text-align: center;
+}
+
+@media (min-width: 860px) {
+  .g-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.g-nowrap {
+  white-space: nowrap;
+}
+
+/* ---------- 4 cars a page ---------- */
+
+.g-pager {
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: var(--pl-space-16);
+}
+
+.g-pager button {
+  display: grid;
+  place-items: center;
+  min-width: 48px;
+  height: 48px;
+  padding: 0 10px;
+  border: 1px solid var(--pl-color-border-neutral);
+  font-family: var(--pl-font-label);
+  font-weight: 700;
+  font-size: 1.0625rem;
+  color: var(--pl-color-text-primary);
+  cursor: pointer;
+}
+
+.g-pager button[aria-current='page'] {
+  background: var(--pl-color-accent);
+  border-color: var(--pl-color-accent);
+  color: var(--pl-color-text-on-accent);
+}
+
+.g-pager button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.g-pager button:focus-visible {
+  outline: 2px solid var(--pl-color-focus-ring, var(--pl-color-accent));
+  outline-offset: 2px;
+}
+
+/* ---------- Get your quote ---------- */
+
+.g-quote-link {
+  align-self: flex-start;
+  margin-top: var(--pl-space-4, 4px);
+}
+
+.g-quote-link svg {
+  width: 18px;
+  height: 18px;
+}
+
+.g-quote-wrap {
+  scroll-margin-top: 16px;
+}
+
+/* ---------- the booking sheet: the same as the CRM's "+" (app.css, "booking sheet") ---------- */
+
+.sheet {
+  width: 100%;
+  max-width: 100%;
+  height: 100%;
+  max-height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--pl-color-bg-page);
+  color: var(--pl-color-text-primary);
+}
+
+.sheet[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.sheet::backdrop {
+  background: rgba(1, 9, 2, 0.78);
+}
+
+.sheet__bar {
+  display: flex;
+  flex: none;
+  justify-content: flex-end;
+  padding: calc(var(--pl-space-8) + env(safe-area-inset-top, 0px)) var(--pl-space-12) 0;
+}
+
+.sheet__title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.sheet__close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--pl-color-border-neutral);
+  background: var(--pl-color-bg-card);
+  color: var(--pl-color-text-primary);
+  cursor: pointer;
+}
+
+.sheet__close:hover {
+  border-color: var(--pl-color-border-accent);
+}
+
+.sheet__close:focus-visible {
+  outline: 2px solid var(--pl-color-focus-ring);
+  outline-offset: 2px;
+}
+
+.sheet__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--pl-space-8) var(--pl-space-12) calc(var(--pl-space-12) + env(safe-area-inset-bottom, 0px));
+}
+
+.sheet__status {
+  padding: var(--pl-space-24);
+  font-size: var(--pl-font-body-l);
+  line-height: 1.4;
+  color: var(--pl-color-text-secondary);
+}
+
+@media (min-width: 740px) {
+  .sheet {
+    width: min(calc(100% - 2 * (var(--pl-space-16) + 40px + 16px)), 562px);
+    height: calc(100% - 2 * var(--pl-space-16));
+    max-height: calc(100% - 2 * var(--pl-space-16));
+    margin: auto;
+    overflow: visible;
+    background: transparent;
+  }
+
+  .sheet__bar {
+    position: absolute;
+    top: 0;
+    left: calc(100% + 16px);
+    padding: 0;
+  }
+
+  .sheet__close {
+    width: 44px;
+    height: 44px;
+  }
+
+  .sheet__body {
+    padding: 0;
+  }
+}
+
+body:has(.sheet[open]) {
+  overflow: hidden;
+}
+
+/* Phones: the sheet keeps its height while the keyboard is up (scripts/sheet-hold.js), and
+   scrolls instead, so the form never squashes. The page behind is hidden while it's open, so
+   nothing flashes through as the keyboard slides in. */
+@media (max-width: 739.98px) {
+  .sheet {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .sheet[data-hold] .sheet__body {
+    flex: none;
+    height: var(--sheet-hold);
+  }
+  body:has(.sheet[open]) > * {
+    visibility: hidden;
+  }
+  body:has(.sheet[open]) dialog[open],
+  body:has(.sheet[open]) > [role="status"] {
+    visibility: visible;
+  }
+}
