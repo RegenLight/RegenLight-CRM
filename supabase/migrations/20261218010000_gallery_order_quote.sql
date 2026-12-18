@@ -8,7 +8,7 @@
 --                       business card's QR code, /g/card).
 --   gallery_booking(booking)   the gallery's quote form: the same create_booking as the website
 --                       (same checks, same "new request" email), then tags where it came from.
---   public_gallery             now also gives the prices and the Terms link for the quote form,
+--   public_gallery             now also gives the prices, the Terms link and the address-lookup key for the quote form,
 --                       and keeps your order.
 
 alter table public.appointments
@@ -95,7 +95,10 @@ begin
       'booking', s.booking_enabled,
       'horizon_days', s.horizon_days,
       'prices', jsonb_build_object('standard', s.standard_price_cents, 'premium', s.premium_price_cents, 'fog', s.fog_price_cents),
-      'terms_url', s.branding ->> 'terms_url'
+      'terms_url', s.branding ->> 'terms_url',
+      -- the browser key for address suggestions (the website form ships it too; keep it
+      -- restricted to your domains in Google Cloud)
+      'google_key', nullif(s.booking ->> 'google_api_key', '')
     ),
     'items', coalesce((
       select jsonb_agg(item - 'rank' - 'sort' order by (item ->> 'rank')::int nulls first, item ->> 'sort' desc)

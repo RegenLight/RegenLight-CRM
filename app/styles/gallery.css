@@ -155,313 +155,108 @@
   scroll-margin-top: 16px;
 }
 
-.g-quote {
-  gap: var(--pl-space-24);
-}
+/* ---------- the booking sheet: the same as the CRM's "+" (app.css, "booking sheet") ---------- */
 
-.g-step {
-  display: flex;
-  flex-direction: column;
-  gap: var(--pl-space-12);
-  min-width: 0;
+.sheet {
+  width: 100%;
+  max-width: 100%;
+  height: 100%;
+  max-height: 100%;
   margin: 0;
   padding: 0;
   border: 0;
+  background: var(--pl-color-bg-page);
+  color: var(--pl-color-text-primary);
 }
 
-.g-step__title {
-  margin-bottom: var(--pl-space-12);
-  padding: 0;
-  font-family: var(--pl-font-label);
-  font-weight: 700;
-  font-size: 1.0625rem;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--pl-color-accent);
-}
-
-.g-row2,
-.g-row3 {
-  display: grid;
-  gap: var(--pl-space-12);
-}
-
-.g-row3 {
-  grid-template-columns: 88px minmax(0, 1fr);
-}
-
-.g-row3 > :last-child {
-  grid-column: 1 / -1;
-}
-
-@media (min-width: 560px) {
-  .g-row2 {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .g-row3 {
-    grid-template-columns: 96px minmax(0, 1fr) minmax(0, 1fr);
-  }
-
-  .g-row3 > :last-child {
-    grid-column: auto;
-  }
-}
-
-.g-field {
+.sheet[open] {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  min-width: 0;
 }
 
-.g-field__label {
-  font-size: 0.9375rem;
-  color: var(--pl-color-text-secondary);
+.sheet::backdrop {
+  background: rgba(1, 9, 2, 0.78);
 }
 
-.g-field__input {
-  width: 100%;
-  min-width: 0;
-  min-height: 52px;
-  padding: 0 14px;
-  border: 1px solid var(--pl-color-border-neutral);
-  background: var(--pl-color-bg-surface);
-  color: var(--pl-color-text-primary);
-  font: inherit;
-  font-size: 1rem; /* 16px: phones don't zoom in */
-}
-
-.g-field__input::placeholder {
-  color: var(--pl-color-text-tertiary);
-}
-
-.g-field__input:focus {
-  outline: none;
-  border-color: var(--pl-color-accent);
-}
-
-/* Errors look the same everywhere: red border, 12% red tint */
-.g-field__input.is-invalid,
-.g-chips.is-invalid .r-chip,
-.g-times.is-invalid .r-chip {
-  border-color: var(--pl-color-error);
-  background: var(--pl-color-error-bg);
-}
-
-.g-bad {
-  color: var(--pl-color-error);
-}
-
-.g-chips,
-.g-times {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.g-chips .r-chip,
-.g-times .r-chip {
-  min-height: 44px;
-  padding: 0 16px;
-  cursor: pointer;
-}
-
-/* Fog lights: a square check, like the agreement's */
-.g-toggle {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 52px;
-  padding: 0 14px;
-  border: 1px solid var(--pl-color-border-neutral);
-  color: var(--pl-color-text-primary);
-  text-align: left;
-  cursor: pointer;
-}
-
-.g-toggle b {
-  margin-left: auto;
-  font-family: var(--pl-font-label);
-  font-weight: 700;
-  font-size: 1.0625rem;
-  color: var(--pl-color-accent);
-}
-
-.g-toggle__box,
-.g-agree__box {
-  position: relative;
-  flex: none;
-  width: 22px;
-  height: 22px;
-  border: 1px solid var(--pl-color-border-accent, var(--pl-palette-sage));
-}
-
-.g-toggle[aria-pressed='true'] {
-  border-color: var(--pl-color-accent);
-}
-
-.g-toggle[aria-pressed='true'] .g-toggle__box,
-.g-agree input:checked + .g-agree__box {
-  background: var(--pl-color-accent);
-  border-color: var(--pl-color-accent);
-}
-
-.g-toggle[aria-pressed='true'] .g-toggle__box::after,
-.g-agree input:checked + .g-agree__box::after {
-  content: '';
-  position: absolute;
-  left: 7px;
-  top: 3px;
-  width: 6px;
-  height: 11px;
-  border: solid var(--pl-color-text-on-accent);
-  border-width: 0 2px 2px 0;
-  transform: rotate(45deg);
-}
-
-/* The price, as soon as the car is in */
-.g-price {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  padding-top: 10px;
-  border-top: 1px solid var(--pl-color-border-neutral);
-}
-
-.g-price span {
-  color: var(--pl-color-text-secondary);
-}
-
-.g-price b {
-  font-family: var(--pl-font-display);
-  font-weight: 400;
-  font-size: 2rem;
-  text-transform: uppercase;
-  font-variant-numeric: tabular-nums;
-}
-
-.g-price.is-empty b {
-  color: var(--pl-color-text-secondary);
-}
-
-/* Days: one row you swipe */
-.g-days {
-  display: flex;
-  gap: 8px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  margin-inline: calc(-1 * var(--pl-space-16));
-  padding: 2px var(--pl-space-16) 4px;
-  scroll-snap-type: x proximity;
-}
-
-.g-days::-webkit-scrollbar {
-  display: none;
-}
-
-.g-day {
+.sheet__bar {
   display: flex;
   flex: none;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  width: 76px;
-  min-height: 64px;
-  border: 1px solid var(--pl-color-border-neutral);
-  color: var(--pl-color-text-primary);
-  scroll-snap-align: start;
-  cursor: pointer;
+  justify-content: flex-end;
+  padding: calc(var(--pl-space-8) + env(safe-area-inset-top, 0px)) var(--pl-space-12) 0;
 }
 
-.g-day span {
-  font-size: 0.875rem;
-  color: var(--pl-color-text-secondary);
-}
-
-.g-day b {
-  font-family: var(--pl-font-label);
-  font-weight: 700;
-  font-size: 1.0625rem;
-  text-transform: uppercase;
-}
-
-.g-day[aria-pressed='true'] {
-  background: var(--pl-color-accent);
-  border-color: var(--pl-color-accent);
-  color: var(--pl-color-text-on-accent);
-}
-
-.g-day[aria-pressed='true'] span {
-  color: var(--pl-color-text-on-accent);
-}
-
-.g-day--more {
-  border-style: dashed;
-}
-
-.g-agree {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  font-size: 0.9375rem;
-  line-height: 1.45;
-  color: var(--pl-color-text-secondary);
-  cursor: pointer;
-}
-
-.g-agree input {
+.sheet__title {
   position: absolute;
-  width: 1px;
-  height: 1px;
-  opacity: 0;
-}
-
-.g-agree input:focus-visible + .g-agree__box {
-  outline: 2px solid var(--pl-color-accent);
-  outline-offset: 2px;
-}
-
-.g-agree.is-invalid .g-agree__box {
-  border-color: var(--pl-color-error);
-  background: var(--pl-color-error-bg);
-}
-
-.g-agree a,
-.g-inline {
-  color: var(--pl-color-accent);
-}
-
-.g-textbtn {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-decoration: underline;
-  cursor: pointer;
-}
-
-/* The hidden box only bots fill in */
-.g-trap {
-  position: absolute;
-  left: -9999px;
   width: 1px;
   height: 1px;
   overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
-.g-done:focus {
-  outline: none;
+.sheet__close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--pl-color-border-neutral);
+  background: var(--pl-color-bg-card);
+  color: var(--pl-color-text-primary);
+  cursor: pointer;
 }
 
-@media (min-width: 560px) {
-  .g-days {
-    flex-wrap: wrap;
-    margin-inline: 0;
-    padding-inline: 0;
+.sheet__close:hover {
+  border-color: var(--pl-color-border-accent);
+}
+
+.sheet__close:focus-visible {
+  outline: 2px solid var(--pl-color-focus-ring);
+  outline-offset: 2px;
+}
+
+.sheet__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--pl-space-8) var(--pl-space-12) calc(var(--pl-space-12) + env(safe-area-inset-bottom, 0px));
+}
+
+.sheet__status {
+  padding: var(--pl-space-24);
+  font-size: var(--pl-font-body-l);
+  line-height: 1.4;
+  color: var(--pl-color-text-secondary);
+}
+
+@media (min-width: 740px) {
+  .sheet {
+    width: min(calc(100% - 2 * (var(--pl-space-16) + 40px + 16px)), 562px);
+    height: calc(100% - 2 * var(--pl-space-16));
+    max-height: calc(100% - 2 * var(--pl-space-16));
+    margin: auto;
     overflow: visible;
+    background: transparent;
   }
+
+  .sheet__bar {
+    position: absolute;
+    top: 0;
+    left: calc(100% + 16px);
+    padding: 0;
+  }
+
+  .sheet__close {
+    width: 44px;
+    height: 44px;
+  }
+
+  .sheet__body {
+    padding: 0;
+  }
+}
+
+body:has(.sheet[open]) {
+  overflow: hidden;
 }

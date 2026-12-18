@@ -33,6 +33,14 @@ export type MountOptions = {
      * Called instead of saving at the last step, with the picked time and client. The CRM asks
      * who's going, then calls send({ assignedTo }) to save it as a confirmed appointment.
      */
+    /**
+     * "staff" (the CRM's "+"): worded for booking on a customer's behalf. "client" (the gallery
+     * page, portal.regenlights.com/g): the same form, look and steps, in the website's own
+     * words, saved as a website request.
+     */
+    audience?: "staff" | "client"
+    /** Terms of Service page for the agreement's link (Settings → Policy pages). */
+    termsUrl?: string
     onReview?: (
         info: { slotStart: string; minutes: number; when: string; name: string; email: string; vehicle: string },
         send: (extra: Record<string, unknown>) => Promise<BookingResult>
@@ -205,14 +213,16 @@ export function mountBookingForm(el: HTMLElement, opts: MountOptions = {}) {
     const sizes = short
         ? { ...THEME.sizes, padding: 24, sectionGap: 20, fieldGap: 10, labelGap: 6, inputHeight: 46, stepBox: 44, buttonHeight: 50, optionHeight: 80, footerGap: 16, footerPaddingTop: 14 }
         : THEME.sizes
+    const client = opts.audience === "client"
     const render = () =>
         root.render(
             <RegenQuoteForm
                 key={generation}
                 {...THEME}
                 sizes={sizes}
-                text={STAFF_TEXT}
-                scheduleText={STAFF_SCHEDULE_TEXT}
+                text={client ? undefined : STAFF_TEXT}
+                scheduleText={client ? undefined : STAFF_SCHEDULE_TEXT}
+                termsUrl={opts.termsUrl || undefined}
                 behavior={{ rememberProgress: false }}
                 scheduling={{ timezone: opts.timezone || "America/Los_Angeles" }}
                 crm={{
@@ -223,7 +233,7 @@ export function mountBookingForm(el: HTMLElement, opts: MountOptions = {}) {
                 authToken={opts.authToken}
                 googleApiKey={opts.googleApiKey || ""}
                 submitUrl={opts.submitUrl || ""}
-                source="crm"
+                source={client ? "website" : "crm"}
                 clearLabel="Clear form"
                 clearConfirmLabel="Tap again to clear everything"
                 onSubmit={(r: BookingResult) => opts.onBooked && opts.onBooked(r)}
