@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Regen Light business card</title>
+<!--
+  The windshield card: 3.5 x 2 in, with a 1/8 in bleed on every side (3.75 x 2.25 in pages).
+  Keep words inside the safe area (1/8 in in from the trim, so 1/4 in from the page edge).
+  Two pages: front, back. Render with render.cjs (PDF for the printer, PNGs to look at).
+  The QR code is ../../app/assets/qr/gallery-qr-lime.svg: portal.regenlights.com/g/card.
+-->
+<style>
+  @font-face { font-family: 'Anton'; src: url('../../app/assets/fonts/anton-400.woff2') format('woff2'); font-weight: 400; }
+  @font-face { font-family: 'Barlow Condensed'; src: url('../../app/assets/fonts/barlow-condensed-700.woff2') format('woff2'); font-weight: 700; }
+  @font-face { font-family: 'Clash Display'; src: url('../../app/assets/fonts/clash-display-400.woff2') format('woff2'); font-weight: 400; }
+  @font-face { font-family: 'Clash Display'; src: url('../../app/assets/fonts/clash-display-700.woff2') format('woff2'); font-weight: 700; }
+
+  @page { size: 3.75in 2.25in; margin: 0; }
+  :root {
+    --lime: #d0fe38;
+    --ink: #010902;
+    --forest: #0e241a;
+    --line: #1f3428;
+    --cream: #f8f7ef;
+    --sage: #b5cab7;
+    --bleed: 0.125in;
+    --safe: 0.25in; /* bleed + 1/8 in inside the trim */
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: #555; }
+  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; letter-spacing: 0; }
+
+  .side {
+    position: relative;
+    width: 3.75in;
+    height: 2.25in;
+    overflow: hidden;
+    break-after: page;
+  }
+  .side:last-child { break-after: auto; }
+
+  .logo {
+    display: block;
+    aspect-ratio: 202 / 44;
+    /* the artwork starts 10 of 202 units in */
+    margin-left: calc(var(--w) * -10 / 202);
+    width: var(--w);
+  }
+
+  /* ───────── Front: lime, the pitch ───────── */
+  .front {
+    background: var(--lime);
+    color: var(--ink);
+  }
+  .front__in {
+    position: absolute;
+    inset: var(--safe);
+    display: flex;
+    flex-direction: column;
+  }
+  .front .logo { --w: 0.95in; }
+  .front__title {
+    margin-top: 0.12in;
+    font-family: 'Anton', sans-serif;
+    font-size: 25pt;
+    line-height: 1.02;
+    text-transform: uppercase;
+  }
+  .front__sub {
+    margin-top: 0.07in;
+    font-family: 'Clash Display', sans-serif;
+    font-weight: 700;
+    font-size: 9pt;
+    line-height: 1.25;
+  }
+  /* The dark slanted band at the bottom, the CRM's swipe-up edge */
+  .front__band {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 0.6in;
+    background: var(--ink);
+    clip-path: polygon(0 18%, 42% 36%, 100% 0, 100% 100%, 0 100%);
+  }
+  .front__flip {
+    position: absolute;
+    left: var(--safe);
+    right: var(--safe);
+    bottom: calc(var(--safe) - 0.02in);
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    font-family: 'Barlow Condensed', sans-serif;
+    font-weight: 700;
+    font-size: 8.5pt;
+    line-height: 1;
+    text-transform: uppercase;
+    color: var(--cream);
+  }
+  .front__flip b { color: var(--lime); font-weight: 700; }
+
+  /* ───────── Back: dark, the proof and the contact ───────── */
+  .back {
+    background: var(--ink);
+    color: var(--cream);
+  }
+  .back__in {
+    position: absolute;
+    inset: var(--safe);
+    display: grid;
+    grid-template-columns: 0.9in 1fr;
+    grid-template-rows: 1fr auto;
+    column-gap: 0.15in;
+  }
+  .scan {
+    display: flex;
+    flex-direction: column;
+  }
+  .scan__over {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-weight: 700;
+    font-size: 7.5pt;
+    line-height: 1.02;
+    text-transform: uppercase;
+    color: var(--lime);
+  }
+  .scan__qr {
+    display: block;
+    width: 0.9in;
+    height: 0.9in;
+    margin-top: 0.045in;
+  }
+  .scan__under {
+    margin-top: 0.045in;
+    font-family: 'Anton', sans-serif;
+    font-size: 10.5pt;
+    line-height: 1.02;
+    text-transform: uppercase;
+    color: var(--cream);
+  }
+  .scan__under span { color: var(--lime); }
+
+  .pitch {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .back .logo { --w: 0.82in; }
+  .pitch__title {
+    margin-top: 0.07in;
+    font-family: 'Anton', sans-serif;
+    font-size: 10pt;
+    line-height: 1.05;
+    text-transform: uppercase;
+  }
+  .pitch__list {
+    list-style: none;
+    margin-top: 0.04in;
+    display: grid;
+    gap: 0.02in;
+  }
+  .pitch__list li {
+    position: relative;
+    padding-left: 0.1in;
+    font-family: 'Clash Display', sans-serif;
+    font-size: 6.6pt;
+    line-height: 1.2;
+    color: var(--sage);
+    white-space: nowrap;
+  }
+  .pitch__list li::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0.022in;
+    width: 0.05in;
+    height: 0.05in;
+    background: var(--lime);
+    clip-path: polygon(0 0, 100% 50%, 0 100%);
+  }
+  .pitch__fix {
+    margin-top: 0.05in;
+    font-family: 'Clash Display', sans-serif;
+    font-weight: 700;
+    font-size: 6.7pt;
+    line-height: 1.22;
+    color: var(--cream);
+  }
+  .pitch__fix b { color: var(--lime); font-weight: 700; }
+
+  .contact {
+    margin-top: auto;
+    padding-top: 0.05in;
+    border-top: 0.75pt solid var(--line);
+    font-family: 'Clash Display', sans-serif;
+    font-size: 6.4pt;
+    line-height: 1.35;
+    color: var(--sage);
+    white-space: nowrap;
+  }
+  .contact__who {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-weight: 700;
+    font-size: 8.5pt;
+    text-transform: uppercase;
+    color: var(--cream);
+  }
+  .contact__role { margin: 0 0.04in 0 0.02in; }
+  .contact__phone { font-weight: 700; color: var(--lime); }
+  .site {
+    grid-column: 1 / -1;
+    margin-top: 0.07in;
+    padding-top: 0.05in;
+    border-top: 0.75pt solid var(--line);
+    text-align: center;
+    font-family: 'Barlow Condensed', sans-serif;
+    font-weight: 700;
+    font-size: 8pt;
+    line-height: 1;
+    text-transform: uppercase;
+    color: var(--lime);
+  }
+</style>
+</head>
+<body>
+
+  <!-- FRONT -->
+  <section class="side front">
+    <div class="front__in">
+      <img class="logo" src="logo-ink.svg" alt="Regen Light">
+      <h1 class="front__title">Couldn’t help but<br>notice your lights</h1>
+      <p class="front__sub">Seriously, it’s getting dangerous.<br>Let’s fix them.</p>
+    </div>
+    <div class="front__band" aria-hidden="true"></div>
+    <p class="front__flip"><span>Mobile headlight restoration</span><b>Flip for real results &rarr;</b></p>
+  </section>
+
+  <!-- BACK -->
+  <section class="side back">
+    <div class="back__in">
+      <div class="scan">
+        <p class="scan__over">See the results<br>you could have</p>
+        <img class="scan__qr" src="../../app/assets/qr/gallery-qr-lime.svg" alt="QR code: portal.regenlights.com/g/card">
+        <p class="scan__under">Your car could <span>be next</span></p>
+      </div>
+      <div class="pitch">
+        <img class="logo" src="../../app/assets/images/logo.svg" alt="Regen Light">
+        <h2 class="pitch__title">Bet you’re dealing with…</h2>
+        <ul class="pitch__list">
+          <li>Yellow, cloudy lenses aging your car</li>
+          <li>Dim, scattered light on dark roads</li>
+          <li>Drivers flashing you, or a fix-it ticket</li>
+        </ul>
+        <p class="pitch__fix">Restoration fixes it for <b>a fraction of the cost</b> of new headlights. We come to you.</p>
+        <div class="contact">
+          <p><b class="contact__who">Jahari Tucker</b> <span class="contact__role">Owner</span> <b class="contact__phone">(760) 333-7716</b></p>
+          <p>regenlights@gmail.com · Mon–Sat, 9 AM–6 PM</p>
+        </div>
+      </div>
+      <p class="site">regenlights.com</p>
+    </div>
+  </section>
+
+</body>
+</html>
