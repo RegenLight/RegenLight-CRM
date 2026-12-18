@@ -25,6 +25,8 @@
     --sage: #b5cab7;
     --bleed: 0.125in;
     --safe: 0.25in; /* bleed + 1/8 in inside the trim */
+    /* One size for every line of Clash Display text on the back */
+    --text: 7.5pt;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { background: #555; }
@@ -87,21 +89,21 @@
     position: absolute;
     left: var(--safe);
     right: var(--safe);
-    bottom: calc(var(--safe) - 0.02in);
+    bottom: var(--safe);
     display: flex;
     justify-content: flex-end;
     align-items: center;
     gap: 0.05in;
     font-family: 'Barlow Condensed', sans-serif;
     font-weight: 700;
-    font-size: 11pt;
+    font-size: 16pt;
     line-height: 1;
     text-transform: uppercase;
     color: var(--lime);
   }
   .front__flip b { font-weight: 700; }
   /* The buttons' arrow, pointing up and right */
-  .front__flip svg { width: 0.13in; height: 0.13in; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  .front__flip svg { width: 0.17in; height: 0.17in; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 
   /* ───────── Back: dark, the proof and the contact ───────── */
   .back {
@@ -120,7 +122,7 @@
   .scan {
     display: flex;
     flex-direction: column;
-    align-items: center;
+    align-items: flex-start;
   }
   .scan__qr {
     display: block;
@@ -132,7 +134,6 @@
     font-family: 'Anton', sans-serif;
     font-size: 11pt;
     line-height: 1.05;
-    text-align: center;
     text-transform: uppercase;
     color: var(--cream);
   }
@@ -143,9 +144,7 @@
     flex-direction: column;
     min-width: 0;
   }
-  .back .pitch .logo { --w: 0.82in; }
   .pitch__title {
-    margin-top: 0.08in;
     font-family: 'Anton', sans-serif;
     font-size: 11pt;
     line-height: 1;
@@ -153,75 +152,64 @@
   }
   .pitch__list {
     list-style: none;
-    margin-top: 0.06in;
+    margin-top: 0.07in;
     display: grid;
-    gap: 0.03in;
+    gap: 0.035in;
+  }
+  .pitch__list li,
+  .pitch__fix,
+  .foot {
+    font-family: 'Clash Display', sans-serif;
+    font-weight: 400;
+    font-size: var(--text);
+    line-height: 1.25;
   }
   .pitch__list li {
     position: relative;
     padding-left: 0.11in;
-    font-family: 'Clash Display', sans-serif;
-    font-weight: 400;
-    font-size: 7pt;
-    line-height: 1.2;
     color: var(--sage);
-    white-space: nowrap;
   }
   .pitch__list li::before {
     content: '';
     position: absolute;
     left: 0;
-    top: 0.025in;
+    top: 0.03in;
     width: 0.052in;
     height: 0.052in;
     background: var(--lime);
     clip-path: polygon(0 0, 100% 50%, 0 100%);
   }
   .pitch__fix {
-    margin-top: 0.07in;
-    font-family: 'Clash Display', sans-serif;
-    font-weight: 400;
-    font-size: 7pt;
-    line-height: 1.28;
+    margin-top: 0.08in;
     color: var(--cream);
   }
   .pitch__fix span { color: var(--lime); }
-  .pitch__hours {
+
+  /* The name, styled like the logo: first name heavy, last name regular */
+  .pitch__name {
     margin-top: auto;
-    font-family: 'Barlow Condensed', sans-serif;
-    font-weight: 700;
-    font-size: 8pt;
+    align-self: flex-end;
+    font-family: 'Clash Display', sans-serif;
+    font-weight: 400;
+    font-size: 11pt;
     line-height: 1;
     text-transform: uppercase;
-    color: var(--sage);
+    color: var(--cream);
   }
+  .pitch__name b { font-weight: 700; }
 
-  /* Footer: who to call, the site, the email */
+  /* Footer: site, phone, email */
   .foot {
     grid-column: 1 / -1;
-    margin-top: 0.08in;
+    margin-top: 0.07in;
     padding-top: 0.06in;
     border-top: 0.75pt solid var(--line);
     display: flex;
     justify-content: space-between;
     align-items: baseline;
-    column-gap: 0.08in;
     white-space: nowrap;
-    font-family: 'Barlow Condensed', sans-serif;
-    font-weight: 700;
-    font-size: 8pt;
     line-height: 1;
-    text-transform: uppercase;
-  }
-  .foot__who b { font-weight: 700; color: var(--cream); }
-  .foot__who span { margin-left: 0.03in; color: var(--lime); }
-  .foot__site { color: var(--lime); }
-  .foot__mail {
-    font-family: 'Clash Display', sans-serif;
-    font-weight: 400;
-    font-size: 6.4pt;
-    text-transform: none;
-    color: var(--sage);
+    color: var(--cream);
   }
 </style>
 </head>
@@ -246,20 +234,19 @@
         <p class="scan__under">Scan to see<br><span>real results</span></p>
       </div>
       <div class="pitch">
-        <img class="logo" src="../../app/assets/images/logo.svg" alt="Regen Light">
         <h2 class="pitch__title">Bet you’re dealing with…</h2>
         <ul class="pitch__list">
-          <li>A hard time seeing the road at night</li>
           <li>Scary drives home in the dark</li>
-          <li>Yellow lights that make your car look old</li>
+          <li>Yellow lights are like yellow teeth.<br>It never looks good.</li>
+          <li>A ridiculous quote to replace them</li>
         </ul>
         <p class="pitch__fix">We fix them for <span>a fraction of the cost</span> of new ones. And we come to you at no extra charge.</p>
-        <p class="pitch__hours">Mon–Sat · 9 AM–6 PM</p>
+        <p class="pitch__name"><b>Jahari</b> Tucker</p>
       </div>
       <div class="foot">
-        <span class="foot__who"><b>Jahari Tucker</b> <span>(760) 333-7716</span></span>
-        <span class="foot__site">regenlights.com</span>
-        <span class="foot__mail">regenlights@gmail.com</span>
+        <span>regenlights.com</span>
+        <span>(760) 333-7716</span>
+        <span>regenlights@gmail.com</span>
       </div>
     </div>
   </section>
