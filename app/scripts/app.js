@@ -104,7 +104,7 @@ const mapsAddress = (a) => [a.line1, a.city, [a.region, a.postalCode].filter(Boo
 const cityLine = (a) => [[a.city, a.region].filter(Boolean).join(' '), a.postalCode].filter(Boolean).join(', ');
 
 const plusIcon = `<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false">
-  <path d="M12 4v16M4 12h16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square"/></svg>`;
+  <path d="M12 4v16M4 12h16" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round"/></svg>`;
 
 const icon = (name, alt = '') =>
   `<img class="icon" src="assets/icons/${name}.svg" width="24" height="24" alt="${esc(alt)}">`;
@@ -437,7 +437,7 @@ const checkbox = (name, label) => `
     <input class="check__input" type="checkbox" name="${name}">
     <span class="check__box" aria-hidden="true">
       <svg viewBox="0 0 24 24" width="18" height="18" focusable="false">
-        <path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="square"/>
+        <path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"/>
       </svg>
     </span>
     <span class="check__label">${esc(label)}</span>
@@ -538,7 +538,7 @@ function renderSignIn(data) {
         <input class="check__input" type="checkbox" name="remember">
         <span class="check__box" aria-hidden="true">
           <svg viewBox="0 0 24 24" width="18" height="18" focusable="false">
-            <path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="square"/>
+            <path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
         </span>
         <span class="check__label">Remember me for ${REMEMBER_DAYS} days</span>
@@ -768,7 +768,7 @@ async function refresh() {
 /* ---------- nav: built from scripts/nav.js ---------- */
 
 const chevron = `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
-  <path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square"/></svg>`;
+  <path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
 function navItem(tab) {
   const link = `

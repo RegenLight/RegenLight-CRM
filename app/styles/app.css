@@ -2582,15 +2582,40 @@ fieldset.field {
   }
 
   /* Same shape as a tab row (40px icon box + label), in lime: the main action. */
+  /* Like the website's buttons: on hover the dark "+" box slides across until it fills the
+     button, and the words turn lime. */
   .sidebar-new {
+    position: relative;
+    isolation: isolate;
     display: flex;
     align-items: center;
     gap: 14px;
     width: 100%;
     padding: 6px;
+    overflow: hidden;
     background: var(--pl-color-accent);
     color: var(--pl-color-text-on-accent);
-    transition: box-shadow 120ms ease;
+    transition: box-shadow 120ms ease, color 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .sidebar-new::before {
+    content: "";
+    position: absolute;
+    inset: -1px; /* starts as just the "+" box (6px in from the edge, plus this pixel) */
+    z-index: -1;
+    background: var(--pl-color-text-on-accent);
+    clip-path: inset(7px calc(100% - 7px - var(--pl-nav-icon-box)) 7px 7px);
+    transition: clip-path 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .sidebar-new:hover::before,
+  .sidebar-new:focus-visible::before {
+    clip-path: inset(0);
+  }
+
+  .sidebar-new:hover,
+  .sidebar-new:focus-visible {
+    color: var(--pl-color-accent);
   }
 
   .sidebar-new__icon {
