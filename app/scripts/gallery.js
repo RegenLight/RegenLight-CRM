@@ -230,10 +230,12 @@ function render() {
       <p class="r-text">Every photo here is a real car we restored. Drag the line on any photo to compare.</p>${quoteLink}`;
 
   const ask = hi?.upcoming
-    ? `<section class="r-section"><div class="r-card">
-        <h2 class="r-h3">Questions before we come?</h2>
-        <p class="r-small">Text us anytime. We’ll see you ${esc(when(hi.starts_at, b.timezone))}.</p>
-        ${tel ? `<a class="r-cta r-cta--ghost" href="sms:${esc(tel)}"><span>Text us</span><i>${ICON.msg}</i></a>` : ''}
+    ? `<section class="r-section"><div class="r-card g-next">
+        <div class="g-next__text">
+          <h2 class="g-next__title">Questions before <span class="r-accent">we come?</span></h2>
+          <p class="g-next__sub">Text us anytime. We’ll see you ${esc(when(hi.starts_at, b.timezone))}.</p>
+        </div>
+        ${tel ? `<div class="g-ctas"><a class="r-cta r-cta--ghost" href="sms:${esc(tel)}"><span>Text us</span><i>${ICON.msg}</i></a></div>` : ''}
       </div></section>`
     : '<section class="r-section g-quote-wrap" id="quote" data-quote></section>';
 

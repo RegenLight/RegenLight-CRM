@@ -15,6 +15,11 @@
   max-width: 640px;
 }
 
+/* The line under the heading: mid gray (sage), like the website's subheadings */
+.g-head .r-text {
+  color: var(--pl-color-text-secondary);
+}
+
 .g-list {
   display: flex;
   flex-direction: column;
@@ -88,16 +93,43 @@
   max-width: none;
 }
 
-/* Get your quote and Text us: stacked on a phone, side by side on a wider screen */
+/* "Your car could be next": a big Anton heading and its line, centered, then the buttons */
+.g-next {
+  gap: 32px;
+  padding: clamp(1.5rem, 1.07rem + 1.43vw, 2.5rem) clamp(1rem, 0.57rem + 1.43vw, 2rem); /* 24 -> 40, 16 -> 32 */
+}
+
+.g-next__text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-12);
+  text-align: center;
+}
+
+.g-next__title {
+  font-family: var(--pl-font-display);
+  font-weight: 400;
+  font-size: clamp(2.25rem, 1.82rem + 1.43vw, 3.25rem); /* 36 -> 52 */
+  line-height: 1;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+
+.g-next__sub {
+  font-size: var(--pl-font-body-l);
+  line-height: 1.4;
+  color: var(--pl-color-text-secondary);
+}
+
+/* Get your quote and Text us: stacked on a phone, side by side on a wider screen, 20px apart */
 .g-ctas {
   display: grid;
-  gap: var(--pl-space-12);
+  gap: 20px;
 }
 
 @media (min-width: 740px) {
   .g-ctas:has(> :nth-child(2)) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--pl-space-16);
   }
 }
 

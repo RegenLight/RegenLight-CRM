@@ -53,9 +53,11 @@ export function mountQuote(el, { business = {}, from = 'gallery', sample = false
   const canBook = sample || business.booking !== false;
 
   el.innerHTML = `
-    <div class="r-card">
-      <h2 class="r-h3">Your car could be next</h2>
-      <p class="r-small">We come to you, right in your driveway.</p>
+    <div class="r-card g-next">
+      <div class="g-next__text">
+        <h2 class="g-next__title">Your car could be <span class="r-accent">next</span></h2>
+        <p class="g-next__sub">We come to you, right in your driveway.</p>
+      </div>
       <div class="g-ctas">
         <a class="r-cta" href="${canBook ? '#quote' : WEBSITE_BOOKING}" ${canBook ? 'data-q-open' : 'target="_blank" rel="noopener"'}><span>Get your quote</span><i>${ARROW}</i></a>
         ${tel ? `<a class="r-cta r-cta--ghost" href="sms:${esc(tel)}"><span>Text us</span><i>${MSG}</i></a>` : ''}
