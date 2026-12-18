@@ -4,6 +4,8 @@
  *
  *   swipeUp({ tag, big, sub, covered })  with words: job complete, signing in, opening the app
  *   wipe(covered)                         no words, quicker: moving between pages
+ *   intro({ big, sub, covered })          the client's pages (results, past projects): the
+ *                                         logo, the words and a loading bar while they load
  *
  * covered() runs while the screen is fully covered, so the next screen is drawn underneath and
  * appears as the panel leaves. With reduced motion it's a short fade instead.
@@ -15,7 +17,7 @@ const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let running = false;
 
-async function play(html, covered, { rise, hold, leave }) {
+async function play(html, covered, { rise, hold, leave, kind = '' }) {
   // One at a time: if one is already playing, just do the work.
   if (running) {
     await covered?.();
@@ -23,7 +25,7 @@ async function play(html, covered, { rise, hold, leave }) {
   }
   running = true;
   const el = document.createElement('div');
-  el.className = `swipeup${html ? ' swipeup--words' : ''}`;
+  el.className = `swipeup${html ? ' swipeup--words' : ''}${kind ? ` swipeup--${kind}` : ''}`;
   el.setAttribute('aria-hidden', 'true');
   el.innerHTML = html;
   document.body.append(el);
@@ -58,6 +60,19 @@ export function swipeUp({ tag = '', big = '', sub = '', covered } = {}) {
 /** The page transition: the same panel, no words, quick. */
 export function wipe(covered) {
   return play('', covered, { rise: 320, hold: 40, leave: 360 });
+}
+
+/**
+ * The client's pages: the same lime panel and motion, with the Regen Light logo, the words
+ * and a loading bar. covered() loads the page; the panel leaves once it's drawn underneath.
+ */
+export function intro({ big = '', sub = '', covered } = {}) {
+  const html = `
+    <span class="swipeup__logo"></span>
+    <span class="swipeup__big">${big}</span>
+    ${sub ? `<span class="swipeup__sub">${esc(sub)}</span>` : ''}
+    <span class="swipeup__bar"></span>`;
+  return play(html, covered, { rise: 525, hold: 450, leave: 420, kind: 'client' });
 }
 
 export const isWiping = () => running;

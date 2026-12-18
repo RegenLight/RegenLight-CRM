@@ -14,6 +14,7 @@
  */
 import { config } from '../config.js';
 import { mountQuote } from './gallery-quote.js';
+import { intro } from './swipeup.js';
 
 const page = document.getElementById('page');
 const base = config.crmUrl.replace(/\/+$/, '');
@@ -379,7 +380,7 @@ page.addEventListener('click', (event) => {
 
 /* ---------- start ---------- */
 
-fetchGallery(tokenFromUrl())
+const load = () => fetchGallery(tokenFromUrl())
   .then((result) => {
     if (!result?.ok) return message('Couldn’t load', 'Check your connection and refresh the page.');
     data = result;
@@ -388,3 +389,6 @@ fetchGallery(tokenFromUrl())
     render();
   })
   .catch(() => message('Couldn’t load', 'Check your connection and refresh the page.'));
+
+// The CRM's lime swipe-up covers the page while it loads, then leaves with the cars underneath.
+intro({ big: 'See the<br>difference', sub: 'Loading real before and afters from our past projects', covered: load });

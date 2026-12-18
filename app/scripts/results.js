@@ -11,6 +11,7 @@
  */
 import { config } from '../config.js';
 import { accessToken } from './data/auth.js';
+import { intro } from './swipeup.js';
 
 const page = document.getElementById('page');
 const base = config.crmUrl.replace(/\/+$/, '');
@@ -835,7 +836,7 @@ page.addEventListener('click', (event) => {
 /* ---------- start ---------- */
 
 const back = new URLSearchParams(location.search);
-fetchJob(tokenFromUrl())
+const load = () => fetchJob(tokenFromUrl())
   .then((result) => {
     if (result.ok) {
       job = result;
@@ -857,3 +858,8 @@ fetchJob(tokenFromUrl())
     }
   })
   .catch(() => message('Couldn’t load', 'Check your connection and refresh the page.'));
+
+// The CRM's lime swipe-up covers the page while it loads, then leaves with the results
+// drawn underneath. Not when coming back from the bank's card check: straight to it.
+if (back.has('payment_intent')) load();
+else intro({ big: 'Your results<br>are in', sub: 'Pulling up your before and after photos', covered: load });
