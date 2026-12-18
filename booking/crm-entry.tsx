@@ -234,7 +234,8 @@ export function mountBookingForm(el: HTMLElement, opts: MountOptions = {}) {
                 googleApiKey={opts.googleApiKey || ""}
                 submitUrl={opts.submitUrl || ""}
                 source={client ? "website" : "crm"}
-                clearLabel="Clear form"
+                // Staff only: a client never sees "Clear form"
+                clearLabel={client ? undefined : "Clear form"}
                 clearConfirmLabel="Tap again to clear everything"
                 onSubmit={(r: BookingResult) => opts.onBooked && opts.onBooked(r)}
                 onReview={opts.onReview}

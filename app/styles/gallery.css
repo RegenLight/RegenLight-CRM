@@ -102,7 +102,7 @@
 .g-next__text {
   display: flex;
   flex-direction: column;
-  gap: var(--pl-space-12);
+  gap: 6px;
   text-align: center;
 }
 
@@ -116,20 +116,34 @@
 }
 
 .g-next__sub {
-  font-size: var(--pl-font-body-l);
   line-height: 1.4;
+  text-wrap: balance;
   color: var(--pl-color-text-secondary);
 }
 
-/* Get your quote and Text us: stacked on a phone, side by side on a wider screen, 20px apart */
+/* Get your quote and Text us: stacked 12px apart on a phone, side by side 20px apart wider */
 .g-ctas {
   display: grid;
-  gap: 20px;
+  gap: var(--pl-space-12);
 }
 
 @media (min-width: 740px) {
   .g-ctas:has(> :nth-child(2)) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+  }
+}
+
+/* Paragraphs: 20px on a computer and a tablet, 18px on a phone */
+.g-page .r-text,
+.g-next__sub {
+  font-size: 1.25rem;
+}
+
+@media (max-width: 599px) {
+  .g-page .r-text,
+  .g-next__sub {
+    font-size: 1.125rem;
   }
 }
 
