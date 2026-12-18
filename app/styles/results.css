@@ -1008,17 +1008,18 @@ img.is-mirrored {
   position: fixed;
   top: -14vh;
   right: 0;
-  bottom: 0;
+  /* Runs well past the bottom edge: iPhones draw the page under Safari's toolbar */
+  bottom: -40vh;
   left: 0;
   z-index: 1000;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 14vh max(var(--pl-gutter), env(safe-area-inset-right, 0px)) 0 max(var(--pl-gutter), env(safe-area-inset-left, 0px));
+  padding: 14vh max(var(--pl-gutter), env(safe-area-inset-right, 0px)) 40vh max(var(--pl-gutter), env(safe-area-inset-left, 0px));
   color: var(--pl-color-text-on-accent);
   background: var(--pl-color-accent);
-  clip-path: polygon(0 6%, 42% 12%, 100% 0, 100% 100%, 0 100%);
+  clip-path: polygon(0 6.84vh, 42% 13.68vh, 100% 0, 100% 100%, 0 100%);
   transform: translateY(100%);
   will-change: transform;
 }
