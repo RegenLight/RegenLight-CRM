@@ -308,6 +308,7 @@ img {
  * Opens the same booking form as the floating "+".
  */
 .cta.hero-cta {
+  --cta-box: var(--pl-size-button);
   align-self: flex-start;
   width: auto;
   margin-top: clamp(1.5rem, 1.2593rem + 0.9877vw, 2rem); /* 24 -> 32 under the heading */
@@ -504,7 +505,15 @@ img {
 
 /* ---------- buttons ---------- */
 
+/*
+ * The website's button: the words, then a square box with the icon. On hover the box's color
+ * slides out to the left until it fills the button (as on regenlights.com), and slides back.
+ */
 .cta {
+  --cta-box: var(--pl-size-action);
+  --cta-slide: var(--pl-color-action-secondary-bg);
+  position: relative;
+  isolation: isolate;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -512,6 +521,46 @@ img {
   height: var(--pl-size-action);
   overflow: hidden;
   text-align: left;
+  transition: color 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.cta::before {
+  content: "";
+  position: absolute;
+  inset: -1px; /* a pixel past every edge (the button clips it), so no hairline shows */
+  z-index: -1;
+  background: var(--cta-slide);
+  clip-path: inset(0 0 0 calc(100% - var(--cta-box) - 1px));
+  transition: clip-path 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Line icons in the box: 24px, 2px lines with rounded ends, like the website's */
+.cta__icon svg {
+  width: 24px;
+  height: 24px;
+}
+
+.cta__icon svg path {
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@media (hover: hover) {
+  .cta:not(:disabled):hover::before {
+    clip-path: inset(0);
+  }
+}
+
+.cta:not(:disabled):focus-visible::before {
+  clip-path: inset(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cta,
+  .cta::before {
+    transition-duration: 0.01s;
+  }
 }
 
 .cta__label {
@@ -540,9 +589,21 @@ img {
 }
 
 .cta--danger {
+  --cta-slide: var(--pl-color-danger);
   background: var(--pl-color-danger-bg);
   border: 1px solid var(--pl-color-danger-border);
   color: var(--pl-color-danger);
+}
+
+/* The red fills the button: the words turn light, like the icon */
+@media (hover: hover) {
+  .cta--danger:not(:disabled):hover {
+    color: var(--pl-color-text-primary);
+  }
+}
+
+.cta--danger:not(:disabled):focus-visible {
+  color: var(--pl-color-text-primary);
 }
 
 .cta--danger .cta__icon {
@@ -856,13 +917,6 @@ img {
     border-color: var(--pl-palette-amber);
   }
 
-  .cta--primary:hover .cta__icon {
-    background: var(--pl-color-text-primary);
-  }
-
-  .cta--danger:hover {
-    background: var(--pl-color-danger-bg-hover);
-  }
 }
 
 /* ---------- tab bar ---------- */

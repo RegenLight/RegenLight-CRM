@@ -15,10 +15,11 @@ import { holdSheetHeight } from './sheet-hold.js';
 const WEBSITE_BOOKING = 'https://regenlights.com/#booking_scroll';
 const base = config.crmUrl.replace(/\/+$/, '');
 
-const svg = (path, size = 20) =>
-  `<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true" focusable="false"><path d="${path}" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="square"/></svg>`;
-const ARROW = svg('M7 17L17 7M9 7h8v8');
-const MSG = svg('M4 5h16v11H9l-5 4z');
+// Line icons drawn like the website's: 2px lines, rounded ends and corners.
+const svg = (path, size = 20, box = '0 0 24 24') =>
+  `<svg viewBox="${box}" width="${size}" height="${size}" aria-hidden="true" focusable="false"><path d="${path}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const ARROW = svg('M6 18L18 6M18 18V6H6');
+const MSG = svg('M3 5h18v13H8l-5 4z');
 const dial = (phone) => String(phone ?? '').replace(/[^\d+]/g, '').replace(/^(\d{10})$/, '+1$1');
 const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ESCAPES[c]);
@@ -55,8 +56,10 @@ export function mountQuote(el, { business = {}, from = 'gallery', sample = false
     <div class="r-card">
       <h2 class="r-h3">Your car could be next</h2>
       <p class="r-small">We come to you, right in your driveway.</p>
-      <a class="r-cta" href="${canBook ? '#quote' : WEBSITE_BOOKING}" ${canBook ? 'data-q-open' : 'target="_blank" rel="noopener"'}><span>Get your quote</span><i>${ARROW}</i></a>
-      ${tel ? `<a class="r-cta r-cta--ghost" href="sms:${esc(tel)}"><span>Text us</span><i>${MSG}</i></a>` : ''}
+      <div class="g-ctas">
+        <a class="r-cta" href="${canBook ? '#quote' : WEBSITE_BOOKING}" ${canBook ? 'data-q-open' : 'target="_blank" rel="noopener"'}><span>Get your quote</span><i>${ARROW}</i></a>
+        ${tel ? `<a class="r-cta r-cta--ghost" href="sms:${esc(tel)}"><span>Text us</span><i>${MSG}</i></a>` : ''}
+      </div>
     </div>`;
 
   // The same sheet as the CRM's "+" (index.html #booking-sheet)

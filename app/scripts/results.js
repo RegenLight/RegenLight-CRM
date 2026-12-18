@@ -38,13 +38,15 @@ const img = (p, alt, extra = '') =>
 const SIDES = { driver: 'Driver side', passenger: 'Passenger side' };
 const METHODS = { cash: 'Cash', check: 'Check', zelle: 'Zelle', venmo: 'Venmo', cashapp: 'Cash App', card: 'Card', other: 'Other' };
 
-const svg = (path, size = 20) =>
-  `<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true" focusable="false"><path d="${path}" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="square"/></svg>`;
+// Line icons drawn like the website's: 2px lines, rounded ends and corners.
+const svg = (path, size = 20, box = '0 0 24 24') =>
+  `<svg viewBox="${box}" width="${size}" height="${size}" aria-hidden="true" focusable="false"><path d="${path}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const ICON = {
   shield: svg('M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM8.5 12l2.5 2.5 4.5-5', 16),
-  arrow: svg('M7 17L17 7M9 7h8v8'),
-  lock: svg('M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4'),
-  star: svg('M12 3l2.7 5.8 6.3.7-4.7 4.3 1.3 6.2L12 17l-5.6 3 1.3-6.2L3 9.5l6.3-.7z'),
+  arrow: svg('M6 18L18 6M18 18V6H6'),
+  phone: svg('M14.189 4.667C16.529 5.121 18.359 6.944 18.815 9.275M14.189 0C19.083 .541 22.948 4.388 23.498 9.264M9.714 13.841C8.345 12.48 7.219 10.898 6.381 9.162 6.328 9.063 6.284 8.959 6.249 8.852 6.156 8.508 6.219 8.141 6.421 7.847 6.477 7.768 6.544 7.702 6.678 7.568 7.088 7.161 7.292 6.957 7.426 6.752 7.931 5.979 7.931 4.981 7.426 4.208 7.292 4.003 7.088 3.798 6.678 3.391L6.449 3.164C5.827 2.544 5.516 2.234 5.182 2.065 4.518 1.73 3.733 1.73 3.069 2.065 2.734 2.234 2.423 2.544 1.801 3.164L1.617 3.348C.996 3.965.686 4.274.45 4.694.169 5.227.016 5.817 0 6.419 0 6.901.095 7.23.283 7.889 1.324 11.543 3.288 14.871 5.988 17.553 8.679 20.244 12.019 22.201 15.686 23.239 16.347 23.426 16.678 23.519 17.162 23.52 17.765 23.504 18.357 23.351 18.892 23.072 19.313 22.836 19.623 22.527 20.243 21.909L20.428 21.725C21.05 21.105 21.361 20.795 21.53 20.462 21.866 19.8 21.866 19.018 21.53 18.356 21.361 18.023 21.05 17.713 20.428 17.093L20.199 16.866C19.791 16.458 19.586 16.254 19.38 16.12 18.604 15.617 17.603 15.617 16.827 16.12 16.622 16.254 16.416 16.458 16.008 16.866 15.874 16.999 15.807 17.066 15.729 17.121 15.433 17.323 15.065 17.385 14.719 17.293 14.612 17.258 14.508 17.214 14.408 17.161 12.666 16.327 11.079 15.204 9.714 13.841Z', 20, '0 0 23.5 23.52'),
+  lock: svg('M6 11h12v10H6zM8.5 11V7.5a3.5 3.5 0 0 1 7 0V11'),
+  star: svg('M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3l-5.6 2.9 1.1-6.2L3 9.6l6.2-.9z'),
   down: svg('M12 4v12M6 11l6 6 6-6M4 20h16', 16),
   back: svg('M15 5l-7 7 7 7'),
   card: svg('M3 6h18v12H3zM3 10h18M7 15h4'),
@@ -283,7 +285,7 @@ function payCard() {
     return `<section class="r-card">
       <div class="r-card__head"><p class="r-eyebrow">Pay ${money(total)}</p>${back}</div>
       <p class="r-text">Card payment online is coming soon.${others.length ? ` For now you can pay ${name} by ${esc(others.join(', ').replace(/, ([^,]*)$/, ' or $1'))}.` : ''}</p>
-      ${b.phone ? `<a class="r-cta r-cta--ghost" href="tel:${esc(b.phone.replace(/[^\d+]/g, ''))}"><span>Call ${name}</span><i>${ICON.arrow}</i></a>` : ''}
+      ${b.phone ? `<a class="r-cta r-cta--ghost" href="tel:${esc(b.phone.replace(/[^\d+]/g, ''))}"><span>Call ${name}</span><i>${ICON.phone}</i></a>` : ''}
     </section>`;
   }
   const extra = addOns(j);

@@ -76,22 +76,38 @@
   .g-compare.is-loading { animation: none; }
 }
 
+/* The cards under the cars, and the footer, run the full width of the grid */
 .g-page > .r-section:has(.r-card) {
-  max-width: 640px;
+  width: 100%;
+  max-width: none;
 }
 
 .g-foot {
-  max-width: 640px;
+  align-self: stretch;
+  width: auto;
+  max-width: none;
+}
+
+/* Get your quote and Text us: stacked on a phone, side by side on a wider screen */
+.g-ctas {
+  display: grid;
+  gap: var(--pl-space-12);
+}
+
+@media (min-width: 740px) {
+  .g-ctas:has(> :nth-child(2)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--pl-space-16);
+  }
+}
+
+.g-foot {
+  text-align: center;
 }
 
 @media (min-width: 860px) {
   .g-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .g-page > .r-section:has(.r-card),
-  .g-foot {
-    width: 100%;
   }
 }
 

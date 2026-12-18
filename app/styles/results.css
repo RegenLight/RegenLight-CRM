@@ -467,21 +467,50 @@ img.is-mirrored {
 }
 
 /* The website's button: lime slab, sage icon block */
+/*
+ * The website's button (regenlights.com): the words, then a square sage box with the icon.
+ * 48 -> 52px tall, like the website. On hover the sage box slides out to the left until it
+ * fills the button, with the website's quick, smooth ease; it slides back the same way.
+ */
 .r-cta {
+  --r-cta-h: clamp(3rem, 2.857rem + 0.476vw, 3.25rem); /* 48 -> 52 */
+  --r-cta-slide: var(--pl-color-action-secondary-bg);
+  position: relative;
+  isolation: isolate;
   display: flex;
   align-items: stretch;
   justify-content: space-between;
   width: 100%;
-  min-height: var(--pl-size-button);
+  min-height: var(--r-cta-h);
+  overflow: hidden;
   background: var(--pl-color-accent);
   color: var(--pl-color-text-on-accent);
-  text-align: left;
+  text-align: center;
   text-decoration: none;
+  transition: color 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* The sliding sage panel: starts under the icon box, ends covering the whole button */
+.r-cta::before {
+  content: "";
+  position: absolute;
+  inset: -1px; /* a pixel past every edge (the button clips it), so no hairline shows */
+  z-index: -1;
+  background: var(--r-cta-slide);
+  clip-path: inset(0 0 0 calc(100% - var(--r-cta-h) - 1px));
+  transition: clip-path 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* A button with no icon box: the panel comes in from the right edge */
+.r-cta:not(:has(> i))::before {
+  clip-path: inset(0 0 0 100%);
 }
 
 .r-cta span {
   display: flex;
+  flex: 1 1 auto;
   align-items: center;
+  justify-content: center;
   padding-inline: var(--pl-space-16); /* same as the CRM's buttons (.cta) */
   font-size: var(--pl-font-body-l);
   line-height: 1.3;
@@ -491,14 +520,57 @@ img.is-mirrored {
   display: grid;
   place-items: center;
   flex: none;
-  width: var(--pl-size-button);
+  width: var(--r-cta-h);
   background: var(--pl-color-action-secondary-bg);
+  color: var(--pl-color-text-on-accent);
+}
+
+/* Icons as the website draws them: 24px, 2px lines, rounded ends */
+.r-cta i svg {
+  width: 24px;
+  height: 24px;
+  overflow: visible;
+}
+
+.r-cta i path {
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .r-cta--ghost {
   background: transparent;
   color: var(--pl-color-text-primary);
   border: 1px solid var(--pl-palette-sage);
+}
+
+@media (hover: hover) {
+  .r-cta:not(:disabled):hover::before {
+    clip-path: inset(0);
+  }
+  .r-cta--ghost:not(:disabled):hover {
+    color: var(--pl-color-text-on-accent);
+  }
+}
+
+.r-cta:focus-visible {
+  outline: 2px solid var(--pl-color-focus-ring, var(--pl-color-accent));
+  outline-offset: 2px;
+}
+
+.r-cta:not(:disabled):focus-visible::before {
+  clip-path: inset(0);
+}
+
+.r-cta--ghost:not(:disabled):focus-visible {
+  color: var(--pl-color-text-on-accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .r-cta,
+  .r-cta::before {
+    transition-duration: 0.01s;
+  }
 }
 
 .r-tips {

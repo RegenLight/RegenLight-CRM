@@ -24,11 +24,12 @@ const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ESCAPES[c]
 const SIDES = { driver: 'Driver side', passenger: 'Passenger side' };
 const PER_PAGE = 4;
 
-const svg = (path, size = 20) =>
-  `<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true" focusable="false"><path d="${path}" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="square"/></svg>`;
+// Line icons drawn like the website's: 2px lines, rounded ends and corners.
+const svg = (path, size = 20, box = '0 0 24 24') =>
+  `<svg viewBox="${box}" width="${size}" height="${size}" aria-hidden="true" focusable="false"><path d="${path}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const ICON = {
-  arrow: svg('M7 17L17 7M9 7h8v8'),
-  msg: svg('M4 5h16v11H9l-5 4z'),
+  arrow: svg('M6 18L18 6M18 18V6H6'),
+  msg: svg('M3 5h18v13H8l-5 4z'),
   prev: svg('M15 5l-7 7 7 7'),
   next: svg('M9 5l7 7-7 7'),
 };
