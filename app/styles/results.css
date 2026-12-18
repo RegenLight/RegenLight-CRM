@@ -1001,10 +1001,10 @@ img.is-mirrored {
 }
 
 /* ---------- Loading: the CRM's lime swipe-up (scripts/swipeup.js, intro) ----------
-   The same panel, slanted top edge and motion as the CRM, with the logo and the words. Taller than the screen so the slant shows only while it moves. The words line
-   up with the page's column. */
+   The CRM's panel, motion and type, word for word, with the logo in place of the tag.
+   The logo, heading and line sit as one left-aligned group, centered in the panel. Taller
+   than the screen so the slant shows only while it moves. */
 .swipeup {
-  --intro-col: 640px;
   position: fixed;
   top: -14vh;
   right: 0;
@@ -1013,10 +1013,9 @@ img.is-mirrored {
   z-index: 1000;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: center;
   justify-content: center;
-  gap: 12px;
-  padding: 14vh calc(max(0px, (100vw - var(--intro-col)) / 2) + max(var(--pl-gutter), env(safe-area-inset-right, 0px))) 0 calc(max(0px, (100vw - var(--intro-col)) / 2) + max(var(--pl-gutter), env(safe-area-inset-left, 0px)));
+  padding: 14vh max(var(--pl-gutter), env(safe-area-inset-right, 0px)) 0 max(var(--pl-gutter), env(safe-area-inset-left, 0px));
   color: var(--pl-color-text-on-accent);
   background: var(--pl-color-accent);
   clip-path: polygon(0 6%, 42% 12%, 100% 0, 100% 100%, 0 100%);
@@ -1024,31 +1023,43 @@ img.is-mirrored {
   will-change: transform;
 }
 
-.g-body .swipeup {
-  --intro-col: 1080px;
+.swipeup__group {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  max-width: 100%;
 }
 
 /* The wordmark, in ink */
 .swipeup__logo {
   width: 168px;
   aspect-ratio: 202 / 44;
+  /* The artwork starts 10 of 202 units in: line its edge up with the heading */
+  margin-left: calc(168px * -10 / 202);
   background: var(--pl-color-text-on-accent);
   -webkit-mask: url("/assets/images/logo.svg") no-repeat left center / contain;
   mask: url("/assets/images/logo.svg") no-repeat left center / contain;
 }
 
+/* The CRM's size. Each line stays on one row (two rows at most), shrinking only if a
+   phone is too narrow for the longest line. */
 .swipeup__big {
   font-family: var(--pl-font-display);
-  font-size: clamp(3.625rem, 9vw + 1rem, 7.5rem);
+  font-size: min(clamp(3.625rem, 9vw + 1rem, 7.5rem), (100vw - 2 * var(--pl-gutter)) / 5.4);
   line-height: 1.1;
   text-transform: uppercase;
+  white-space: nowrap;
   /* Anton sits low in its line: pull it up so the logo sits close to the letters */
   margin-top: -0.14em;
 }
 
 .swipeup__sub {
   font-weight: 500;
-  font-size: clamp(1.125rem, 1.054rem + 0.238vw, 1.25rem); /* 18 -> 20 */
+  font-size: var(--pl-font-body-l);
+  /* Wraps to the heading's width, so the group stays centered */
+  width: 0;
+  min-width: 100%;
 }
 
 @media (prefers-reduced-motion: reduce) {

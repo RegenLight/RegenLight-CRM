@@ -67,10 +67,11 @@ export function wipe(covered) {
  * covered() loads the page; the panel leaves once it's drawn underneath.
  */
 export function intro({ big = '', sub = '', covered } = {}) {
-  const html = `
+  const html = `<span class="swipeup__group">
     <span class="swipeup__logo"></span>
     <span class="swipeup__big">${big}</span>
-    ${sub ? `<span class="swipeup__sub">${esc(sub)}</span>` : ''}`;
+    ${sub ? `<span class="swipeup__sub">${esc(sub)}</span>` : ''}
+  </span>`;
   return play(html, covered, { rise: 525, hold: 450, leave: 420, kind: 'client' });
 }
 
