@@ -40,7 +40,7 @@ Deno.serve(async (req) => {
 
   const { data: job } = await admin
     .from('appointments')
-    .select('id, source, created_at, request_notified_at, service, lens_condition, starts_at, duration_minutes, price_cents, contact_name, contact_phone, contact_email, service_address, preferred_contact, vehicle:vehicles(year,make,model)')
+    .select('id, source, created_at, request_notified_at, came_from, service, lens_condition, starts_at, duration_minutes, price_cents, contact_name, contact_phone, contact_email, service_address, preferred_contact, vehicle:vehicles(year,make,model)')
     .eq('id', jobId)
     .maybeSingle();
   if (!job || job.source !== 'website') return reply(404, { ok: false, error: 'not_found' });
@@ -98,6 +98,7 @@ Deno.serve(async (req) => {
     condition,
     address: job.service_address ?? '',
     price,
+    from: job.came_from,
   });
 
   const sent = await sendMail({

@@ -176,6 +176,7 @@ export const ICONS = {
   down: line('M5 9l7 7 7-7'),
   swap: line('M4 8h14l-4-4M20 16H6l4 4'),
   edit: line('M4 20h4L19 9l-4-4L4 16zM13 7l4 4'),
+  download: line('M12 4v11M7 10l5 5 5-5M4 20h16'),
   alert: line('M12 3l10 18H2zM12 10v5M12 17.5v.5'),
   back: line('M15 5l-7 7 7 7'),
   star: line('M12 3l2.7 5.8 6.3.7-4.7 4.3 1.3 6.2L12 17l-5.6 3 1.3-6.2L3 9.5l6.3-.7z', 14),

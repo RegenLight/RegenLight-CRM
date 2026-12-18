@@ -59,7 +59,7 @@ const JOB_FIELDS = [
   'work_seconds', 'timer_started_at', 'checklist', 'cover_side', 'share_token', 'link_sent_at', 'created_at',
   'customer_id', 'materials_used', 'extra_steps', 'materials_applied_at', 'materials_cost_cents',
   'offered_times', 'offered_at', 'callout_tech', 'callout_reason', 'callout_at', 'agreed_at', 'agreement_text',
-  'add_ons', 'gallery_hidden', 'preview_sent_at', 'vehicle:vehicles(id,year,make,model,tier)',
+  'add_ons', 'gallery_hidden', 'preview_sent_at', 'came_from', 'vehicle:vehicles(id,year,make,model,tier)',
 ].join(',');
 
 const date = (v) => (v ? new Date(v) : null);
@@ -70,6 +70,7 @@ function fromRow(row, photos = []) {
     id: row.id,
     status: row.status,
     source: row.source,
+    cameFrom: row.came_from ?? null,
     service: row.service,
     lens: row.lens_condition,
     priceCents: row.price_cents,
@@ -852,6 +853,7 @@ export const gallerySides = (photos = []) =>
   ['driver', 'passenger'].filter((side) => ['before', 'after'].every((kind) => photos.some((p) => p.side === side && p.kind === kind)));
 
 let sampleProjects = [];
+const sampleRanks = {};
 
 /**
  * Finished jobs with at least one before/after pair, and past projects added by hand.
@@ -862,11 +864,11 @@ export async function getGallery(data) {
   if (data.mode !== 'live') {
     const jobs = [...sampleRecords(data).values()]
       .filter((j) => j.status === 'completed' && gallerySides(j.photos).length)
-      .map((j) => ({ id: j.id, clientName: j.clientName, vehicle: j.vehicle, city: cityOf(j.address), done: j.completedAt ?? j.start, hidden: Boolean(j.galleryHidden), coverSide: j.coverSide, photos: j.photos }));
+      .map((j) => ({ id: j.id, clientName: j.clientName, vehicle: j.vehicle, city: cityOf(j.address), done: j.completedAt ?? j.start, hidden: Boolean(j.galleryHidden), coverSide: j.coverSide, photos: j.photos, rank: sampleRanks[`job:${j.id}`] ?? null }));
     return { jobs, projects: sampleProjects.map((p) => ({ ...p })) };
   }
   const [rows, projects] = await Promise.all([
-    rest('appointments?select=id,contact_name,service_address,completed_at,starts_at,cover_side,gallery_hidden,vehicle:vehicles(year,make,model),job_photos(side,kind,path)&status=eq.completed&order=completed_at.desc.nullslast&limit=300'),
+    rest('appointments?select=id,contact_name,service_address,completed_at,starts_at,cover_side,gallery_hidden,gallery_rank,vehicle:vehicles(year,make,model),job_photos(side,kind,path)&status=eq.completed&order=completed_at.desc.nullslast&limit=300'),
     rest('gallery_projects?select=*&order=done_on.desc.nullslast,created_at.desc'),
   ]);
   return {
@@ -875,8 +877,12 @@ export async function getGallery(data) {
       .map((r) => ({
         id: r.id, clientName: r.contact_name, vehicle: r.vehicle ?? {}, city: cityOf(r.service_address),
         done: date(r.completed_at ?? r.starts_at), hidden: r.gallery_hidden, coverSide: r.cover_side ?? 'driver', photos: r.job_photos,
+        rank: r.gallery_rank,
       })),
-    projects: projects.map((p) => ({ id: p.id, year: p.year, make: p.make, model: p.model ?? '', city: p.city ?? '', doneOn: p.done_on, hidden: p.hidden, photos: p.photos ?? [] })),
+    projects: projects.map((p) => ({
+      id: p.id, year: p.year, make: p.make, model: p.model ?? '', city: p.city ?? '', doneOn: p.done_on, hidden: p.hidden, photos: p.photos ?? [],
+      rank: p.rank, created: p.created_at,
+    })),
   };
 }
 
@@ -929,6 +935,62 @@ export async function addGalleryProject(data, fields, files) {
     throw error;
   }
   return { id: row.id, year: row.year, make: row.make, model: row.model ?? '', city: row.city ?? '', doneOn: row.done_on, hidden: false, photos };
+}
+
+/**
+ * Changes a past project: new { year, make, model, city, doneOn }, photos replaced per slot
+ * (files { 'driver-before': File }), and slots emptied (removed: ['passenger-after']).
+ */
+export async function updateGalleryProject(data, project, fields, files = {}, removed = []) {
+  const entries = Object.entries(files).filter(([, f]) => f);
+  const blobs = await Promise.all(entries.map(async ([key, f]) => [key, await squarePhoto(f, 1400)]));
+  const changed = new Set([...entries.map(([key]) => key), ...removed]);
+  const kept = project.photos.filter((p) => !changed.has(`${p.side}-${p.kind}`));
+  const gone = project.photos.filter((p) => changed.has(`${p.side}-${p.kind}`));
+  if (data.mode !== 'live') {
+    const added = blobs.map(([key, blob]) => {
+      const [side, kind] = key.split('-');
+      return { side, kind, path: `local-${key}-${Date.now()}`, url: URL.createObjectURL(blob) };
+    });
+    const next = { ...project, ...fields, photos: [...kept, ...added] };
+    sampleProjects = sampleProjects.map((p) => (p.id === project.id ? next : p));
+    return next;
+  }
+  const added = [];
+  try {
+    for (const [key, blob] of blobs) {
+      const [side, kind] = key.split('-');
+      const path = `gallery/${project.id}/${side}-${kind}-${crypto.randomUUID()}.jpg`;
+      await uploadFile('job-photos', path, blob);
+      added.push({ side, kind, path });
+    }
+    const photos = [...kept, ...added];
+    const rows = await rest(`gallery_projects?id=eq.${encodeURIComponent(project.id)}`, {
+      method: 'PATCH',
+      body: { year: fields.year || null, make: fields.make, model: fields.model || null, city: fields.city || null, done_on: fields.doneOn || null, photos },
+    });
+    if (!rows?.length) throw new Error('Couldn’t save. You may not be allowed to change the gallery.');
+  } catch (error) {
+    if (added.length) removeFiles('job-photos', added.map((p) => p.path)).catch(() => {});
+    throw error;
+  }
+  if (gone.length) removeFiles('job-photos', gone.map((p) => p.path)).catch(() => {});
+  return { ...project, ...fields, model: fields.model ?? '', city: fields.city ?? '', photos: [...kept, ...added] };
+}
+
+/** Saves the gallery's order: [{ kind: 'job' | 'project', id }], first shown first. */
+export async function setGalleryOrder(data, items) {
+  if (data.mode !== 'live') {
+    items.forEach((it, i) => {
+      if (it.kind === 'job') sampleRanks[`job:${it.id}`] = i + 1;
+      else {
+        const p = sampleProjects.find((x) => x.id === it.id);
+        if (p) p.rank = i + 1;
+      }
+    });
+    return;
+  }
+  await rpc('set_gallery_order', { p_items: items.map(({ kind, id }) => ({ kind, id })) });
 }
 
 export async function setProjectHidden(data, id, hidden) {

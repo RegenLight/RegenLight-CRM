@@ -1,15 +1,19 @@
 /**
- * Past projects: portal.regenlights.com/g (anyone) or /g/<link code> (a client before their
- * appointment: "Hey Luis, your Pilot is next").
+ * Past projects: portal.regenlights.com/g (anyone), /g/card (the business card's QR code) or
+ * /g/<link code> (a client before their appointment: "Hey Luis, your Pilot is next").
  *
  * Every finished job with a before/after pair, plus past projects added by hand in the CRM
- * (Marketing → Gallery), newest first. Just the car and the city, never names or addresses
- * (public_gallery, supabase/migrations/20261215010000_gallery.sql). A side without both
- * photos is grayed out.
+ * (Marketing → Gallery), in the order set there, 4 cars a page (?p=2). Just the car and the
+ * city, never names or addresses (public_gallery). A side without both photos is grayed out.
  *
- * /g/sample shows made-up cars, to see the page without real ones.
+ * "Get your quote" opens a booking form right here (gallery-quote.js): it lands in the CRM as
+ * a request, tagged "From the gallery" or "From the business card".
+ *
+ * /g/sample shows made-up cars, to see the page without real ones (as a booked client);
+ * /g/sample-card as someone who scanned the business card, with the quote form (nothing is sent).
  */
 import { config } from '../config.js';
+import { mountQuote } from './gallery-quote.js';
 
 const page = document.getElementById('page');
 const base = config.crmUrl.replace(/\/+$/, '');
@@ -18,12 +22,15 @@ const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ESCAPES[c]);
 
 const SIDES = { driver: 'Driver side', passenger: 'Passenger side' };
+const PER_PAGE = 4;
 
 const svg = (path, size = 20) =>
   `<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true" focusable="false"><path d="${path}" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="square"/></svg>`;
 const ICON = {
   arrow: svg('M7 17L17 7M9 7h8v8'),
   msg: svg('M4 5h16v11H9l-5 4z'),
+  prev: svg('M15 5l-7 7 7 7'),
+  next: svg('M9 5l7 7-7 7'),
 };
 
 function tokenFromUrl() {
@@ -35,14 +42,17 @@ function tokenFromUrl() {
 /* ---------- reading the gallery ---------- */
 
 const SAMPLE = (name) => `/assets/images/samples/${name}.jpg`;
-function sampleGallery() {
+function sampleGallery(client) {
   const soon = new Date(Date.now() + 4 * 3600e3);
   soon.setMinutes(0, 0, 0);
   return {
     ok: true,
     sample: true,
-    hi: { first_name: 'Luis', year: 2013, make: 'Ford', model: 'F-150', starts_at: soon.toISOString(), upcoming: true },
-    business: { name: 'Regen Light', phone: '7603337716', website: 'https://regenlights.com', timezone: config.timezone },
+    hi: client ? { first_name: 'Luis', year: 2013, make: 'Ford', model: 'F-150', starts_at: soon.toISOString(), upcoming: true } : null,
+    business: {
+      name: 'Regen Light', phone: '7603337716', website: 'https://regenlights.com', timezone: config.timezone, booking: true,
+      horizon_days: 60, prices: { standard: 14900, premium: 26900, fog: 3000 }, terms_url: 'https://regenlights.com/policies/terms_of_service',
+    },
     items: [
       {
         year: 2013, make: 'Ford', model: 'F-150', city: 'Danville', cover: 'driver',
@@ -67,12 +77,26 @@ function sampleGallery() {
           { side: 'driver', kind: 'after', url: SAMPLE('clka') },
         ],
       },
+      {
+        year: 2016, make: 'Ford', model: 'F-150', city: 'Pleasanton', cover: 'passenger',
+        photos: [
+          { side: 'passenger', kind: 'before', url: SAMPLE('f150b'), mirror: true },
+          { side: 'passenger', kind: 'after', url: SAMPLE('f150a'), mirror: true },
+        ],
+      },
+      {
+        year: 2009, make: 'Porsche', model: 'Cayman S', city: 'Alamo', cover: 'passenger',
+        photos: [
+          { side: 'passenger', kind: 'before', url: SAMPLE('boxb') },
+          { side: 'passenger', kind: 'after', url: SAMPLE('boxa') },
+        ],
+      },
     ],
   };
 }
 
 async function fetchGallery(token) {
-  if (token === 'sample') return sampleGallery();
+  if (token === 'sample' || token === 'sample-card') return sampleGallery(token === 'sample');
   if (!base) return { ok: false };
   const res = await fetch(`${base}/rest/v1/rpc/public_gallery`, {
     method: 'POST',
@@ -102,6 +126,14 @@ function photoUrl(p) {
 /* ---------- the page ---------- */
 
 let data = null;
+let pageNo = 1;
+let quote = null;
+
+const pages = () => Math.max(1, Math.ceil(data.items.length / PER_PAGE));
+const pageFromUrl = () => {
+  const n = Number(new URLSearchParams(location.search).get('p'));
+  return Number.isInteger(n) && n >= 1 ? n : 1;
+};
 
 /** Before/after per side, and which sides have both. */
 function sidesOf(item) {
@@ -180,10 +212,10 @@ function render() {
   const b = data.business ?? {};
   const hi = data.hi;
   const tel = dial(b.phone);
-  const site = /^https:\/\//.test(b.website ?? '') ? b.website : 'https://regenlights.com';
   const count = data.items.length;
   const mine = hi?.model || hi?.make;
   document.title = hi?.first_name ? `${hi.first_name}, our past projects · ${b.name || 'Regen Light'}` : `Past projects · ${b.name || 'Regen Light'}`;
+  const quoteLink = '<a class="r-link g-quote-link" href="#quote" data-q-open>Get your quote' + ICON.arrow + '</a>';
 
   const head = hi?.first_name
     ? `${hi.upcoming && hi.starts_at ? `<p class="r-eyebrow">See you ${esc(when(hi.starts_at, b.timezone))}</p>` : '<p class="r-eyebrow">Past projects</p>'}
@@ -191,10 +223,10 @@ function render() {
         ? `<h1 class="r-h1">Hey ${esc(hi.first_name)}, ${mine ? `your <span class="g-nowrap">${esc(mine)}</span> is` : 'you’re'} <span class="r-accent">next.</span></h1>
       <p class="r-text">Here’s some of our past work, so you know what to expect. Drag the line on any photo to compare.</p>`
         : `<h1 class="r-h1">Hey ${esc(hi.first_name)}, see our <span class="r-accent">latest work.</span></h1>
-      <p class="r-text">Real cars we restored, before and after. Drag the line on any photo to compare.</p>`}`
+      <p class="r-text">Real cars we restored, before and after. Drag the line on any photo to compare.</p>${quoteLink}`}`
     : `<p class="r-eyebrow">Past projects</p>
       <h1 class="r-h1">Real cars. <span class="r-accent">Real results.</span></h1>
-      <p class="r-text">Every photo here is a real car we restored. Drag the line on any photo to compare.</p>`;
+      <p class="r-text">Every photo here is a real car we restored. Drag the line on any photo to compare.</p>${quoteLink}`;
 
   const ask = hi?.upcoming
     ? `<section class="r-section"><div class="r-card">
@@ -202,35 +234,77 @@ function render() {
         <p class="r-small">Text us anytime. We’ll see you ${esc(when(hi.starts_at, b.timezone))}.</p>
         ${tel ? `<a class="r-cta r-cta--ghost" href="sms:${esc(tel)}"><span>Text us</span><i>${ICON.msg}</i></a>` : ''}
       </div></section>`
-    : `<section class="r-section"><div class="r-card">
-        <h2 class="r-h3">Your car could be next</h2>
-        <p class="r-small">We come to you, right in your driveway.</p>
-        <a class="r-cta" href="${esc(site)}" target="_blank" rel="noopener"><span>Get your quote</span><i>${ICON.arrow}</i></a>
-        ${tel ? `<a class="r-cta r-cta--ghost" href="sms:${esc(tel)}"><span>Text us</span><i>${ICON.msg}</i></a>` : ''}
-      </div></section>`;
+    : '<section class="r-section g-quote-wrap" id="quote" data-quote></section>';
 
   page.innerHTML = `
     ${data.sample ? '<p class="r-banner">Sample page · this is what a client sees</p>' : ''}
     <header class="r-section r-title g-head">${head}</header>
-    ${count
-      ? `<p class="r-section r-small g-count">${count} ${count === 1 ? 'vehicle' : 'vehicles'}</p>
-        <div class="g-grid">${data.items.map(card).join('')}</div>`
-      : '<p class="r-section r-text">Our first projects are on their way. Check back soon.</p>'}
+    ${count ? '<div class="g-list" data-list></div>' : '<p class="r-section r-text">Our first projects are on their way. Check back soon.</p>'}
     ${ask}
     <footer class="r-section r-foot g-foot">
       <p>© ${new Date().getFullYear()} ${esc(b.name || 'Regen Light')}. Mobile headlight restoration.</p>
     </footer>`;
 
-  const seen = new IntersectionObserver(
-    (entries) => entries.forEach((e) => {
-      if (!e.isIntersecting) return;
-      seen.unobserve(e.target);
-      fill(e.target);
-    }),
-    { rootMargin: '600px 0px' },
-  );
-  page.querySelectorAll('.g-item').forEach((el) => seen.observe(el));
+  if (count) renderList();
+  const box = page.querySelector('[data-quote]');
+  if (box) {
+    const from = tokenFromUrl() === 'card' ? 'card' : 'gallery';
+    quote = mountQuote(box, { business: b, from, sample: Boolean(data.sample) });
+    if (location.hash === '#quote') quote.open();
+  }
 }
+
+const seen = new IntersectionObserver(
+  (entries) => entries.forEach((e) => {
+    if (!e.isIntersecting) return;
+    seen.unobserve(e.target);
+    fill(e.target);
+  }),
+  { rootMargin: '600px 0px' },
+);
+
+/** The cars on this page, and the page buttons. */
+function renderList() {
+  const list = page.querySelector('[data-list]');
+  const total = pages();
+  pageNo = Math.min(Math.max(1, pageNo), total);
+  const from = (pageNo - 1) * PER_PAGE;
+  const shown = data.items.slice(from, from + PER_PAGE);
+  const count = data.items.length;
+  const nums = Array.from({ length: total }, (_, i) => i + 1);
+  list.innerHTML = `
+    <p class="r-section r-small g-count">${count} ${count === 1 ? 'vehicle' : 'vehicles'}${total > 1 ? ` · Page ${pageNo} of ${total}` : ''}</p>
+    <div class="g-grid">${shown.map((item, k) => card(item, from + k)).join('')}</div>
+    ${total > 1
+      ? `<nav class="r-section g-pager" aria-label="Pages">
+        <button type="button" class="g-pager__step" data-page="${pageNo - 1}"${pageNo === 1 ? ' disabled' : ''} aria-label="Previous page">${ICON.prev}</button>
+        ${nums.map((n) => `<button type="button" class="g-pager__num" data-page="${n}"${n === pageNo ? ' aria-current="page"' : ''} aria-label="Page ${n}">${n}</button>`).join('')}
+        <button type="button" class="g-pager__step" data-page="${pageNo + 1}"${pageNo === total ? ' disabled' : ''} aria-label="Next page">${ICON.next}</button>
+      </nav>`
+      : ''}`;
+  list.querySelectorAll('.g-item').forEach((el) => seen.observe(el));
+}
+
+function goTo(n, { push = true } = {}) {
+  const next = Math.min(Math.max(1, n), pages());
+  if (next === pageNo) return;
+  pageNo = next;
+  if (push) {
+    const url = new URL(location.href);
+    if (pageNo === 1) url.searchParams.delete('p');
+    else url.searchParams.set('p', String(pageNo));
+    url.hash = '';
+    history.pushState({ p: pageNo }, '', url);
+  }
+  renderList();
+  const list = page.querySelector('[data-list]');
+  const top = list.getBoundingClientRect().top + window.scrollY - 12;
+  window.scrollTo({ top, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+}
+
+window.addEventListener('popstate', () => {
+  if (data) goTo(pageFromUrl(), { push: false });
+});
 
 function message(title, text) {
   page.innerHTML = `<section class="r-section r-message"><h1 class="r-h1">${esc(title)}</h1><p class="r-text">${esc(text)}</p></section>`;
@@ -280,6 +354,16 @@ page.addEventListener('input', (event) => {
 });
 
 page.addEventListener('click', (event) => {
+  const step = event.target.closest('button[data-page]');
+  if (step && !step.disabled) {
+    goTo(Number(step.dataset.page));
+    return;
+  }
+  if (event.target.closest('[data-q-open]')) {
+    event.preventDefault();
+    quote?.open();
+    return;
+  }
   const chip = event.target.closest('button[data-side]');
   if (!chip || chip.disabled) return;
   const article = chip.closest('.g-item');
@@ -297,6 +381,7 @@ fetchGallery(tokenFromUrl())
     if (!result?.ok) return message('Couldn’t load', 'Check your connection and refresh the page.');
     data = result;
     data.items = (data.items ?? []).filter((item) => sidesOf(item).ready.length);
+    pageNo = pageFromUrl();
     render();
   })
   .catch(() => message('Couldn’t load', 'Check your connection and refresh the page.'));

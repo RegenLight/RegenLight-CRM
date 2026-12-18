@@ -469,7 +469,7 @@ function requestStage(job, state) {
   const nobody = rows && !free;
   return `
     <section class="jd-card">
-      <div class="jd-card__head"><p class="eyebrow">They picked</p><span class="jd-muted">${job.source === 'website' ? 'Website calendar' : 'Booked in the CRM'}</span></div>
+      <div class="jd-card__head"><p class="eyebrow">They picked</p><span class="jd-muted">${job.cameFrom === 'card' ? 'Business card QR' : job.cameFrom === 'gallery' ? 'Gallery page' : job.source === 'website' ? 'Website calendar' : 'Booked in the CRM'}</span></div>
       <p class="jd-big">${esc(shortDay(job.start))} · ${esc(clock(job.start))}</p>
       <p class="jd-sub">${esc(`${blockText(job)} · ${tierText(job.vehicle)}`)}</p>
       ${past ? '<span class="chip chip--warning">That time has passed</span>' : nobody ? '<span class="chip chip--warning">Nobody’s free then</span>' : '<span class="chip chip--accent">Still open on your calendar</span>'}

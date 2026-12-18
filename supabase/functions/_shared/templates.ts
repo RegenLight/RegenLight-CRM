@@ -161,8 +161,12 @@ export function newRequest(d: {
   condition: string;
   address: string;
   price: string;
+  /** 'gallery' (the quote form on the gallery page) or 'card' (the business card's QR code) */
+  from?: string | null;
 }): Email {
   const linkTo = `${PORTAL}#jobs/upcoming/${d.jobId}`;
+  const where = d.from === 'card' ? 'the business card QR code' : d.from === 'gallery' ? 'the gallery page' : 'the website';
+  const fromTag = d.from === 'card' ? 'From the business card' : d.from === 'gallery' ? 'From the gallery' : 'From the website';
   const rows: Row[] = [
     { label: 'Phone', value: d.phone ? prettyPhone(d.phone) : '', href: d.phone ? tel(d.phone) : undefined },
     { label: 'Email', value: d.email, href: d.email ? `mailto:${d.email}` : undefined },
@@ -175,7 +179,7 @@ export function newRequest(d: {
   return {
     subject: `New booking request: ${d.clientName}, ${d.day} ${d.start}`,
     text: lines([
-      'New booking request from the website.',
+      `New booking request from ${where}.`,
       '',
       `When: ${d.day}, ${d.start} to ${d.end}`,
       `Client: ${d.clientName}`,
@@ -193,7 +197,7 @@ export function newRequest(d: {
     html: page({
       preheader: `${d.day}, ${d.start}${d.car ? ` · ${d.car}` : ''} · ${d.price}`,
       eyebrow: 'Request',
-      tag: 'From the website',
+      tag: fromTag,
       heading: d.clientName,
       lead: 'Just booked online. Confirm it and pick who’s going.',
       block: { tag: 'They picked', big: d.day, small: `${d.start} – ${d.end}` },

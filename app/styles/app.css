@@ -6247,11 +6247,42 @@ body.is-dragging-cs * {
   border-style: solid;
 }
 
+.gl-slot__pick {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
 .gl-slot input {
   position: absolute;
   inset: 0;
   opacity: 0;
   cursor: pointer;
+}
+
+/* Take a photo out of a slot */
+.gl-slot__x {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  background: rgba(1, 9, 2, 0.82);
+  font-size: 1.5rem;
+  line-height: 1;
+  color: var(--pl-color-text-primary);
+  cursor: pointer;
+}
+
+.gl-slot__x:focus-visible {
+  outline: 2px solid var(--pl-color-focus-ring);
+  outline-offset: -2px;
 }
 
 .gl-slot:focus-within {
@@ -6313,6 +6344,159 @@ body.is-dragging-cs * {
   .gl-link__row .jd-ghost {
     flex: 1 1 0;
   }
+}
+
+/* The gallery's order: one row per car, dragged by its handle */
+.gl-hint {
+  margin: -4px 0 0;
+  color: var(--pl-color-text-secondary);
+}
+
+.gl-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gl-page {
+  padding: 10px 0 0;
+  font-family: var(--pl-font-label);
+  font-weight: 700;
+  font-size: 0.875rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--pl-color-accent);
+}
+
+.gl-row {
+  display: grid;
+  grid-template-columns: 32px 72px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px 8px 4px;
+  background: var(--pl-color-bg-card);
+  border: 1px solid var(--pl-color-border-card);
+}
+
+.gl-row.is-editing {
+  border-color: var(--pl-color-accent);
+}
+
+.gl-row.is-dragging {
+  opacity: 0.35;
+}
+
+.gl-row.drop-before {
+  box-shadow: 0 -3px 0 var(--pl-color-accent);
+}
+
+.gl-row.drop-after {
+  box-shadow: 0 3px 0 var(--pl-color-accent);
+}
+
+.gl-row.is-hidden .gl-thumb,
+.gl-row.is-hidden .gl-card__text {
+  opacity: 0.45;
+}
+
+.gl-row .gl-thumb {
+  width: 72px;
+}
+
+.gl-row .gl-card__text {
+  padding: 0;
+}
+
+.gl-row__sides {
+  font-family: var(--pl-font-label);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.gl-row .gl-card__text .gl-row__sides {
+  font-size: 0.8125rem;
+  color: var(--pl-color-text-tertiary);
+}
+
+.gl-row .gl-card__text .gl-row__sides.is-missing {
+  color: #ff5a5d;
+}
+
+.gl-row .gl-card__actions {
+  margin: 0;
+  padding: 0;
+  justify-content: flex-end;
+}
+
+.gl-icon {
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-color: var(--pl-color-border-neutral);
+}
+
+.gl-ghost {
+  list-style: none;
+}
+
+@media (max-width: 599px) {
+  .gl-row {
+    grid-template-columns: 32px 64px minmax(0, 1fr);
+    row-gap: 8px;
+  }
+
+  .gl-row .gl-thumb {
+    width: 64px;
+  }
+
+  .gl-row .gl-card__actions {
+    grid-column: 2 / -1;
+    justify-content: space-between;
+  }
+}
+
+/* The business card's QR code */
+.panel.gl-qr {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 20px;
+}
+
+.gl-qr__code {
+  flex: none;
+  width: 132px;
+  height: 132px;
+  background: #fff;
+}
+
+.gl-qr__text {
+  display: flex;
+  flex: 1 1 240px;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.gl-qr__text p {
+  margin: 0;
+  color: var(--pl-color-text-secondary);
+}
+
+.gl-qr__btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.gl-qr__btns .jd-ghost {
+  min-height: 44px;
+  padding: 0 14px;
+  text-decoration: none;
 }
 
 /* Job page: the way they'd like to be reached, in lime */
