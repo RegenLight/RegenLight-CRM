@@ -339,7 +339,7 @@ body:has(.sheet[open]) {
     visibility: hidden;
   }
   body:has(.sheet[open]) dialog[open],
-  body:has(.sheet[open]) [role="status"] {
+  body:has(.sheet[open]) > [role="status"] {
     visibility: visible;
   }
 }

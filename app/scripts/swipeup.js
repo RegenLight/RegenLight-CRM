@@ -5,7 +5,7 @@
  *   swipeUp({ tag, big, sub, covered })  with words: job complete, signing in, opening the app
  *   wipe(covered)                         no words, quicker: moving between pages
  *   intro({ big, sub, covered })          the client's pages (results, past projects): the
- *                                         logo, the words and a loading bar while they load
+ *                                         logo and the words while they load
  *
  * covered() runs while the screen is fully covered, so the next screen is drawn underneath and
  * appears as the panel leaves. With reduced motion it's a short fade instead.
@@ -63,15 +63,14 @@ export function wipe(covered) {
 }
 
 /**
- * The client's pages: the same lime panel and motion, with the Regen Light logo, the words
- * and a loading bar. covered() loads the page; the panel leaves once it's drawn underneath.
+ * The client's pages: the same lime panel and motion, with the Regen Light logo and the words.
+ * covered() loads the page; the panel leaves once it's drawn underneath.
  */
 export function intro({ big = '', sub = '', covered } = {}) {
   const html = `
     <span class="swipeup__logo"></span>
     <span class="swipeup__big">${big}</span>
-    ${sub ? `<span class="swipeup__sub">${esc(sub)}</span>` : ''}
-    <span class="swipeup__bar"></span>`;
+    ${sub ? `<span class="swipeup__sub">${esc(sub)}</span>` : ''}`;
   return play(html, covered, { rise: 525, hold: 450, leave: 420, kind: 'client' });
 }
 

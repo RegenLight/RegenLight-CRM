@@ -2259,7 +2259,7 @@ fieldset.field {
     visibility: hidden;
   }
   body:has(.sheet[open]) dialog[open],
-  body:has(.sheet[open]) [role="status"] {
+  body:has(.sheet[open]) > [role="status"] {
     visibility: visible;
   }
 }
@@ -4612,7 +4612,7 @@ a.jd-rows__hint,
 .swipeup__big {
   font-family: var(--pl-font-display);
   font-size: clamp(3.625rem, 9vw + 1rem, 7.5rem);
-  line-height: 0.92;
+  line-height: 1.1;
   text-transform: uppercase;
 }
 
