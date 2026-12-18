@@ -4609,6 +4609,19 @@ html.swipeup-cover body > :not(.swipeup) {
   visibility: hidden;
 }
 
+/* The words: one left-aligned group, centered in the page's column (like the client pages) */
+.swipeup--words {
+  align-items: center;
+}
+
+.swipeup__group {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  max-width: 100%;
+}
+
 .swipeup__tag {
   padding: 3px 9px;
   font-family: var(--pl-font-label);
@@ -4625,11 +4638,16 @@ html.swipeup-cover body > :not(.swipeup) {
   font-size: clamp(4.25rem, 9vw + 1.5rem, 8rem); /* 68 -> 128 */
   line-height: 1.1;
   text-transform: uppercase;
+  /* Anton leaves room under its letters: pull the line below up closer */
+  margin-bottom: max(-0.12em, -8px);
 }
 
 .swipeup__sub {
   font-weight: 500;
   font-size: clamp(1.125rem, 1.02rem + 0.45vw, 1.375rem); /* 18 -> 22 */
+  /* Wraps to the heading's width, so the group stays centered */
+  width: 0;
+  min-width: 100%;
 }
 
 /* The wordmark, in ink (the welcome swipe-up) */

@@ -1061,8 +1061,10 @@ html.swipeup-cover body > :not(.swipeup) {
   line-height: 1.1;
   text-transform: uppercase;
   white-space: nowrap;
-  /* Anton sits low in its line: pull it up so the logo sits close to the letters */
+  /* Anton sits low in its line: pull it up so the logo sits close to the letters, and the
+     line below up closer too */
   margin-top: -0.14em;
+  margin-bottom: max(-0.12em, -8px);
 }
 
 .swipeup__sub {

@@ -57,10 +57,11 @@ async function play(html, covered, { rise, hold, leave, kind = '' }) {
 /** The full swipe-up with words. logo shows the wordmark in place of a tag. big may hold <br>;
  * everything else is escaped. */
 export function swipeUp({ tag = '', logo = false, big = '', sub = '', covered } = {}) {
-  const html = `
+  const html = `<span class="swipeup__group">
     ${logo ? '<span class="swipeup__logo"></span>' : tag ? `<span class="swipeup__tag">${esc(tag)}</span>` : ''}
     ${big ? `<span class="swipeup__big">${big}</span>` : ''}
-    ${sub ? `<span class="swipeup__sub">${esc(sub)}</span>` : ''}`;
+    ${sub ? `<span class="swipeup__sub">${esc(sub)}</span>` : ''}
+  </span>`;
   return play(html, covered, { rise: 525, hold: 555, leave: 420 });
 }
 
