@@ -111,7 +111,7 @@ export function bookingConfirmed(d: {
     { label: 'Total', value: d.total, strong: true, note: d.warrantyMonths ? `Includes a ${d.warrantyMonths}-month warranty` : '' },
   ];
   return {
-    subject: `You're booked: ${d.day} at ${d.start}`,
+    subject: `APPOINTMENT CONFIRMED: ${d.day} at ${d.start}`.toUpperCase(),
     text: lines([
       `Hi ${name}, you're booked!`,
       '',
@@ -151,6 +151,72 @@ export function bookingConfirmed(d: {
   };
 }
 
+/* ───────────── To the client: their request went through ───────────── */
+
+export function requestSent(d: {
+  business: Business;
+  clientName: string;
+  day: string; // "Tuesday, Dec 8"
+  start: string; // "9:00 AM"
+  end: string;
+  service: string;
+  car: string;
+  address: string;
+  price: string;
+}): Email {
+  const name = first(d.clientName) || 'there';
+  const b = d.business;
+  const who = b.name || 'Regen Light';
+  const change = b.phone
+    ? `Questions? Call or text ${link(prettyPhone(b.phone), tel(b.phone))}, or just reply to this email.`
+    : 'Questions? Just reply to this email.';
+  const rows: Row[] = [
+    { label: 'Service', value: d.service },
+    { label: 'Vehicle', value: d.car },
+    { label: 'Where', value: d.address, href: d.address ? maps(d.address) : undefined },
+    { label: 'Price', value: d.price, strong: true },
+  ];
+  const confirmLine = `Once it's confirmed, you'll get a new email telling you your appointment for ${d.day} at ${d.start} is confirmed.`;
+  const elseLine = `If we're booked or closed that day, we'll let you know. We'll reach out up to 3 times to find you another day that works, and then you'll get your confirmation.`;
+  return {
+    subject: `APPOINTMENT REQUEST SENT: ${d.day} at ${d.start}`.toUpperCase(),
+    text: lines([
+      `Hi ${name}, your request was just sent!`,
+      '',
+      `${who} is looking it over now.`,
+      '',
+      `You asked for: ${d.day}, ${d.start} to ${d.end}`,
+      d.service && `Service: ${d.service}`,
+      d.car && `Vehicle: ${d.car}`,
+      d.address && `Where: ${d.address}`,
+      d.price && `Price: ${d.price}`,
+      '',
+      confirmLine,
+      '',
+      elseLine,
+      '',
+      b.phone ? `Questions? Call or text ${prettyPhone(b.phone)}, or just reply to this email.` : 'Questions? Just reply to this email.',
+      '',
+      `Thanks for choosing ${who}!`,
+    ]),
+    html: page({
+      preheader: `${who} is looking it over. You'll get a confirmation email next.`,
+      eyebrow: 'Request',
+      tag: 'In review',
+      heading: `${name}, request sent`,
+      lead: `${who} is looking it over now. Nothing else to do on your end.`,
+      block: { tag: 'You asked for', big: d.day, small: `${d.start} – ${d.end}` },
+      sections: [
+        details(rows),
+        para(confirmLine),
+        para(elseLine),
+        para(change, { html: true }),
+      ],
+      footer: foot(b, `You're getting this because you asked to book with ${who}.`),
+    }),
+  };
+}
+
 /* ───────────── To the team: a new website booking ───────────── */
 
 export function newRequest(d: {
@@ -184,7 +250,7 @@ export function newRequest(d: {
     { label: 'Price', value: d.price, strong: true },
   ];
   return {
-    subject: `New booking request: ${d.clientName}, ${d.day} ${d.start}`,
+    subject: `APPOINTMENT REQUEST SENT: ${d.clientName} · ${d.day} at ${d.start}`.toUpperCase(),
     text: lines([
       `New booking request from ${where}.`,
       '',

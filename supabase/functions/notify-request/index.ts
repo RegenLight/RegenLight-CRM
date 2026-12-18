@@ -1,4 +1,6 @@
-// "New booking request" email to the business, the moment a customer books on the website.
+// "Appointment request sent" emails, the moment a customer books on the website: one to the
+// business (the details, a link to confirm it in the CRM) and one to the customer (we got it,
+// what happens next).
 //
 //   POST { job_id }   from the database itself (a trigger on new website bookings, via pg_net).
 //   → { ok: true, sent } | { ok: false, error } | { error: 'not_configured' } (503)
@@ -10,7 +12,7 @@
 // Runs with the project's service-role key, which only exists here on the server.
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { mailReady, NOT_SET_UP, sendMail } from '../_shared/mail.ts';
-import { newRequest } from '../_shared/templates.ts';
+import { newRequest, requestSent } from '../_shared/templates.ts';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -115,5 +117,31 @@ Deno.serve(async (req) => {
     await admin.from('appointments').update({ request_notified_at: null }).eq('id', jobId);
     return reply(502, { error: 'email_failed', message: sent.message });
   }
-  return reply(200, { ok: true, sent: emails.size });
+
+  // The customer: their request went through, and what happens next. A failure here doesn't
+  // undo the team's email (a retry would send that twice); it's logged.
+  let client = false;
+  if (EMAIL.test(customerEmail)) {
+    const mail = requestSent({
+      business: { name: business, phone: settings?.business_phone, email: settings?.business_email, website: settings?.website },
+      clientName: String(job.contact_name ?? ''),
+      day,
+      start: time(start),
+      end: time(end),
+      service,
+      car,
+      address: job.service_address ?? '',
+      price,
+    });
+    const res = await sendMail({
+      fromName: business,
+      resendFrom: Deno.env.get('BOOKING_FROM') || `${business} <bookings@regenlights.com>`,
+      to: [customerEmail],
+      replyTo: settings?.business_email && EMAIL.test(settings.business_email) ? settings.business_email : undefined,
+      ...mail,
+    });
+    client = res.ok;
+    if (!res.ok) console.error('request-sent email failed', jobId, res.message);
+  }
+  return reply(200, { ok: true, sent: emails.size, client });
 });

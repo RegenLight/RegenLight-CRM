@@ -1,4 +1,4 @@
-// "You're booked" email to the client, sent when the team books their appointment in the CRM
+// "Appointment confirmed" email to the client, sent when the team books their appointment in the CRM
 // (slide to book): the day and time, the time frame, who's coming, the car, where, and the total.
 //
 //   POST { job_id }   from the CRM, right after the booking is saved.
