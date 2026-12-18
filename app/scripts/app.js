@@ -643,7 +643,7 @@ document.getElementById('view').addEventListener('submit', async (event) => {
 function welcomeWords() {
   const hour = new Date().getHours();
   return {
-    tag: 'Regen Light',
+    logo: true,
     big: hour < 12 ? 'Good<br>morning' : hour < 17 ? 'Good<br>afternoon' : 'Good<br>evening',
     sub: new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }),
   };

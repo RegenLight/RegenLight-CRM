@@ -1057,7 +1057,7 @@ html.swipeup-cover body > :not(.swipeup) {
    phone is too narrow for the longest line. */
 .swipeup__big {
   font-family: var(--pl-font-display);
-  font-size: min(clamp(3.625rem, 9vw + 1rem, 7.5rem), (100vw - 2 * var(--pl-gutter)) / 5.4);
+  font-size: min(clamp(4.25rem, 9vw + 1.5rem, 8rem), (100vw - 2 * var(--pl-gutter)) / 5.4); /* 68 -> 128 */
   line-height: 1.1;
   text-transform: uppercase;
   white-space: nowrap;
@@ -1067,7 +1067,7 @@ html.swipeup-cover body > :not(.swipeup) {
 
 .swipeup__sub {
   font-weight: 500;
-  font-size: var(--pl-font-body-l);
+  font-size: clamp(1.125rem, 1.02rem + 0.45vw, 1.375rem); /* 18 -> 22 */
   /* Wraps to the heading's width, so the group stays centered */
   width: 0;
   min-width: 100%;

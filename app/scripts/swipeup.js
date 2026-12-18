@@ -2,7 +2,7 @@
  * The lime swipe-up from the original artifact: a full-screen lime panel with a slanted top
  * edge rises from the bottom, holds, then leaves upward (1.5s, cubic-bezier(.7, 0, .2, 1)).
  *
- *   swipeUp({ tag, big, sub, covered })  with words: job complete, signing in, opening the app
+ *   swipeUp({ tag | logo, big, sub, covered })  with words: job complete, signing in, opening the app
  *   wipe(covered)                         no words, quicker: moving between pages
  *   intro({ big, sub, covered })          the client's pages (results, past projects): the
  *                                         logo and the words while they load
@@ -54,10 +54,11 @@ async function play(html, covered, { rise, hold, leave, kind = '' }) {
   }
 }
 
-/** The full swipe-up with words. big may hold <br>; everything else is escaped. */
-export function swipeUp({ tag = '', big = '', sub = '', covered } = {}) {
+/** The full swipe-up with words. logo shows the wordmark in place of a tag. big may hold <br>;
+ * everything else is escaped. */
+export function swipeUp({ tag = '', logo = false, big = '', sub = '', covered } = {}) {
   const html = `
-    ${tag ? `<span class="swipeup__tag">${esc(tag)}</span>` : ''}
+    ${logo ? '<span class="swipeup__logo"></span>' : tag ? `<span class="swipeup__tag">${esc(tag)}</span>` : ''}
     ${big ? `<span class="swipeup__big">${big}</span>` : ''}
     ${sub ? `<span class="swipeup__sub">${esc(sub)}</span>` : ''}`;
   return play(html, covered, { rise: 525, hold: 555, leave: 420 });
