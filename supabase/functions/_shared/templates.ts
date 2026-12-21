@@ -48,7 +48,7 @@ export function galleryPreview(d: {
     ? `Need to change anything? Call or text ${link(prettyPhone(b.phone), tel(b.phone))}, or just reply to this email.`
     : 'Need to change anything? Just reply to this email.';
   return {
-    subject: `${name}, see what's next for your ${car}`,
+    subject: `${name}, see what's next for your ${car}`.toUpperCase(),
     text: lines([
       `Hey ${name}, we're excited to work on your ${car} ${d.when}!`,
       '',
@@ -305,7 +305,7 @@ export function calledOff(d: {
     { label: 'Where', value: d.address, href: d.address ? maps(d.address) : undefined },
   ];
   return {
-    subject: `EMERGENCY: ${d.tech} called off. ${d.clientName}, ${d.day} ${d.start} is not covered`,
+    subject: `EMERGENCY: ${d.tech} called off · ${d.clientName}, ${d.day} at ${d.start}`.toUpperCase(),
     text: lines([
       'Emergency: technician called off. This appointment is no longer covered.',
       '',
@@ -343,7 +343,7 @@ export function needsCoverage(d: {
   const n = d.jobs.length;
   const one = n === 1 ? d.jobs[0] : null;
   return {
-    subject: one ? `Nobody's on ${one.clientName}'s job, ${one.when}` : `${n} jobs in the next day have nobody on them`,
+    subject: (one ? `NOBODY ON THIS JOB: ${one.clientName} · ${one.when}` : `NOBODY ON ${n} JOBS: in the next day`).toUpperCase(),
     text: lines([
       n === 1 ? 'This job starts within a day and has no technician on it:' : `These ${n} jobs start within a day and have no technician on them:`,
       '',
@@ -392,7 +392,7 @@ export function timeOffRequest(d: {
   const n = d.jobs.length;
   const link = `${PORTAL}#app-settings/team`;
   return {
-    subject: `${d.name} asked for time off: ${d.days}`,
+    subject: `TIME OFF REQUEST: ${d.name} · ${d.days}`.toUpperCase(),
     text: lines([
       `${d.name} asked for ${d.kind.toLowerCase()} time off:`,
       `${d.days} (${d.count} day${d.count === 1 ? '' : 's'})`,
@@ -427,7 +427,7 @@ export function timeOffRequest(d: {
 
 export function timeOffDecided(d: { business: Business; firstName: string; approved: boolean; days: string; decidedBy: string }): Email {
   return {
-    subject: `Time off ${d.approved ? 'approved' : 'declined'}: ${d.days}`,
+    subject: `TIME OFF ${d.approved ? 'approved' : 'declined'}: ${d.days}`.toUpperCase(),
     text: lines([
       `Hi ${d.firstName},`,
       '',
@@ -461,7 +461,7 @@ export function materialsLow(d: {
   const out = d.items.filter((i) => i.onHand <= 0).length;
   const one = n === 1 ? d.items[0] : null;
   return {
-    subject: one ? `Running low: ${one.name}${one.onHand <= 0 ? ' (out)' : ''}` : `Running low: ${n} supplies to reorder`,
+    subject: (one ? `RUNNING LOW: ${one.name}${one.onHand <= 0 ? ' (out)' : ''}` : `RUNNING LOW: ${n} supplies to reorder`).toUpperCase(),
     text: lines([
       n === 1 ? 'This hit its reorder point:' : `These ${n} hit their reorder point:`,
       '',
@@ -501,7 +501,7 @@ export function materialsLow(d: {
 export function teamInvite(d: { business: Business; firstName: string; inviter: string; role: string; link: string }): Email {
   const name = d.firstName || 'there';
   return {
-    subject: `${d.inviter ? `${d.inviter} added you` : 'You’re invited'} to ${d.business.name}`,
+    subject: `TEAM INVITE: ${d.inviter ? `${d.inviter} added you to` : 'join'} ${d.business.name}`.toUpperCase(),
     text: lines([
       `Hi ${name},`,
       '',
@@ -526,7 +526,7 @@ export function teamInvite(d: { business: Business; firstName: string; inviter: 
 
 export function passwordReset(d: { business: Business; firstName: string; email?: string; link: string }): Email {
   return {
-    subject: `Reset your ${d.business.name} password`,
+    subject: `PASSWORD RESET: ${d.business.name}`.toUpperCase(),
     text: lines([
       `Hi ${d.firstName || 'there'},`,
       '',
@@ -565,7 +565,7 @@ export function marketingEmail(d: {
   button?: { text: string; url: string } | null;
   unsubscribeUrl: string;
 }): Email {
-  const subject = personalize(d.subject, d.clientName);
+  const subject = personalize(d.subject, d.clientName).toUpperCase();
   const message = personalize(d.message, d.clientName).trim();
   const paragraphs = message.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
   const heading = personalize(d.headline || d.subject, d.clientName);

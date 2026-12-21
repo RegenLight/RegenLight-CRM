@@ -6079,6 +6079,12 @@ body.is-dragging-cs * {
   grid-template-columns: minmax(0, 1fr);
 }
 
+/* Subjects go out in capitals; show them that way. */
+.mk-sent b,
+.section input[name="subject"] {
+  text-transform: uppercase;
+}
+
 /* Settings → Branding: tab icon pickers */
 .icon-field__row {
   display: flex;
