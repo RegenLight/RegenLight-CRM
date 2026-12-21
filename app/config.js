@@ -8,9 +8,9 @@
  */
 export const config = {
   // 'https://<project>.supabase.co', or your own server, e.g. 'https://portal.regenlight.com/api'
-  crmUrl: '',
+  crmUrl: 'https://wlnpjbceqkczpovbhmhz.supabase.co',
   // Supabase publishable key ('sb_publishable_…') or legacy anon key ('eyJ…'); a token for your own server
-  crmKey: '',
+  crmKey: 'sb_publishable_VQmuQwMC18q0PijamBpvhg_xejOktOD',
   // 'auto' (detect from the URL) | 'supabase' | 'http' (your own server, see booking/README.md)
   crmMode: 'auto',
   timezone: 'America/Los_Angeles',

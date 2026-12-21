@@ -1,0 +1,12 @@
+Subject: EMERGENCY: Sam Rivera called off. Maya Chen, Tuesday, Dec 8 9:00 AM is not covered
+
+Emergency: technician called off. This appointment is no longer covered.
+
+Technician: Sam Rivera (Sick)
+Client: Maya Chen, (925) 555-0123
+When: Tuesday, Dec 8, 9:00 AM to 11:00 AM
+Vehicle: 2018 Toyota Camry
+Where: 123 Strawberry Lane, San Ramon, CA 94582
+
+The client hasn't been told anything. Reassign it or reschedule them:
+https://portal.regenlights.com/#jobs/upcoming/4d6d2a03-91eb-4c01-9982-2e07a23b64b6

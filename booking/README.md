@@ -16,12 +16,13 @@ paste its URL and public key into each (see "Connect" below).
 2. **Service**: headlights, or headlights + fog lights.
 3. **Lens condition**.
 4. **Schedule** (new): the customer picks a day, then the time the appointment starts.
-   - Start times run from 9 AM to the last start at 4 PM, Monday to Saturday. There are no
-     evening starts: calls can come in until 6, but jobs don't start that late.
-   - Once the backend is connected, only free times are shown. They come from the start
-     window, blackout days, existing bookings and how many crews you have. A job's length
-     depends on the vehicle and service, so a truck with fog lights blocks a longer stretch
-     than a sedan.
+   - The business is open 9 AM to 6 PM, Monday to Saturday, and every job has to finish by
+     closing: a 2-hour job can start until 4 PM, a 4-hour job until 2 PM.
+   - Once the backend is connected, a time is shown only when someone on the team can take
+     the whole job: they work that day and those hours (Settings → Team & workers → Hours &
+     time off; anyone not set works business hours), they aren't off, sick or on vacation,
+     and they aren't on another job. Bookings nobody has been put on yet use up one free
+     person each. A day nobody works shows as closed; a day everyone's booked shows as full.
 5. **Contact details**: name, phone, email, address and photo, plus a required
    **preferred contact** (Text, Call or Email).
 
@@ -71,11 +72,12 @@ columns to the sheet's header row if your script maps fields by name.
 
    It changes no existing table.
 3. Set your schedule in the **Table Editor**:
-   - `business_hours`: one row per weekday you take appointments (0 = Sunday), with the
-     `first_start` and `last_start` times. It starts as Monday to Saturday, 9:00 to 16:00.
-     A job that starts at the last start time can run past it.
+   - Easiest from the CRM: Settings → Booking → Hours (open hours per day) and
+     Settings → Team & workers (each person's days, hours and time off).
+   - `business_hours`: one row per weekday you're open (0 = Sunday): `first_start` (opens)
+     and `closes`. It starts as Monday to Saturday, 9:00 to 18:00. Jobs have to finish by
+     closing; `last_start` follows `closes` by itself.
    - `business_settings`:
-     - `crews`: jobs at the same time (starts at 2);
      - `slot_interval_minutes`: spacing between start times (60, so 9, 10 … 4);
      - `min_notice_minutes`: website lead time (120);
      - `standard_minutes`, `premium_minutes`, `fog_minutes`: job lengths (90 / 120 / +30);
@@ -89,6 +91,10 @@ columns to the sheet's header row if your script maps fields by name.
    - Framer: the form's **CRM Connection → URL** and **Public Key**;
    - the CRM: `app/config.js` (`crmUrl`, `crmKey`).
 
+   Done for Regen Light: the RegenCRM project's URL and publishable key are the defaults in
+   `RegenQuoteForm.tsx` and are set in `app/config.js`. In Framer, a form whose CRM Connection
+   fields were never typed in picks them up; one with old values typed in needs them replaced.
+
 The public key can only call `get_availability`, `create_booking` and
 `attach_booking_photo`. It can't read or change any table, so customer details stay private.
 Staff access goes through Supabase Auth: add a staff member by creating their user (Authentication → Users) and
@@ -97,8 +103,8 @@ inserting a row into `staff_members` with their user id.
 What the database guarantees:
 
 - **No double booking.** Bookings are decided one at a time (an advisory lock), so two people
-  can't take the last crew for the same time, even at the same instant.
-- **Overlaps are counted.** A 2.5-hour job at 8:00 also blocks 9:00 and 10:00 for that crew.
+  can't take the last free person for the same time, even at the same instant.
+- **Overlaps are counted.** A 2-hour job at 10:00 also blocks 9:00 and 11:00 for whoever is on it.
 - **A retried submit doesn't book twice.** Each attempt carries a `requestId`; a repeat
   returns the first booking.
 - **Prices come from settings.** The price the customer saw is kept next to it
